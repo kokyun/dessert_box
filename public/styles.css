@@ -1468,3 +1468,23 @@ th {
 .picker-row.under-level {
   opacity: 0.5;
 }
+
+.raid-detail-banner {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(240, 194, 107, 0.08);
+  border: 1px solid rgba(240, 194, 107, 0.28);
+  color: #f3d9a4;
+  font-size: 12px;
+}
+
+.party-detail-line {
+  margin: -4px 0 12px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}

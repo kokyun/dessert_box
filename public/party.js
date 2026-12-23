@@ -474,6 +474,15 @@ function renderPartiesList() {
     head.appendChild(controls);
     card.appendChild(head);
 
+    if (meta?.diff) {
+      const detail = pEl(
+        'div',
+        'party-detail-line',
+        `입장 조건: Lv.${meta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} 이상 · ${meta.diff.mode} · 보상: ${meta.reward} · 1관문 ${meta.diff.g1.toLocaleString('ko-KR')}G / 2관문 ${meta.diff.g2.toLocaleString('ko-KR')}G (더보기 ${meta.diff.g1More.toLocaleString('ko-KR')}/${meta.diff.g2More.toLocaleString('ko-KR')}G · ${meta.diff.bound})`
+      );
+      card.appendChild(detail);
+    }
+
     const teamCount = Math.max(1, Math.ceil((party.max_size || 8) / 4));
     const teamsWrap = pEl('div', `teams-grid teams-${Math.min(teamCount, 2)}`);
     for (let t = 1; t <= teamCount; t++) {
@@ -580,16 +589,36 @@ document.getElementById('member-search-form').addEventListener('submit', async (
 
 // ==================== 파티 생성 UI ====================
 const raidPresetsEl = document.getElementById('raid-presets');
+const pfRaidInput = document.getElementById('pf-raid');
+const pfDiffSelect = document.getElementById('pf-diff');
+const pfRaidDetail = document.getElementById('pf-raid-detail');
+
+function updatePartyFormDetail() {
+  if (!pfRaidDetail) return;
+  const meta = getRaidMeta(pfRaidInput.value.trim(), pfDiffSelect.value);
+  if (!meta?.diff) {
+    pfRaidDetail.hidden = true;
+    pfRaidDetail.textContent = '';
+    return;
+  }
+  const total = (meta.diff.g1 + meta.diff.g2).toLocaleString('ko-KR');
+  pfRaidDetail.textContent = `[${meta.fullName} · ${pfDiffSelect.value}] 필요 Lv.${meta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} 이상 · ${meta.diff.mode} · 총 ${total}G (${meta.diff.bound}) · 보상: ${meta.reward}`;
+  pfRaidDetail.hidden = false;
+}
+
+pfRaidInput.addEventListener('input', updatePartyFormDetail);
+pfDiffSelect.addEventListener('change', updatePartyFormDetail);
+
 for (const r of RAID_CATALOG) {
   const pill = pEl('button', 'pill', `${r.name} (${r.size}인 · ${r.reward})`);
   pill.type = 'button';
   pill.addEventListener('click', () => {
-    document.getElementById('pf-raid').value = r.name;
+    pfRaidInput.value = r.name;
     document.getElementById('pf-size').value = String(r.size);
-    const diffSel = document.getElementById('pf-diff');
-    if (!r.difficulties[diffSel.value]) {
-      diffSel.value = '하드';
+    if (!r.difficulties[pfDiffSelect.value]) {
+      pfDiffSelect.value = '하드';
     }
+    updatePartyFormDetail();
   });
   raidPresetsEl.appendChild(pill);
 }
@@ -625,7 +654,11 @@ const slotModal = document.getElementById('slot-modal');
 function openSlotModal(party, teamNo) {
   partyState.activeSlotPartyId = party.id;
   partyState.activeSlotTeam = teamNo;
-  document.getElementById('slot-modal-title').textContent = `${party.raid_name} (${party.difficulty}) · ${teamNo}파티 캐릭터 배치`;
+  const modalMeta = getRaidMeta(party.raid_name, party.difficulty);
+  const cutSuffix = modalMeta?.diff
+    ? ` (Lv.${modalMeta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${modalMeta.diff.cp.toLocaleString('ko-KR')})`
+    : '';
+  document.getElementById('slot-modal-title').textContent = `${party.raid_name} (${party.difficulty}) · ${teamNo}파티 캐릭터 배치${cutSuffix}`;
   document.getElementById('slot-team-select').value = String(teamNo);
   document.getElementById('slot-role-select').value = 'auto';
   document.getElementById('slot-filter-input').value = '';
