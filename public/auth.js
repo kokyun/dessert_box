@@ -25,6 +25,12 @@ function applyAdminUI() {
   const heroAddBtn = document.getElementById('hero-add-member-btn');
   if (heroAddBtn) heroAddBtn.hidden = !isAdmin;
 
+  const aiPartyCard = document.getElementById('ai-party-card');
+  if (aiPartyCard) aiPartyCard.hidden = !isAdmin;
+
+  const genUpdateBtn = document.getElementById('btn-generate-update');
+  if (genUpdateBtn) genUpdateBtn.hidden = !isAdmin;
+
   if (typeof window.onAuthChanged === 'function') {
     window.onAuthChanged(isAdmin);
   }

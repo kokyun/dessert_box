@@ -1,0 +1,225 @@
+// ==================== 중앙 AI 클라이언트 & 업데이트 게시판 ====================
+window.callCentralAI = async function (action, payload = {}) {
+  const res = await fetch('/api/ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ action, ...payload }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `AI 요청 실패 (${res.status})`);
+  }
+  return data;
+};
+
+function aEl(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+// ==================== 1. AI 레이드 파티 자동 생성 챗 (관리자 전용) ====================
+const aiPartyForm = document.getElementById('ai-party-form');
+const aiPartyInput = document.getElementById('ai-party-input');
+const aiPartyBtn = document.getElementById('ai-party-btn');
+const aiPartyStatus = document.getElementById('ai-party-status');
+const aiPartyResult = document.getElementById('ai-party-result');
+
+if (aiPartyForm) {
+  aiPartyForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const message = aiPartyInput.value.trim();
+    if (!message) return;
+
+    aiPartyBtn.disabled = true;
+    aiPartyStatus.textContent = 'AI가 원정대/주간 제한을 계산해 파티를 짜는 중...';
+    aiPartyResult.hidden = true;
+    aiPartyResult.innerHTML = '';
+
+    try {
+      const data = await window.callCentralAI('party_chat', {
+        message,
+        weekKey: typeof getClientWeekKey === 'function' ? getClientWeekKey() : undefined,
+      });
+
+      aiPartyStatus.textContent = `완료 (${data.model || 'gemini'})`;
+      aiPartyResult.appendChild(aEl('p', 'ai-reply', data.reply || '응답을 받았습니다.'));
+
+      const list = Array.isArray(data.partiesToCreate) ? data.partiesToCreate : [];
+      if (list.length) {
+        for (const p of list) {
+          const box = aEl('div', 'ai-preview-party');
+          box.appendChild(aEl('strong', '', `[${p.difficulty}] ${p.raid_name} · ${p.title || '1공대'} (${(p.slots || []).length}/${p.max_size || 8}명)`));
+          const slotsWrap = aEl('div', 'ai-preview-slots');
+          for (const s of p.slots || []) {
+            slotsWrap.appendChild(
+              aEl('span', 'badge', `${s.team_no || 1}P · ${s.role} · ${s.character_name} (${s.character_class_name})`)
+            );
+          }
+          box.appendChild(slotsWrap);
+          aiPartyResult.appendChild(box);
+        }
+
+        const applyBtn = aEl('button', 'btn-primary', `✓ 이대로 ${list.length}개 파티 바로 생성`);
+        applyBtn.type = 'button';
+        applyBtn.addEventListener('click', async () => {
+          applyBtn.disabled = true;
+          for (const p of list) {
+            await createPartyWithSlots(
+              {
+                raid_name: p.raid_name,
+                difficulty: p.difficulty || '하드',
+                title: p.title || '1공대',
+                max_size: Number(p.max_size) || (p.raid_name?.includes('벨가르딘') ? 8 : 4),
+                scheduled_at: p.scheduled_at || '',
+                note: p.note || 'AI 자동 생성',
+              },
+              p.slots || []
+            );
+          }
+          aiPartyStatus.textContent = `${list.length}개 파티를 생성했습니다!`;
+          aiPartyResult.hidden = true;
+          aiPartyInput.value = '';
+        });
+        aiPartyResult.appendChild(applyBtn);
+      }
+
+      aiPartyResult.hidden = false;
+    } catch (err) {
+      aiPartyStatus.textContent = `오류: ${err.message}`;
+    } finally {
+      aiPartyBtn.disabled = false;
+    }
+  });
+}
+
+// ==================== 2. 수요일 업데이트 내용 게시판 ====================
+const updatesBoard = document.getElementById('updates-board');
+const updateStatus = document.getElementById('update-status');
+const genUpdateBtn = document.getElementById('btn-generate-update');
+
+function verdictBadgeClass(verdict) {
+  if (verdict === '버프') return 'green';
+  if (verdict === '너프') return 'warn';
+  if (verdict === '조정') return 'gold';
+  return '';
+}
+
+async function loadUpdatePosts() {
+  if (!updatesBoard) return;
+  try {
+    const res = await fetch('/api/updates');
+    if (!res.ok) {
+      updatesBoard.innerHTML = '';
+      updatesBoard.appendChild(aEl('div', 'empty-state', '게시판 데이터를 불러오지 못했습니다.'));
+      return;
+    }
+    const { posts } = await res.json();
+    renderUpdatePosts(posts || []);
+  } catch (err) {
+    updatesBoard.innerHTML = '';
+    updatesBoard.appendChild(aEl('div', 'empty-state', `불러오기 오류: ${err.message}`));
+  }
+}
+
+function renderUpdatePosts(posts) {
+  updatesBoard.innerHTML = '';
+  if (!posts.length) {
+    const empty = aEl('div', 'empty-state');
+    empty.appendChild(aEl('strong', '', '아직 등록된 업데이트 요약 게시글이 없습니다.'));
+    empty.appendChild(document.createTextNode('관리자 로그인 후 우측 상단 "✨ 최신 업데이트 AI 분석" 버튼으로 생성할 수 있습니다.'));
+    updatesBoard.appendChild(empty);
+    return;
+  }
+
+  const isAdmin = Boolean(window.authState?.isAdmin);
+
+  for (const post of posts) {
+    const s = post.summary || {};
+    const card = aEl('article', 'update-post');
+
+    const head = aEl('div', 'update-post-head');
+    const left = aEl('div');
+    const meta = aEl('div', 'update-meta');
+    meta.appendChild(document.createTextNode(`${post.notice_title} · ${String(post.notice_date || post.created_at || '').slice(0, 10)} `));
+    if (post.notice_url) {
+      const link = aEl('a', '', '[공식 공지 보기]');
+      link.href = post.notice_url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      meta.appendChild(link);
+    }
+    left.appendChild(meta);
+    left.appendChild(aEl('h3', 'update-headline', s.headline || post.summary_headline || post.notice_title));
+    head.appendChild(left);
+
+    if (isAdmin) {
+      const delBtn = aEl('button', 'mini-btn danger', '삭제');
+      delBtn.addEventListener('click', async () => {
+        if (!confirm('이 요약 게시글을 삭제할까요?')) return;
+        await fetch(`/api/updates/${post.id}`, { method: 'DELETE', credentials: 'same-origin' });
+        await loadUpdatePosts();
+      });
+      head.appendChild(delBtn);
+    }
+    card.appendChild(head);
+
+    if (s.balanceSummary) {
+      card.appendChild(aEl('div', 'update-balance-box', `밸런스 총평: ${s.balanceSummary}`));
+    }
+
+    if (Array.isArray(s.overallHighlights) && s.overallHighlights.length) {
+      const ul = aEl('ul', 'update-highlights');
+      for (const h of s.overallHighlights) ul.appendChild(aEl('li', '', h));
+      card.appendChild(ul);
+    }
+
+    if (Array.isArray(s.classUpdates) && s.classUpdates.length) {
+      const grid = aEl('div', 'update-class-grid');
+      for (const cu of s.classUpdates) {
+        const box = aEl('div', `class-update-card verdict-${cu.verdict || ''}`);
+        const ch = aEl('div', 'class-update-head');
+        ch.appendChild(aEl('strong', '', cu.className || '-'));
+        ch.appendChild(aEl('span', `badge ${verdictBadgeClass(cu.verdict)}`, cu.verdict || '변경'));
+        box.appendChild(ch);
+        if (cu.oneLiner) box.appendChild(aEl('div', 'class-oneliner', cu.oneLiner));
+        if (Array.isArray(cu.details) && cu.details.length) {
+          const dul = aEl('ul', 'class-details');
+          for (const d of cu.details) dul.appendChild(aEl('li', '', d));
+          box.appendChild(dul);
+        }
+        grid.appendChild(box);
+      }
+      card.appendChild(grid);
+    }
+
+    updatesBoard.appendChild(card);
+  }
+}
+
+if (genUpdateBtn) {
+  genUpdateBtn.addEventListener('click', async () => {
+    genUpdateBtn.disabled = true;
+    updateStatus.textContent = '공식 수요일 업데이트 공지를 읽고 우리 파티 직업 기준으로 AI 분석 중... (10~20초 소요)';
+    try {
+      await window.callCentralAI('update_summary');
+      updateStatus.textContent = 'AI 분석 게시글을 등록했습니다!';
+      await loadUpdatePosts();
+    } catch (err) {
+      updateStatus.textContent = `분석 오류: ${err.message}`;
+    } finally {
+      genUpdateBtn.disabled = false;
+    }
+  });
+}
+
+// 관리자 로그인/로그아웃 시 업데이트 게시판 삭제 버튼도 즉시 갱신
+const prevOnAuthChanged = window.onAuthChanged;
+window.onAuthChanged = function (isAdmin) {
+  if (typeof prevOnAuthChanged === 'function') prevOnAuthChanged(isAdmin);
+  loadUpdatePosts();
+};
+
+loadUpdatePosts();

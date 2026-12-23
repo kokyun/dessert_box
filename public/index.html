@@ -23,6 +23,7 @@
 
         <div class="nav-links" role="tablist">
           <button class="nav-link active" data-view="party" role="tab">이번주 레이드 · 파티</button>
+          <button class="nav-link" data-view="updates" role="tab">업데이트 내용</button>
           <button class="nav-link" data-view="roster" role="tab">원정대 조회</button>
         </div>
 
@@ -41,6 +42,24 @@
       <!-- ==================== VIEW 1: 이번주 레이드 / 파티매칭 (HOME) ==================== -->
       <section id="view-party" class="view-section active">
         <div class="kpi-strip" id="party-kpis"></div>
+
+        <!-- 관리자 전용 AI 파티 생성 챗 -->
+        <section id="ai-party-card" class="card ai-card" hidden>
+          <div class="card-title">
+            <span>✨ AI 레이드 파티 자동 생성 <span class="badge green">관리자</span></span>
+          </div>
+          <form id="ai-party-form" class="search-form">
+            <input
+              id="ai-party-input"
+              type="text"
+              placeholder="예: 벨가르딘 하드 1공대 만들어줘 / 세르카 마스터 가능한 파티 짜줘"
+              required
+            />
+            <button id="ai-party-btn" type="submit">AI 생성</button>
+          </form>
+          <p id="ai-party-status" class="message"></p>
+          <div id="ai-party-result" class="ai-result" hidden></div>
+        </section>
 
         <!-- 등록된 원정대 (멤버) 풀 -->
         <section class="card">
@@ -85,6 +104,22 @@
 
           <div id="parties-list" class="parties-stack"></div>
         </section>
+      </section>
+
+      <!-- ==================== VIEW 3: 업데이트 내용 (AI 밸런스 게시판) ==================== -->
+      <section id="view-updates" class="view-section">
+        <section class="card">
+          <div class="card-title">
+            <span>수요일 업데이트 내용 (우리 파티 직업 요약)</span>
+            <div class="title-actions">
+              <button id="btn-generate-update" class="btn-primary" type="button" hidden>
+                ✨ 최신 업데이트 AI 분석
+              </button>
+            </div>
+          </div>
+          <p id="update-status" class="message">우리 파티풀(1640+)에 등록된 직업 기준 밸런스 및 핵심 변경점을 쉽게 정리합니다.</p>
+        </section>
+        <div id="updates-board" class="updates-board"></div>
       </section>
 
       <!-- ==================== VIEW 2: 원정대 조회 (SUB) ==================== -->
@@ -225,5 +260,6 @@
     <script src="/auth.js"></script>
     <script src="/app.js"></script>
     <script src="/party.js"></script>
+    <script src="/ai.js"></script>
   </body>
 </html>
