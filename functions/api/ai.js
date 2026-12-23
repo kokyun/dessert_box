@@ -1,6 +1,6 @@
 import { isAdminRequest } from '../../lib/auth.js';
 import { callGemini } from '../../lib/gemini.js';
-import { solvePartyRequests } from '../../lib/party_solver.js';
+import { generateAllPossibleParties, solvePartyRequests } from '../../lib/party_solver.js';
 import { listMembersWithCharacters, listPartiesByWeek, requireDb } from '../../lib/store.js';
 import { getLostArkWeekKey, parseItemLevel } from '../../lib/week.js';
 
@@ -39,6 +39,27 @@ function stripHtml(html) {
     .trim();
 }
 
+async function handlePartyAutoAll(db, body) {
+  const weekKey = body.weekKey || getLostArkWeekKey();
+  const [members, parties] = await Promise.all([
+    listMembersWithCharacters(db),
+    listPartiesByWeek(db, weekKey),
+  ]);
+
+  const { partiesToCreate, notes } = generateAllPossibleParties(members, parties);
+  const reply = partiesToCreate.length
+    ? `기존 ${parties.length}개 파티와 겹치지 않게 가능한 모든 풀파티 ${partiesToCreate.length}개를 편성했습니다.\n(Lv/전투력 컷 · 1원정대 6캐릭 · 캐릭당 주 2회 · 같은 던전 불가 · 동일 원정대 배제 · 딜3/서폿1 · 스커-워로드 시너지 적용)`
+    : notes[0] || '생성 가능한 풀파티가 없습니다.';
+
+  return Response.json({
+    ok: true,
+    model: 'solver(auto-all)',
+    reply,
+    partiesToCreate,
+    notes,
+  });
+}
+
 async function handlePartyChat(env, db, body) {
   const userMessage = String(body.message || '').trim();
   if (!userMessage) {
@@ -50,6 +71,11 @@ async function handlePartyChat(env, db, body) {
     listMembersWithCharacters(db),
     listPartiesByWeek(db, weekKey),
   ]);
+
+  // "전부/모든/다 짜줘" 요청은 Gemini 호출 없이 바로 전체 풀파티 솔버 실행
+  if (/(전부|모두|모든|가능한\s*파티\s*다|다\s*짜|다\s*만들)/.test(userMessage)) {
+    return handlePartyAutoAll(db, { weekKey });
+  }
 
   // 1) AI는 사용자의 자연어 요청을 레이드/난이도/개수 의도(requests)로만 파싱합니다.
   const parsed = await callGemini(env, {
@@ -229,6 +255,9 @@ export async function onRequestPost({ env, request }) {
   try {
     if (body.action === 'party_chat') {
       return await handlePartyChat(env, db, body);
+    }
+    if (body.action === 'party_auto_all') {
+      return await handlePartyAutoAll(db, body);
     }
     if (body.action === 'update_summary') {
       return await handleUpdateSummary(env, db);

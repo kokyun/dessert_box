@@ -27,6 +27,82 @@ const aiPartyBtn = document.getElementById('ai-party-btn');
 const aiPartyStatus = document.getElementById('ai-party-status');
 const aiPartyResult = document.getElementById('ai-party-result');
 
+const aiPartyAllBtn = document.getElementById('ai-party-all-btn');
+
+async function renderAiPartyResponse(data) {
+  aiPartyStatus.textContent = `완료 (${data.model || 'gemini'})`;
+  const replyEl = aEl('p', 'ai-reply', data.reply || '응답을 받았습니다.');
+  replyEl.style.whiteSpace = 'pre-line';
+  aiPartyResult.appendChild(replyEl);
+
+  const list = Array.isArray(data.partiesToCreate) ? data.partiesToCreate : [];
+  if (list.length) {
+    for (const p of list) {
+      const box = aEl('div', 'ai-preview-party');
+      const cutInfo = p.ilvl_cut ? ` · 컷 Lv.${p.ilvl_cut}/전투력 ${p.cp_cut}` : '';
+      box.appendChild(
+        aEl('strong', '', `[${p.difficulty}] ${p.raid_name} · ${p.title || '1공대'} (${(p.slots || []).length}/${p.max_size || 8}명${cutInfo})`)
+      );
+      const slotsWrap = aEl('div', 'ai-preview-slots');
+      for (const s of p.slots || []) {
+        slotsWrap.appendChild(
+          aEl(
+            'span',
+            `badge ${s.role === '서포터' ? 'green' : ''}`,
+            `${s.team_no || 1}P · ${s.role === '서포터' ? '서폿' : '딜'} · ${s.member_nickname ? `${s.member_nickname}/` : ''}${s.character_name} (${s.character_class_name} ${s.item_avg_level || ''})`
+          )
+        );
+      }
+      box.appendChild(slotsWrap);
+      aiPartyResult.appendChild(box);
+    }
+
+    const applyBtn = aEl('button', 'btn-primary', `✓ 이대로 ${list.length}개 파티 바로 생성`);
+    applyBtn.type = 'button';
+    applyBtn.addEventListener('click', async () => {
+      applyBtn.disabled = true;
+      for (const p of list) {
+        await createPartyWithSlots(
+          {
+            raid_name: p.raid_name,
+            difficulty: p.difficulty || '하드',
+            title: p.title || '1공대',
+            max_size: Number(p.max_size) || (p.raid_name?.includes('벨가르딘') ? 8 : 4),
+            scheduled_at: p.scheduled_at || '',
+            note: p.note || 'AI 자동 생성',
+          },
+          p.slots || []
+        );
+      }
+      aiPartyStatus.textContent = `${list.length}개 파티를 생성했습니다!`;
+      aiPartyResult.hidden = true;
+      aiPartyInput.value = '';
+    });
+    aiPartyResult.appendChild(applyBtn);
+  }
+
+  aiPartyResult.hidden = false;
+}
+
+if (aiPartyAllBtn) {
+  aiPartyAllBtn.addEventListener('click', async () => {
+    aiPartyAllBtn.disabled = true;
+    aiPartyStatus.textContent = '기존 파티와 겹치지 않게 가능한 모든 풀파티를 계산 중...';
+    aiPartyResult.hidden = true;
+    aiPartyResult.innerHTML = '';
+    try {
+      const data = await window.callCentralAI('party_auto_all', {
+        weekKey: typeof getClientWeekKey === 'function' ? getClientWeekKey() : undefined,
+      });
+      await renderAiPartyResponse(data);
+    } catch (err) {
+      aiPartyStatus.textContent = `오류: ${err.message}`;
+    } finally {
+      aiPartyAllBtn.disabled = false;
+    }
+  });
+}
+
 if (aiPartyForm) {
   aiPartyForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -43,59 +119,7 @@ if (aiPartyForm) {
         message,
         weekKey: typeof getClientWeekKey === 'function' ? getClientWeekKey() : undefined,
       });
-
-      aiPartyStatus.textContent = `완료 (${data.model || 'gemini'})`;
-      const replyEl = aEl('p', 'ai-reply', data.reply || '응답을 받았습니다.');
-      replyEl.style.whiteSpace = 'pre-line';
-      aiPartyResult.appendChild(replyEl);
-
-      const list = Array.isArray(data.partiesToCreate) ? data.partiesToCreate : [];
-      if (list.length) {
-        for (const p of list) {
-          const box = aEl('div', 'ai-preview-party');
-          const cutInfo = p.ilvl_cut ? ` · 컷 Lv.${p.ilvl_cut}/전투력 ${p.cp_cut}` : '';
-          box.appendChild(
-            aEl('strong', '', `[${p.difficulty}] ${p.raid_name} · ${p.title || '1공대'} (${(p.slots || []).length}/${p.max_size || 8}명${cutInfo})`)
-          );
-          const slotsWrap = aEl('div', 'ai-preview-slots');
-          for (const s of p.slots || []) {
-            slotsWrap.appendChild(
-              aEl(
-                'span',
-                `badge ${s.role === '서포터' ? 'green' : ''}`,
-                `${s.team_no || 1}P · ${s.role === '서포터' ? '서폿' : '딜'} · ${s.member_nickname ? `${s.member_nickname}/` : ''}${s.character_name} (${s.character_class_name} ${s.item_avg_level || ''})`
-              )
-            );
-          }
-          box.appendChild(slotsWrap);
-          aiPartyResult.appendChild(box);
-        }
-
-        const applyBtn = aEl('button', 'btn-primary', `✓ 이대로 ${list.length}개 파티 바로 생성`);
-        applyBtn.type = 'button';
-        applyBtn.addEventListener('click', async () => {
-          applyBtn.disabled = true;
-          for (const p of list) {
-            await createPartyWithSlots(
-              {
-                raid_name: p.raid_name,
-                difficulty: p.difficulty || '하드',
-                title: p.title || '1공대',
-                max_size: Number(p.max_size) || (p.raid_name?.includes('벨가르딘') ? 8 : 4),
-                scheduled_at: p.scheduled_at || '',
-                note: p.note || 'AI 자동 생성',
-              },
-              p.slots || []
-            );
-          }
-          aiPartyStatus.textContent = `${list.length}개 파티를 생성했습니다!`;
-          aiPartyResult.hidden = true;
-          aiPartyInput.value = '';
-        });
-        aiPartyResult.appendChild(applyBtn);
-      }
-
-      aiPartyResult.hidden = false;
+      await renderAiPartyResponse(data);
     } catch (err) {
       aiPartyStatus.textContent = `오류: ${err.message}`;
     } finally {
