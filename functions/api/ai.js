@@ -39,6 +39,23 @@ function stripHtml(html) {
     .trim();
 }
 
+function detectExcludedNicknames(message, members) {
+  const msg = String(message || '').trim();
+  if (!/(빼고|제외|말고|없이)/.test(msg)) return [];
+  const lowerMsg = msg.normalize('NFC').toLowerCase();
+  const excluded = [];
+  for (const m of members || []) {
+    const nick = String(m.nickname || '').trim();
+    if (!nick) continue;
+    const normNick = nick.normalize('NFC').toLowerCase();
+    // "별명 빼고", "별명 제외", "별명, 별명 빼고" 패턴 탐지
+    if (lowerMsg.includes(normNick)) {
+      excluded.push(nick);
+    }
+  }
+  return excluded;
+}
+
 async function handlePartyAutoAll(db, body) {
   const weekKey = body.weekKey || getLostArkWeekKey();
   const [members, parties] = await Promise.all([
@@ -46,10 +63,12 @@ async function handlePartyAutoAll(db, body) {
     listPartiesByWeek(db, weekKey),
   ]);
 
-  const { partiesToCreate, notes } = generateAllPossibleParties(members, parties);
+  const excludeNicknames = Array.isArray(body.excludeNicknames) ? body.excludeNicknames : [];
+  const { partiesToCreate, notes } = generateAllPossibleParties(members, parties, { excludeNicknames });
+  const excludeText = excludeNicknames.length ? `\n제외된 원정대: ${excludeNicknames.join(', ')}` : '';
   const reply = partiesToCreate.length
-    ? `기존 ${parties.length}개 파티와 겹치지 않게 가능한 모든 풀파티 ${partiesToCreate.length}개를 편성했습니다.\n(Lv/전투력 컷 · 1원정대 6캐릭 · 캐릭당 주 2회 · 같은 던전 불가 · 동일 원정대 배제 · 딜3/서폿1 · 스커-워로드 시너지 적용)`
-    : notes[0] || '생성 가능한 풀파티가 없습니다.';
+    ? `기존 ${parties.length}개 파티와 겹치지 않게 가능한 모든 풀파티 ${partiesToCreate.length}개를 편성했습니다.${excludeText}\n(Lv/전투력 컷 · 1원정대 6캐릭 · 캐릭당 주 2회 · 같은 던전 불가 · 동일 원정대 배제 · 딜3/서폿1 · 스커-워로드 시너지 적용)`
+    : `${notes[0] || '생성 가능한 풀파티가 없습니다.'}${excludeText}`;
 
   return Response.json({
     ok: true,
@@ -72,16 +91,22 @@ async function handlePartyChat(env, db, body) {
     listPartiesByWeek(db, weekKey),
   ]);
 
-  // "전부/모든/다 짜줘" 요청은 Gemini 호출 없이 바로 전체 풀파티 솔버 실행
+  const fromBody = Array.isArray(body.excludeNicknames) ? body.excludeNicknames : [];
+  const fromMsg = detectExcludedNicknames(userMessage, members);
+  const excludeNicknames = [...new Set([...fromBody, ...fromMsg])];
+
+  // "전부/모든/다 짜줘" 요청은 Gemini 호출 없이 바로 전체 풀파티 솔버 실행 (별명 제외 반영!)
   if (/(전부|모두|모든|가능한\s*파티\s*다|다\s*짜|다\s*만들)/.test(userMessage)) {
-    return handlePartyAutoAll(db, { weekKey });
+    return handlePartyAutoAll(db, { weekKey, excludeNicknames });
   }
 
-  // 1) AI는 사용자의 자연어 요청을 레이드/난이도/개수 의도(requests)로만 파싱합니다.
+  // 1) AI는 사용자의 자연어 요청을 레이드/난이도/개수/제외 별명 의도로만 파싱합니다.
+  const memberNames = members.map((m) => m.nickname).filter(Boolean);
   const parsed = await callGemini(env, {
     json: true,
     temperature: 0.1,
-    system: `너는 로스트아크 2부 파티 생성 요청 파서다. 캐릭터를 직접 고르지 말고, 오직 어떤 레이드/난이도/공대 수를 만들지 JSON으로만 추출하라.
+    system: `너는 로스트아크 2부 파티 생성 요청 파서다. 캐릭터를 직접 고르지 말고, 오직 어떤 레이드/난이도/공대 수/제외할 원정대 별명(excludeNicknames)을 만들지 JSON으로만 추출하라.
+등록된 원정대 별명: ${memberNames.join(', ')}
 가능한 레이드:
 - "벨가르딘" (난이도: "하드", "마스터", "나이트메어")
 - "세르카" (난이도: "하드", "마스터", "나이트메어")
@@ -93,6 +118,7 @@ async function handlePartyChat(env, db, body) {
 아래 JSON 스키마로만 답하라:
 {
   "reply": "사용자에게 보여줄 짧은 안내",
+  "excludeNicknames": ["제외할 별명1"],
   "requests": [
     {
       "raid_name": "벨가르딘 | 세르카 | 지평의 성당",
@@ -107,12 +133,17 @@ async function handlePartyChat(env, db, body) {
 `.trim(),
   });
 
+  const aiExcludes = Array.isArray(parsed.data?.excludeNicknames) ? parsed.data.excludeNicknames : [];
+  const finalExcludes = [...new Set([...excludeNicknames, ...aiExcludes])];
   const requests = Array.isArray(parsed.data?.requests) ? parsed.data.requests : [];
-  // 2) 실제 파티 편성은 결정론적 솔버가 100% 규칙 준수(렙컷/전투력컷/6캐릭/주2회/같은던전/동일원정대/딜3서폿1/스커-워로드)하여 생성합니다.
-  const { partiesToCreate, notes } = solvePartyRequests(members, parties, requests);
+  // 2) 실제 파티 편성은 결정론적 솔버가 100% 규칙 준수하여 생성합니다.
+  const { partiesToCreate, notes } = solvePartyRequests(members, parties, requests, {
+    excludeNicknames: finalExcludes,
+  });
 
   const summaryLines = [];
   if (parsed.data?.reply) summaryLines.push(parsed.data.reply);
+  if (finalExcludes.length) summaryLines.push(`제외된 원정대: ${finalExcludes.join(', ')}`);
   if (partiesToCreate.length) {
     summaryLines.push(`규칙 검증 솔버로 ${partiesToCreate.length}개 파티를 편성했습니다 (Lv/전투력 컷 · 6캐릭 · 주 2회 · 같은 던전 · 딜3/서폿1 · 동일 원정대 배제).`);
   }
