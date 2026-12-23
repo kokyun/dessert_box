@@ -1,0 +1,12 @@
+{
+  "name": "laorskt",
+  "version": "0.1.0",
+  "private": true,
+  "description": "로스트아크 소규모(5인) 웹 앱 - Cloudflare Pages + D1",
+  "scripts": {
+    "dev": "npx wrangler pages dev public --d1 DB=laorskt-db",
+    "deploy": "npx wrangler pages deploy public --project-name=laorskt",
+    "db:init:local": "npx wrangler d1 execute laorskt-db --local --file=./migrations/0001_init.sql",
+    "db:init:remote": "npx wrangler d1 execute laorskt-db --remote --file=./migrations/0001_init.sql"
+  }
+}

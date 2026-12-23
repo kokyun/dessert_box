@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>laorskt</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header>
+        <h1>laorskt</h1>
+        <p id="status" class="status">상태 확인 중...</p>
+      </header>
+
+      <section class="card">
+        <form id="search-form" class="search-form">
+          <input
+            id="character-input"
+            type="text"
+            placeholder="대표 캐릭터명 입력"
+            required
+          />
+          <button type="submit">원정대 조회</button>
+        </form>
+        <p id="message" class="message"></p>
+      </section>
+
+      <section id="result-section" class="card" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th>서버</th>
+              <th>캐릭터명</th>
+              <th>직업</th>
+              <th>전투</th>
+              <th>아이템 레벨</th>
+            </tr>
+          </thead>
+          <tbody id="roster-body"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
