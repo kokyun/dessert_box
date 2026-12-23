@@ -170,7 +170,12 @@ function renderUpdatePosts(posts) {
   const isAdmin = Boolean(window.authState?.isAdmin);
 
   for (const post of posts) {
-    const s = post.summary || {};
+    const rawS = post.summary || {};
+    const s = Array.isArray(rawS)
+      ? (rawS[0] || {})
+      : (rawS[0] && typeof rawS[0] === 'object' && !rawS.memberNotices && !rawS.classUpdates
+          ? { ...rawS[0], invenUrls: rawS.invenUrls, model: rawS.model }
+          : rawS);
     const card = aEl('article', 'update-post');
 
     const head = aEl('div', 'update-post-head');

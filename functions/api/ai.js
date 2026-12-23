@@ -262,7 +262,8 @@ ${truncatedText}
 `.trim(),
   });
 
-  const summary = result.data || {};
+  const rawSummary = result.data;
+  const summary = Array.isArray(rawSummary) ? (rawSummary[0] || {}) : (rawSummary || {});
   const payloadSummary = { ...summary, memberTop6, invenUrls, model: result.model };
   const saved = await db
     .prepare(
