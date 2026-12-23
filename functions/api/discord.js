@@ -30,6 +30,8 @@ async function verifyDiscordSignature(request, rawBody, publicKeyHex) {
   }
 }
 
+const SITE_URL = 'https://laorskt.pages.dev';
+
 // 원정대 이름 정렬: 영문(a->z) 먼저, 한글(ㄱ->ㅎ) 나중
 function compareRosterName(a, b) {
   const nameA = String(a || '').trim();
@@ -43,19 +45,64 @@ function compareRosterName(a, b) {
   return nameA.localeCompare(nameB, 'ko');
 }
 
+// 한글(전각)=2, 영문/숫자(반각)=1 기준 표시 폭 계산 및 정렬 패딩
+function displayWidth(str) {
+  let w = 0;
+  for (const ch of String(str || '')) {
+    const code = ch.codePointAt(0);
+    w += code > 0x7f ? 2 : 1;
+  }
+  return w;
+}
+
+function padDisplay(str, targetWidth) {
+  const s = String(str || '');
+  const pad = Math.max(0, targetWidth - displayWidth(s));
+  return s + ' '.repeat(pad);
+}
+
+function getDiffMeta(difficulty) {
+  if (difficulty === '나이트메어') return { color: 0xe04f7b, emoji: '🔥' };
+  if (difficulty === '마스터') return { color: 0x9b6dff, emoji: '💜' };
+  if (difficulty === '하드') return { color: 0xf0c26b, emoji: '⚔️' };
+  return { color: 0x6aa6ff, emoji: '🎯' };
+}
+
+function formatAlignedTeam(slots) {
+  if (!slots.length) return '```\n(빈 파티)\n```';
+  const rows = slots.map((s) => ({
+    roleIcon: s.role === '서포터' ? '🛡' : '⚔',
+    nick: String(s.member_nickname || '-'),
+    cls: String(s.character_class_name || '-'),
+    char: String(s.character_name || '-'),
+  }));
+  const nickW = Math.max(...rows.map((r) => displayWidth(r.nick)), 2);
+  const clsW = Math.max(...rows.map((r) => displayWidth(r.cls)), 2);
+  const lines = rows.map(
+    (r) => `${r.roleIcon} ${padDisplay(r.nick, nickW)} / ${padDisplay(r.cls, clsW)} / ${r.char}`
+  );
+  return '```\n' + lines.join('\n') + '\n```';
+}
+
 function buildPartyMessage(parties, weekKey, bannerText = '') {
   const total = parties.length;
   const clearedCount = parties.filter((p) => p.is_cleared).length;
   const nextParty = parties.find((p) => !p.is_cleared);
+  const siteLinkField = {
+    name: '\u200b',
+    value: `🔗 [간식창고 웹사이트 바로가기](${SITE_URL})`,
+    inline: false,
+  };
 
   if (!total) {
     return {
       content: bannerText || undefined,
       embeds: [
         {
-          title: '이번주 등록된 레이드 파티가 없습니다.',
-          description: '웹 페이지(https://laorskt.pages.dev)에서 먼저 파티를 만들어 주세요.',
-          color: 0x93a0b8,
+          title: '📭 이번주 등록된 레이드 파티가 없습니다',
+          description: '웹사이트에서 파티를 생성해 주세요.',
+          color: 0x64748b,
+          fields: [siteLinkField],
           footer: { text: `간식창고 · ${weekKey} 주차` },
         },
       ],
@@ -69,8 +116,9 @@ function buildPartyMessage(parties, weekKey, bannerText = '') {
       embeds: [
         {
           title: '🏆 이번주 모든 레이드 파티 클리어 완료!',
-          description: `진행률: **${clearedCount} / ${total}**\n수고하셨습니다!`,
+          description: `진행률: **${clearedCount} / ${total}**\n모두 수고하셨습니다!`,
           color: 0x4cd495,
+          fields: [siteLinkField],
           footer: { text: `간식창고 · ${weekKey} 주차` },
         },
       ],
@@ -78,34 +126,32 @@ function buildPartyMessage(parties, weekKey, bannerText = '') {
     };
   }
 
-  const isCompanion = Number(nextParty.max_size) === 1;
-  const teamCount = isCompanion ? 1 : Math.max(1, Math.ceil((nextParty.max_size || 8) / 4));
+  const diffMeta = getDiffMeta(nextParty.difficulty);
+  const teamCount = Math.max(1, Math.ceil((nextParty.max_size || 8) / 4));
   const fields = [];
   for (let t = 1; t <= teamCount; t++) {
     const tSlots = (nextParty.slots || [])
       .filter((s) => Number(s.team_no || 1) === t)
       .sort((a, b) => compareRosterName(a.member_nickname || a.character_name, b.member_nickname || b.character_name));
-    const lines = tSlots.length
-      ? tSlots.map((s) => `${s.member_nickname || '-'}/${s.character_class_name || '-'}/${s.character_name}`)
-      : [isCompanion ? '(미배정)' : '(빈 파티)'];
     fields.push({
-      name: isCompanion ? '동료레이드 (1인)' : `${t}파티`,
-      value: lines.join('\n'),
-      inline: teamCount > 1,
+      name: `${t}파티`,
+      value: formatAlignedTeam(tSlots),
+      inline: false,
     });
   }
+  fields.push(siteLinkField);
 
   const descParts = [`진행률: **${clearedCount} / ${total}** (${clearedCount + 1}번째)`];
-  if (nextParty.scheduled_at) descParts.push(`일정: **${nextParty.scheduled_at}**`);
-  if (nextParty.note) descParts.push(`메모: ${nextParty.note}`);
+  if (nextParty.scheduled_at) descParts.push(`📅 **${nextParty.scheduled_at}**`);
+  if (nextParty.note) descParts.push(`📝 ${nextParty.note}`);
 
   return {
     content: bannerText || undefined,
     embeds: [
       {
-        title: `[${isCompanion ? '동료 · ' : ''}${nextParty.difficulty}] ${nextParty.raid_name} · ${nextParty.title}`,
-        description: descParts.join('  |  '),
-        color: 0xf0c26b,
+        title: `${diffMeta.emoji} [${nextParty.difficulty}] ${nextParty.raid_name} · ${nextParty.title}`,
+        description: descParts.join('  ·  '),
+        color: diffMeta.color,
         fields,
         footer: { text: `간식창고 · ${weekKey} 주차` },
       },
@@ -117,7 +163,7 @@ function buildPartyMessage(parties, weekKey, bannerText = '') {
           {
             type: 2,
             style: 3,
-            label: '클리어 → 다음 파티',
+            label: '✅ 클리어 → 다음 파티',
             custom_id: `pnext:${nextParty.id}`,
           },
         ],
