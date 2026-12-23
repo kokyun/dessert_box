@@ -83,50 +83,6 @@
             </div>
           </div>
 
-          <div id="add-party-panel" class="sub-panel" hidden>
-            <div class="raid-presets" id="raid-presets"></div>
-            <p id="pf-raid-detail" class="raid-detail-banner" hidden></p>
-            <form id="party-create-form" class="party-form-grid">
-              <label>
-                <span>레이드명</span>
-                <input id="pf-raid" type="text" placeholder="예: 카제로스 종막" required />
-              </label>
-              <label>
-                <span>난이도</span>
-                <select id="pf-diff" class="control">
-                  <option value="하드">하드</option>
-                  <option value="마스터">마스터</option>
-                  <option value="나이트메어">나이트메어</option>
-                  <option value="노말">노말</option>
-                </select>
-              </label>
-              <label>
-                <span>공대명</span>
-                <input id="pf-title" type="text" value="1공대" placeholder="예: 1공대" />
-              </label>
-              <label>
-                <span>인원</span>
-                <select id="pf-size" class="control">
-                  <option value="8">8인 (2파티)</option>
-                  <option value="4">4인 (1파티)</option>
-                  <option value="16">16인 (4파티)</option>
-                </select>
-              </label>
-              <label>
-                <span>출발 일정</span>
-                <input id="pf-schedule" type="text" placeholder="예: 목 21:00" />
-              </label>
-              <label>
-                <span>메모</span>
-                <input id="pf-note" type="text" placeholder="예: 숙련 / 딜찍 / 트라이" />
-              </label>
-              <div class="party-form-actions">
-                <button type="submit" class="btn-primary">생성</button>
-                <button type="button" id="cancel-add-party" class="btn-secondary">취소</button>
-              </div>
-            </form>
-          </div>
-
           <div id="parties-list" class="parties-stack"></div>
         </section>
       </section>
@@ -194,6 +150,27 @@
         <section id="panel-raw" class="tab-panel"></section>
       </section>
     </main>
+
+    <!-- 딸깍 파티 생성 위저드 모달 -->
+    <div id="wizard-modal" class="modal-backdrop" hidden>
+      <div class="modal-card wizard-modal-card">
+        <div class="modal-head">
+          <div class="wizard-head-left">
+            <h3 id="wizard-title">레이드 파티 생성</h3>
+            <div class="wizard-steps" id="wizard-steps">
+              <span class="w-step active" data-step="1">1. 레이드</span>
+              <span class="w-sep">›</span>
+              <span class="w-step" data-step="2">2. 난이도</span>
+              <span class="w-sep">›</span>
+              <span class="w-step" data-step="3">3. 파티원</span>
+            </div>
+          </div>
+          <button id="wizard-close" class="icon-btn" type="button">×</button>
+        </div>
+        <div id="wizard-body" class="wizard-body"></div>
+        <div id="wizard-footer" class="wizard-footer"></div>
+      </div>
+    </div>
 
     <!-- 캐릭터 배치 모달 -->
     <div id="slot-modal" class="modal-backdrop" hidden>

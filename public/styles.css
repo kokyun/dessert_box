@@ -1488,3 +1488,244 @@ th {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* ==================== 딸깍 위저드 & 스마트 추천 스타일 ==================== */
+.wizard-modal-card {
+  max-width: 780px;
+  max-height: 88vh;
+}
+
+.wizard-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wizard-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.w-step {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+}
+
+.w-step.active {
+  color: var(--gold);
+  border-color: rgba(240, 194, 107, 0.5);
+  background: var(--gold-dim);
+  font-weight: 700;
+}
+
+.w-step.done {
+  color: var(--green);
+  border-color: rgba(76, 212, 149, 0.4);
+}
+
+.wizard-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.wizard-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.wizard-raid-grid,
+.wizard-diff-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.wizard-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 18px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.15s, background 0.15s;
+}
+
+.wizard-choice-card:hover {
+  border-color: var(--gold);
+  background: var(--card-2);
+  transform: translateY(-2px);
+}
+
+.wc-title {
+  font-size: 20px;
+}
+
+.wc-cp {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.wc-sub,
+.wc-reward {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.wizard-inline-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.wizard-inline-inputs input {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.clickable-team {
+  cursor: pointer;
+}
+
+.active-team {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px rgba(240, 194, 107, 0.35);
+}
+
+.team-sup-warn {
+  border-color: rgba(249, 174, 0, 0.55);
+}
+
+.inline-sup-warn {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffd166;
+  background: rgba(249, 174, 0, 0.12);
+  border: 1px solid rgba(249, 174, 0, 0.35);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+.wizard-slot-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.w-slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+
+.w-slot-chip.filled {
+  cursor: pointer;
+}
+
+.w-slot-chip.filled:hover {
+  border-color: var(--red);
+}
+
+.w-slot-chip.empty {
+  border-style: dashed;
+  color: var(--muted);
+  background: transparent;
+}
+
+.chip-x {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.rule-banner {
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rule-banner.warning {
+  background: rgba(249, 174, 0, 0.14);
+  border: 1px solid rgba(249, 174, 0, 0.45);
+  color: #ffd166;
+}
+
+.rule-banner.info {
+  background: rgba(76, 212, 149, 0.12);
+  border: 1px solid rgba(76, 212, 149, 0.4);
+  color: var(--green);
+}
+
+.wizard-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wizard-filter-bar input {
+  flex: 1 1 200px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.filter-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.picker-name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.picker-row.synergy-rec {
+  border-color: rgba(240, 194, 107, 0.65);
+  background: rgba(240, 194, 107, 0.08);
+}
+
+.picker-row.sup-pick-warn {
+  border-color: rgba(242, 116, 116, 0.55);
+  background: rgba(242, 116, 116, 0.07);
+}
+
+.wizard-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}

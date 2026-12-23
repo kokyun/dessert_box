@@ -1,6 +1,8 @@
-// ==================== 이번주 레이드 / 파티매칭 ====================
+// ==================== 이번주 레이드 / 파티매칭 (딸깍 위저드 + 스마트 추천) ====================
 const DEFAULT_SEED_CHARACTER = '실험용거너쥐';
 const SUPPORT_CLASSES = new Set(['바드', '홀리나이트', '도화가', '발키리']);
+
+// 2026-12-23 로스트아크 2부 공식 업데이트 기준 (노말은 솔플 전용이므로 파티 모드에서 제외)
 const RAID_CATALOG = [
   {
     name: '벨가르딘',
@@ -9,9 +11,8 @@ const RAID_CATALOG = [
     size: 8,
     reward: '티어 4 장비',
     difficulties: {
-      노말: { mode: '동료', ilvl: 1715, cp: 2000, g1: 16000, g2: 24000, g1More: 5120, g2More: 7680, bound: '전액 귀속' },
-      하드: { mode: '파티/동료', ilvl: 1740, cp: 3400, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '귀속 25,000' },
-      마스터: { mode: '파티/동료', ilvl: 1765, cp: 5700, g1: 24800, g2: 37200, g1More: 7940, g2More: 11900, bound: '귀속 15,500' },
+      하드: { mode: '파티', ilvl: 1740, cp: 3400, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '귀속 25,000' },
+      마스터: { mode: '파티', ilvl: 1765, cp: 5700, g1: 24800, g2: 37200, g1More: 7940, g2More: 11900, bound: '귀속 15,500' },
       나이트메어: { mode: '파티', ilvl: 1790, cp: 8800, g1: 30000, g2: 45000, g1More: 9600, g2More: 14400, bound: '거래 가능' },
     },
   },
@@ -22,9 +23,8 @@ const RAID_CATALOG = [
     size: 4,
     reward: '티어 4 장신구',
     difficulties: {
-      노말: { mode: '동료', ilvl: 1700, cp: 1250, g1: 13500, g2: 16500, g1More: 4320, g2More: 5280, bound: '전액 귀속' },
-      하드: { mode: '파티/동료', ilvl: 1715, cp: 2650, g1: 16500, g2: 25500, g1More: 5280, g2More: 8160, bound: '귀속 31,500' },
-      마스터: { mode: '파티/동료', ilvl: 1740, cp: 4400, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '귀속 25,000' },
+      하드: { mode: '파티', ilvl: 1715, cp: 2650, g1: 16500, g2: 25500, g1More: 5280, g2More: 8160, bound: '귀속 31,500' },
+      마스터: { mode: '파티', ilvl: 1740, cp: 4400, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '귀속 25,000' },
       나이트메어: { mode: '파티', ilvl: 1765, cp: 6900, g1: 25600, g2: 38400, g1More: 8190, g2More: 12290, bound: '귀속 16,000' },
     },
   },
@@ -35,9 +35,8 @@ const RAID_CATALOG = [
     size: 4,
     reward: '티어 4 장비/장신구',
     difficulties: {
-      노말: { mode: '동료', ilvl: 1700, cp: 1000, g1: 13500, g2: 16500, g1More: 4320, g2More: 5280, bound: '전액 귀속' },
-      하드: { mode: '파티/동료', ilvl: 1715, cp: 2350, g1: 16000, g2: 24000, g1More: 5120, g2More: 7680, bound: '전액 귀속' },
-      마스터: { mode: '파티/동료', ilvl: 1740, cp: 3900, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '전액 귀속' },
+      하드: { mode: '파티', ilvl: 1715, cp: 2350, g1: 16000, g2: 24000, g1More: 5120, g2More: 7680, bound: '전액 귀속' },
+      마스터: { mode: '파티', ilvl: 1740, cp: 3900, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '전액 귀속' },
     },
   },
 ];
@@ -48,16 +47,6 @@ function getRaidMeta(raidName, difficulty) {
   const diff = entry.difficulties[difficulty] || null;
   return { ...entry, diff };
 }
-
-const partyState = {
-  weekKey: '',
-  members: [],
-  parties: [],
-  previewRoster: null,
-  activeSlotPartyId: null,
-  activeSlotTeam: 1,
-  useLocalFallback: false,
-};
 
 function getClientWeekKey() {
   const kstMs = Date.now() + 9 * 3600 * 1000 - 6 * 3600 * 1000;
@@ -85,7 +74,145 @@ function pIlvl(str) {
   return Number(String(str || '0').replace(/,/g, '')) || 0;
 }
 
-// localStorage 폴백 (D1 바인딩이 없는 환경용)
+function pCombatPower(c) {
+  const raw = c?.combat_power ?? c?.CombatPower;
+  if (raw === undefined || raw === null || raw === '') return null;
+  const num = Number(String(raw).replace(/,/g, ''));
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+// 스마트 필터/추천 엔진:
+// 1) 아이템 레벨 / 전투력 컷 판정
+// 2) 같은 원정대 배제
+// 3) 4인 파티 딜러3/서폿1 규칙 (딜러3 -> 서포터만, 서폿1 -> 딜러만, 서폿 먼저 -> 딜러셋 확인바람 강조)
+// 4) 스커-워로드 시너지 추천
+function evaluateCandidates({ allMembers, existingSlots, activeTeamNo, meta }) {
+  const minIlvl = meta?.diff?.ilvl || 0;
+  const minCp = meta?.diff?.cp || 0;
+
+  const usedRosters = new Set(
+    existingSlots
+      .map((s) => s.member_nickname)
+      .filter(Boolean)
+  );
+  const usedChars = new Set(existingSlots.map((s) => s.character_name));
+
+  const teamSlots = existingSlots.filter((s) => Number(s.team_no || 1) === Number(activeTeamNo));
+  const dpsCount = teamSlots.filter((s) => s.role !== '서포터').length;
+  const supCount = teamSlots.filter((s) => s.role === '서포터').length;
+
+  const teamClasses = new Set(teamSlots.map((s) => s.character_class_name));
+  const hasStriker = teamClasses.has('스트라이커');
+  const hasWarlord = teamClasses.has('워로드');
+
+  const onlySupport = dpsCount >= 3 && supCount === 0;
+  const onlyDps = supCount >= 1 && dpsCount < 3;
+  const teamFull = teamSlots.length >= 4;
+  const supportFirstWarning = supCount >= 1 && dpsCount < 3;
+
+  let excludedRosterCount = 0;
+  let excludedRoleCount = 0;
+  let underCutCount = 0;
+
+  const candidates = [];
+
+  for (const m of allMembers) {
+    for (const c of m.characters || []) {
+      const charName = c.character_name;
+      if (usedChars.has(charName)) continue;
+
+      if (usedRosters.has(m.nickname)) {
+        excludedRosterCount += 1;
+        continue;
+      }
+
+      const role = guessRole(c.character_class_name);
+      if (onlySupport && role !== '서포터') {
+        excludedRoleCount += 1;
+        continue;
+      }
+      if (onlyDps && role !== '딜러') {
+        excludedRoleCount += 1;
+        continue;
+      }
+
+      const ilvl = pIlvl(c.item_avg_level);
+      const cp = pCombatPower(c);
+      const failIlvl = minIlvl > 0 && ilvl < minIlvl;
+      const failCp = minCp > 0 && cp !== null && cp < minCp;
+      const underCut = failIlvl || failCp;
+      if (underCut) underCutCount += 1;
+
+      const isSynergyRec =
+        (hasStriker && c.character_class_name === '워로드') ||
+        (hasWarlord && c.character_class_name === '스트라이커');
+
+      const synergyReason = isSynergyRec
+        ? hasStriker
+          ? '스커-워로드 추천'
+          : '워로드-스커 추천'
+        : '';
+
+      candidates.push({
+        ...c,
+        member_nickname: m.nickname,
+        role,
+        ilvl,
+        cp,
+        failIlvl,
+        failCp,
+        underCut,
+        isSynergyRec,
+        synergyReason,
+      });
+    }
+  }
+
+  candidates.sort((a, b) => {
+    if (a.underCut !== b.underCut) return a.underCut ? 1 : -1;
+    if (a.isSynergyRec !== b.isSynergyRec) return a.isSynergyRec ? -1 : 1;
+    return b.ilvl - a.ilvl;
+  });
+
+  return {
+    candidates,
+    dpsCount,
+    supCount,
+    onlySupport,
+    onlyDps,
+    teamFull,
+    supportFirstWarning,
+    excludedRosterCount,
+    excludedRoleCount,
+    underCutCount,
+    minIlvl,
+    minCp,
+  };
+}
+
+// ==================== 상태 & 저장소 ====================
+const partyState = {
+  weekKey: '',
+  members: [],
+  parties: [],
+  activeSlotPartyId: null,
+  activeSlotTeam: 1,
+  useLocalFallback: false,
+};
+
+const wizardState = {
+  step: 1,
+  raid: null,
+  difficulty: null,
+  title: '1공대',
+  scheduled_at: '',
+  note: '',
+  activeTeam: 1,
+  slots: [],
+  search: '',
+  showUnderCut: false,
+};
+
 const LS_MEMBERS = 'laorskt_members_v1';
 const LS_PARTIES = 'laorskt_parties_v1';
 
@@ -128,7 +255,7 @@ async function loadPartyData() {
     partyState.parties = readLocal(LS_PARTIES, []).filter((p) => p.week_key === partyState.weekKey);
   }
 
-  // 최초 접속 시 기본 원정대(실험용거너쥐)가 없으면 자동 추가 (로컬 폴백 전용)
+  // 최초 접속 시 기본 원정대(실험용거너쥐) 자동 등록 (로컬 폴백 전용)
   if (partyState.useLocalFallback && !partyState.members.length && !sessionStorage.getItem('laorskt_seeded')) {
     sessionStorage.setItem('laorskt_seeded', '1');
     await addRosterToPool(DEFAULT_SEED_CHARACTER, DEFAULT_SEED_CHARACTER, null, true, true);
@@ -165,6 +292,7 @@ async function addRosterToPool(characterName, nickname, preloadedSiblings = null
           character_class_name: c.CharacterClassName,
           character_level: c.CharacterLevel,
           item_avg_level: c.ItemAvgLevel,
+          combat_power: c.CombatPower ?? null,
         }))
         .sort((a, b) => pIlvl(b.item_avg_level) - pIlvl(a.item_avg_level));
       if (existing) {
@@ -239,27 +367,38 @@ async function removeMember(id, name) {
   await loadPartyData();
 }
 
-async function createNewParty(payload) {
+async function createPartyWithSlots(payload, slots) {
   if (partyState.useLocalFallback) {
     const all = readLocal(LS_PARTIES, []);
+    const partyId = Date.now();
     all.push({
-      id: Date.now(),
+      id: partyId,
       week_key: partyState.weekKey,
       ...payload,
       is_cleared: false,
-      slots: [],
+      slots: slots.map((s, idx) => ({ id: partyId + idx + 1, party_id: partyId, ...s })),
     });
     writeLocal(LS_PARTIES, all);
     partyState.parties = all.filter((p) => p.week_key === partyState.weekKey);
     renderPartyPage();
     return;
   }
+
   const res = await fetch('/api/parties', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ week_key: partyState.weekKey, ...payload }),
   });
-  if (res.ok) await loadPartyData();
+  if (!res.ok) return;
+  const { party } = await res.json();
+  for (const s of slots) {
+    await fetch(`/api/parties/${party.id}/slots`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(s),
+    });
+  }
+  await loadPartyData();
 }
 
 async function togglePartyCleared(party) {
@@ -323,7 +462,7 @@ async function removeSlotFromParty(partyId, slotId) {
   await loadPartyData();
 }
 
-// ==================== 렌더링 ====================
+// ==================== 메인 화면 렌더링 ====================
 function renderPartyPage() {
   renderPartyKpis();
   renderMembersList();
@@ -355,14 +494,15 @@ function renderMembersList() {
   wrap.innerHTML = '';
 
   if (!partyState.members.length) {
-    wrap.appendChild(pEl('div', 'empty-state', '등록된 원정대가 없습니다. 우측 상단 "+ 원정대 추가" 버튼을 눌러 캐릭터를 검색해 추가하세요.'));
+    wrap.appendChild(pEl('div', 'empty-state', '등록된 원정대가 없습니다.'));
     return;
   }
 
+  const isAdmin = Boolean(window.authState?.isAdmin);
   for (const m of partyState.members) {
     const chars = m.characters || [];
     const topChar = chars[0];
-    const over1640 = chars.filter((c) => pIlvl(c.item_avg_level) >= 1640).length;
+    const over1700 = chars.filter((c) => pIlvl(c.item_avg_level) >= 1700).length;
 
     const card = pEl('div', 'member-card');
     const top = pEl('div', 'member-card-top');
@@ -377,7 +517,6 @@ function renderMembersList() {
     );
     top.appendChild(left);
 
-    const isAdmin = Boolean(window.authState?.isAdmin);
     const actions = pEl('div', 'member-actions');
     const viewBtn = pEl('button', 'mini-btn', '상세');
     viewBtn.title = '원정대 조회 탭에서 보기';
@@ -408,11 +547,18 @@ function renderMembersList() {
     const badges = pEl('div', 'member-badges');
     badges.appendChild(pEl('span', 'badge gold', `최고 ${topChar?.item_avg_level || '-'}`));
     badges.appendChild(pEl('span', 'badge', `총 ${chars.length}캐릭`));
-    badges.appendChild(pEl('span', 'badge blue', `1640+ ${over1640}`));
+    badges.appendChild(pEl('span', 'badge blue', `1700+ ${over1700}`));
     card.appendChild(badges);
 
     wrap.appendChild(card);
   }
+}
+
+function getDiffBadgeClass(diff) {
+  if (diff === '나이트메어') return 'nightmare';
+  if (diff === '마스터') return 'master';
+  if (diff === '하드') return 'warn';
+  return 'blue';
 }
 
 function renderPartiesList() {
@@ -423,7 +569,7 @@ function renderPartiesList() {
   if (!partyState.parties.length) {
     const empty = pEl('div', 'empty-state');
     empty.appendChild(pEl('strong', '', '이번주 등록된 레이드 파티가 없습니다.'));
-    empty.appendChild(document.createTextNode('우측 상단 "+ 파티 만들기" 버튼으로 이번주 레이드 파티를 만들어보세요.'));
+    empty.appendChild(document.createTextNode('우측 상단 "+ 파티 만들기" 버튼을 눌러 딸깍 생성하세요.'));
     wrap.appendChild(empty);
     return;
   }
@@ -433,26 +579,14 @@ function renderPartiesList() {
     const head = pEl('div', 'party-head');
 
     const titleWrap = pEl('div', 'party-title-wrap');
-    const diffClass =
-      party.difficulty === '나이트메어'
-        ? 'nightmare'
-        : party.difficulty === '마스터'
-          ? 'master'
-          : party.difficulty === '하드'
-            ? 'warn'
-            : 'blue';
     const meta = getRaidMeta(party.raid_name, party.difficulty);
-    titleWrap.appendChild(pEl('span', `badge ${diffClass}`, party.difficulty));
+    titleWrap.appendChild(pEl('span', `badge ${getDiffBadgeClass(party.difficulty)}`, party.difficulty));
     titleWrap.appendChild(pEl('strong', 'party-raid', `${party.raid_name} · ${party.title}`));
     if (meta?.diff) {
       const totalGold = (meta.diff.g1 + meta.diff.g2).toLocaleString('ko-KR');
-      const infoBadge = pEl(
-        'span',
-        'badge',
-        `Lv.${meta.diff.ilvl} · 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} · ${totalGold}G`
+      titleWrap.appendChild(
+        pEl('span', 'badge', `Lv.${meta.diff.ilvl} · 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} · ${totalGold}G`)
       );
-      infoBadge.title = `[${meta.fullName}] ${party.difficulty} (${meta.diff.mode})\n보상: ${meta.reward}\n1관문: ${meta.diff.g1.toLocaleString('ko-KR')}G (더보기 ${meta.diff.g1More.toLocaleString('ko-KR')}G)\n2관문: ${meta.diff.g2.toLocaleString('ko-KR')}G (더보기 ${meta.diff.g2More.toLocaleString('ko-KR')}G)\n구분: ${meta.diff.bound}`;
-      titleWrap.appendChild(infoBadge);
     }
     if (party.scheduled_at) titleWrap.appendChild(pEl('span', 'badge gold', party.scheduled_at));
     if (party.note) titleWrap.appendChild(pEl('span', 'badge', party.note));
@@ -475,35 +609,44 @@ function renderPartiesList() {
     card.appendChild(head);
 
     if (meta?.diff) {
-      const detail = pEl(
-        'div',
-        'party-detail-line',
-        `입장 조건: Lv.${meta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} 이상 · ${meta.diff.mode} · 보상: ${meta.reward} · 1관문 ${meta.diff.g1.toLocaleString('ko-KR')}G / 2관문 ${meta.diff.g2.toLocaleString('ko-KR')}G (더보기 ${meta.diff.g1More.toLocaleString('ko-KR')}/${meta.diff.g2More.toLocaleString('ko-KR')}G · ${meta.diff.bound})`
+      card.appendChild(
+        pEl(
+          'div',
+          'party-detail-line',
+          `입장 조건: Lv.${meta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} 이상 · 보상: ${meta.reward} · 1관문 ${meta.diff.g1.toLocaleString('ko-KR')}G / 2관문 ${meta.diff.g2.toLocaleString('ko-KR')}G (더보기 ${meta.diff.g1More.toLocaleString('ko-KR')}/${meta.diff.g2More.toLocaleString('ko-KR')}G · ${meta.diff.bound})`
+        )
       );
-      card.appendChild(detail);
     }
 
     const teamCount = Math.max(1, Math.ceil((party.max_size || 8) / 4));
     const teamsWrap = pEl('div', `teams-grid teams-${Math.min(teamCount, 2)}`);
     for (let t = 1; t <= teamCount; t++) {
       const teamSlots = (party.slots || []).filter((s) => Number(s.team_no || 1) === t);
-      const teamBox = pEl('div', 'team-box');
+      const dpsCount = teamSlots.filter((s) => s.role !== '서포터').length;
+      const supCount = teamSlots.filter((s) => s.role === '서포터').length;
+
+      const teamBox = pEl('div', `team-box ${supCount >= 1 && dpsCount < 3 ? 'team-sup-warn' : ''}`);
       const teamHead = pEl('div', 'team-head');
-      teamHead.appendChild(pEl('span', '', `${t}파티 (${teamSlots.length}/4)`));
+      teamHead.appendChild(pEl('span', '', `${t}파티 · 딜 ${dpsCount}/3 · 서폿 ${supCount}/1`));
       const addBtn = pEl('button', 'mini-btn', '+ 배치');
       addBtn.addEventListener('click', () => openSlotModal(party, t));
       teamHead.appendChild(addBtn);
       teamBox.appendChild(teamHead);
 
+      if (supCount >= 1 && dpsCount < 3) {
+        teamBox.appendChild(pEl('div', 'inline-sup-warn', '⚠ 딜러셋 확인바람!'));
+      }
+
       for (let i = 0; i < 4; i++) {
         const s = teamSlots[i];
         if (s) {
           const row = pEl('div', 'slot-row filled');
-          const roleBadge = pEl('span', `role-tag ${s.role === '서포터' ? 'sup' : 'dps'}`, s.role === '서포터' ? '서폿' : '딜');
-          row.appendChild(roleBadge);
+          row.appendChild(pEl('span', `role-tag ${s.role === '서포터' ? 'sup' : 'dps'}`, s.role === '서포터' ? '서폿' : '딜'));
           const info = pEl('div', 'slot-info');
           info.appendChild(pEl('span', 'slot-char', s.character_name));
-          info.appendChild(pEl('span', 'slot-meta', `${s.character_class_name || ''} · ${s.item_avg_level || ''}${s.member_nickname ? ` (${s.member_nickname})` : ''}`));
+          info.appendChild(
+            pEl('span', 'slot-meta', `${s.character_class_name || ''} · ${s.item_avg_level || ''}${s.member_nickname ? ` (${s.member_nickname})` : ''}`)
+          );
           row.appendChild(info);
           const rm = pEl('button', 'slot-remove', '×');
           rm.title = '슬롯 제거';
@@ -525,7 +668,331 @@ function renderPartiesList() {
   }
 }
 
-// ==================== 원정대 검색 & 추가 UI ====================
+// ==================== 딸깍 파티 생성 위저드 ====================
+const wizardModal = document.getElementById('wizard-modal');
+const wizardBody = document.getElementById('wizard-body');
+const wizardFooter = document.getElementById('wizard-footer');
+
+function openWizard() {
+  wizardState.step = 1;
+  wizardState.raid = null;
+  wizardState.difficulty = null;
+  wizardState.title = `${partyState.parties.length + 1}공대`;
+  wizardState.scheduled_at = '';
+  wizardState.note = '';
+  wizardState.activeTeam = 1;
+  wizardState.slots = [];
+  wizardState.search = '';
+  wizardState.showUnderCut = false;
+  renderWizard();
+  wizardModal.hidden = false;
+}
+
+function closeWizard() {
+  wizardModal.hidden = true;
+}
+
+function renderWizard() {
+  document.querySelectorAll('#wizard-steps .w-step').forEach((s) => {
+    const n = Number(s.dataset.step);
+    s.classList.toggle('active', n === wizardState.step);
+    s.classList.toggle('done', n < wizardState.step);
+  });
+
+  wizardBody.innerHTML = '';
+  wizardFooter.innerHTML = '';
+
+  if (wizardState.step === 1) {
+    wizardBody.appendChild(pEl('p', 'wizard-desc', '생성할 레이드를 클릭하세요. (노말은 솔플 전용이므로 제외됩니다)'));
+    const grid = pEl('div', 'wizard-raid-grid');
+    for (const r of RAID_CATALOG) {
+      const card = pEl('button', 'wizard-choice-card');
+      card.type = 'button';
+      card.appendChild(pEl('span', 'badge gold', `${r.category} · ${r.size}인`));
+      card.appendChild(pEl('strong', 'wc-title', r.name));
+      card.appendChild(pEl('span', 'wc-sub', r.fullName));
+      card.appendChild(pEl('span', 'wc-reward', `보상: ${r.reward}`));
+      card.addEventListener('click', () => {
+        wizardState.raid = r;
+        wizardState.difficulty = null;
+        wizardState.slots = [];
+        wizardState.activeTeam = 1;
+        wizardState.step = 2;
+        renderWizard();
+      });
+      grid.appendChild(card);
+    }
+    wizardBody.appendChild(grid);
+
+    const cancelBtn = pEl('button', 'btn-secondary', '닫기');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', closeWizard);
+    wizardFooter.appendChild(cancelBtn);
+    return;
+  }
+
+  if (wizardState.step === 2) {
+    const r = wizardState.raid;
+    wizardBody.appendChild(pEl('p', 'wizard-desc', `${r.fullName} (${r.size}인) — 난이도를 클릭하면 파티원 선택으로 이동합니다.`));
+    const grid = pEl('div', 'wizard-diff-grid');
+    for (const [diffName, d] of Object.entries(r.difficulties)) {
+      const totalGold = (d.g1 + d.g2).toLocaleString('ko-KR');
+      const card = pEl('button', `wizard-choice-card diff-${getDiffBadgeClass(diffName)}`);
+      card.type = 'button';
+      card.appendChild(pEl('span', `badge ${getDiffBadgeClass(diffName)}`, diffName));
+      card.appendChild(pEl('strong', 'wc-title', `Lv.${d.ilvl.toLocaleString('ko-KR')}`));
+      card.appendChild(pEl('span', 'wc-cp', `최소 전투력 ${d.cp.toLocaleString('ko-KR')} 이상`));
+      card.appendChild(pEl('span', 'wc-sub', `총 ${totalGold}G · ${d.bound}`));
+      card.addEventListener('click', () => {
+        wizardState.difficulty = diffName;
+        wizardState.step = 3;
+        renderWizard();
+      });
+      grid.appendChild(card);
+    }
+    wizardBody.appendChild(grid);
+
+    const backBtn = pEl('button', 'btn-secondary', '← 레이드 다시 선택');
+    backBtn.type = 'button';
+    backBtn.addEventListener('click', () => {
+      wizardState.step = 1;
+      renderWizard();
+    });
+    wizardFooter.appendChild(backBtn);
+    return;
+  }
+
+  // Step 3: 파티원 선택 (딸깍!)
+  const r = wizardState.raid;
+  const diffName = wizardState.difficulty;
+  const meta = { ...r, diff: r.difficulties[diffName] };
+  const teamCount = Math.max(1, Math.ceil(r.size / 4));
+
+  // 상단 컷 요약 + 간단 메타 입력
+  const metaRow = pEl('div', 'wizard-meta-bar');
+  metaRow.appendChild(
+    pEl(
+      'div',
+      'raid-detail-banner',
+      `[${r.name} · ${diffName}] 입장 Lv.${meta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} 이상 · ${r.size}인`
+    )
+  );
+  const inputsRow = pEl('div', 'wizard-inline-inputs');
+  const titleIn = document.createElement('input');
+  titleIn.type = 'text';
+  titleIn.value = wizardState.title;
+  titleIn.placeholder = '공대명 (예: 1공대)';
+  titleIn.addEventListener('input', () => (wizardState.title = titleIn.value));
+  const schedIn = document.createElement('input');
+  schedIn.type = 'text';
+  schedIn.value = wizardState.scheduled_at;
+  schedIn.placeholder = '일정 (예: 목 21:00)';
+  schedIn.addEventListener('input', () => (wizardState.scheduled_at = schedIn.value));
+  const noteIn = document.createElement('input');
+  noteIn.type = 'text';
+  noteIn.value = wizardState.note;
+  noteIn.placeholder = '메모 (예: 숙련/트라이)';
+  noteIn.addEventListener('input', () => (wizardState.note = noteIn.value));
+  inputsRow.append(titleIn, schedIn, noteIn);
+  metaRow.appendChild(inputsRow);
+  wizardBody.appendChild(metaRow);
+
+  // 선택된 팀 슬롯 보드
+  const teamsWrap = pEl('div', `teams-grid teams-${Math.min(teamCount, 2)}`);
+  for (let t = 1; t <= teamCount; t++) {
+    const tSlots = wizardState.slots.filter((s) => s.team_no === t);
+    const dps = tSlots.filter((s) => s.role !== '서포터').length;
+    const sup = tSlots.filter((s) => s.role === '서포터').length;
+    const isActive = wizardState.activeTeam === t;
+
+    const box = pEl('div', `team-box clickable-team ${isActive ? 'active-team' : ''} ${sup >= 1 && dps < 3 ? 'team-sup-warn' : ''}`);
+    box.addEventListener('click', () => {
+      wizardState.activeTeam = t;
+      renderWizard();
+    });
+
+    const th = pEl('div', 'team-head');
+    th.appendChild(pEl('span', '', `${t}파티 · 딜 ${dps}/3 · 서폿 ${sup}/1${isActive ? ' (선택 중)' : ''}`));
+    box.appendChild(th);
+
+    const chips = pEl('div', 'wizard-slot-chips');
+    for (let i = 0; i < 4; i++) {
+      const s = tSlots[i];
+      if (s) {
+        const chip = pEl('button', 'w-slot-chip filled');
+        chip.type = 'button';
+        chip.appendChild(pEl('span', `role-tag ${s.role === '서포터' ? 'sup' : 'dps'}`, s.role === '서포터' ? '서폿' : '딜'));
+        chip.appendChild(pEl('span', '', `${s.character_name} (${s.character_class_name})`));
+        chip.appendChild(pEl('span', 'chip-x', '×'));
+        chip.addEventListener('click', (e) => {
+          e.stopPropagation();
+          wizardState.slots = wizardState.slots.filter((x) => x !== s);
+          renderWizard();
+        });
+        chips.appendChild(chip);
+      } else {
+        chips.appendChild(pEl('span', 'w-slot-chip empty', '빈 슬롯'));
+      }
+    }
+    box.appendChild(chips);
+    teamsWrap.appendChild(box);
+  }
+  wizardBody.appendChild(teamsWrap);
+
+  // 스마트 필터 & 추천 계산
+  const evalRes = evaluateCandidates({
+    allMembers: partyState.members,
+    existingSlots: wizardState.slots,
+    activeTeamNo: wizardState.activeTeam,
+    meta,
+  });
+
+  // 규칙 안내 / 경고 배너
+  if (evalRes.supportFirstWarning) {
+    wizardBody.appendChild(
+      pEl('div', 'rule-banner warning', '⚠ 서포터를 먼저 넣었습니다 — 딜러셋 확인바람! (서포터 1/1 완료, 현재 딜러만 표시 중)')
+    );
+  } else if (evalRes.onlySupport) {
+    wizardBody.appendChild(
+      pEl('div', 'rule-banner info', '✓ 딜러 3명 완료 — 현재 서포터만 표시 중입니다.')
+    );
+  }
+
+  const filterBar = pEl('div', 'wizard-filter-bar');
+  const searchIn = document.createElement('input');
+  searchIn.type = 'text';
+  searchIn.value = wizardState.search;
+  searchIn.placeholder = '캐릭터명 / 직업 / 원정대 검색...';
+  searchIn.addEventListener('input', () => {
+    wizardState.search = searchIn.value;
+    renderWizardCandidateList(candListWrap, evalRes);
+  });
+  filterBar.appendChild(searchIn);
+
+  const metaBadges = pEl('div', 'filter-badges');
+  if (evalRes.excludedRosterCount > 0) {
+    metaBadges.appendChild(pEl('span', 'badge', `동일 원정대 ${evalRes.excludedRosterCount}명 제외`));
+  }
+  const cutToggle = pEl('button', `pill ${wizardState.showUnderCut ? 'active' : ''}`, `미달 표시 (${evalRes.underCutCount})`);
+  cutToggle.type = 'button';
+  cutToggle.addEventListener('click', () => {
+    wizardState.showUnderCut = !wizardState.showUnderCut;
+    renderWizard();
+  });
+  metaBadges.appendChild(cutToggle);
+  filterBar.appendChild(metaBadges);
+  wizardBody.appendChild(filterBar);
+
+  const candListWrap = pEl('div', 'slot-picker-list');
+  wizardBody.appendChild(candListWrap);
+  renderWizardCandidateList(candListWrap, evalRes);
+
+  // 하단 버튼
+  const backBtn = pEl('button', 'btn-secondary', '← 난이도 다시 선택');
+  backBtn.type = 'button';
+  backBtn.addEventListener('click', () => {
+    wizardState.step = 2;
+    renderWizard();
+  });
+  wizardFooter.appendChild(backBtn);
+
+  const saveBtn = pEl('button', 'btn-primary', `파티 생성 완료 (${wizardState.slots.length}/${r.size}명)`);
+  saveBtn.type = 'button';
+  saveBtn.addEventListener('click', async () => {
+    saveBtn.disabled = true;
+    await createPartyWithSlots(
+      {
+        raid_name: r.name,
+        difficulty: diffName,
+        title: wizardState.title.trim() || '1공대',
+        max_size: r.size,
+        scheduled_at: wizardState.scheduled_at.trim(),
+        note: wizardState.note.trim(),
+      },
+      wizardState.slots
+    );
+    closeWizard();
+  });
+  wizardFooter.appendChild(saveBtn);
+}
+
+function renderWizardCandidateList(wrap, evalRes) {
+  wrap.innerHTML = '';
+  if (evalRes.teamFull) {
+    wrap.appendChild(pEl('div', 'empty-state', `${wizardState.activeTeam}파티가 4명 모두 찼습니다!`));
+    return;
+  }
+
+  const q = wizardState.search.trim().toLowerCase();
+  const list = evalRes.candidates.filter((c) => {
+    if (!wizardState.showUnderCut && c.underCut) return false;
+    if (!q) return true;
+    return (
+      c.character_name.toLowerCase().includes(q) ||
+      (c.character_class_name || '').toLowerCase().includes(q) ||
+      (c.member_nickname || '').toLowerCase().includes(q)
+    );
+  });
+
+  if (!list.length) {
+    const reason = evalRes.underCutCount > 0 && !wizardState.showUnderCut
+      ? `입장 컷(Lv.${evalRes.minIlvl} / 전투력 ${evalRes.minCp.toLocaleString('ko-KR')})을 만족하는 캐릭터가 없습니다. 우측 "미달 표시"를 눌러 확인하세요.`
+      : '조건에 맞는 캐릭터가 없습니다.';
+    wrap.appendChild(pEl('div', 'empty-state', reason));
+    return;
+  }
+
+  for (const c of list) {
+    const isSupHighlight = evalRes.dpsCount < 3 && evalRes.supCount === 0 && c.role === '서포터';
+    const row = pEl(
+      'button',
+      `picker-row ${c.underCut ? 'under-level' : ''} ${c.isSynergyRec ? 'synergy-rec' : ''} ${isSupHighlight ? 'sup-pick-warn' : ''}`
+    );
+    row.type = 'button';
+    row.appendChild(pEl('span', `role-tag ${c.role === '서포터' ? 'sup' : 'dps'}`, c.role === '서포터' ? '서폿' : '딜'));
+
+    const mid = pEl('div', 'picker-mid');
+    const nameLine = pEl('div', 'picker-name-line');
+    nameLine.appendChild(pEl('strong', '', c.character_name));
+    if (c.isSynergyRec) {
+      nameLine.appendChild(pEl('span', 'badge gold', `★ ${c.synergyReason}`));
+    }
+    if (isSupHighlight) {
+      nameLine.appendChild(pEl('span', 'badge warn', '서폿 먼저 선택 시 딜러셋 확인바람'));
+    }
+    mid.appendChild(nameLine);
+
+    const cpLabel = c.cp !== null ? `전투력 ${c.cp.toLocaleString('ko-KR')}` : '전투력 미수신';
+    const cutLabel = c.underCut
+      ? ` · ${c.failIlvl ? `Lv.${evalRes.minIlvl} 미달` : ''}${c.failIlvl && c.failCp ? ', ' : ''}${c.failCp ? `전투력 ${evalRes.minCp} 미달` : ''}`
+      : '';
+    mid.appendChild(pEl('span', '', `${c.character_class_name} · ${c.server_name} · ${c.member_nickname} · ${cpLabel}${cutLabel}`));
+    row.appendChild(mid);
+    row.appendChild(pEl('span', 'char-ilvl', c.item_avg_level));
+
+    row.addEventListener('click', () => {
+      wizardState.slots.push({
+        team_no: wizardState.activeTeam,
+        role: c.role,
+        member_nickname: c.member_nickname,
+        character_name: c.character_name,
+        character_class_name: c.character_class_name,
+        server_name: c.server_name,
+        item_avg_level: c.item_avg_level,
+      });
+      renderWizard();
+    });
+    wrap.appendChild(row);
+  }
+}
+
+document.getElementById('toggle-add-party').addEventListener('click', openWizard);
+document.getElementById('wizard-close').addEventListener('click', closeWizard);
+wizardModal.addEventListener('click', (e) => {
+  if (e.target === wizardModal) closeWizard();
+});
+
+// ==================== 원정대 검색 & 추가 UI (관리자 전용) ====================
 document.getElementById('toggle-add-member').addEventListener('click', () => {
   const panel = document.getElementById('add-member-panel');
   panel.hidden = !panel.hidden;
@@ -552,7 +1019,6 @@ document.getElementById('member-search-form').addEventListener('submit', async (
     }
 
     const sorted = [...json.siblings].sort((a, b) => pIlvl(b.ItemAvgLevel) - pIlvl(a.ItemAvgLevel));
-    partyState.previewRoster = { charName, nick, siblings: sorted };
     msg.textContent = `${sorted.length}명의 캐릭터를 찾았습니다. 아래 버튼을 눌러 파티풀에 추가하세요.`;
 
     const header = pEl('div', 'preview-head');
@@ -587,69 +1053,7 @@ document.getElementById('member-search-form').addEventListener('submit', async (
   }
 });
 
-// ==================== 파티 생성 UI ====================
-const raidPresetsEl = document.getElementById('raid-presets');
-const pfRaidInput = document.getElementById('pf-raid');
-const pfDiffSelect = document.getElementById('pf-diff');
-const pfRaidDetail = document.getElementById('pf-raid-detail');
-
-function updatePartyFormDetail() {
-  if (!pfRaidDetail) return;
-  const meta = getRaidMeta(pfRaidInput.value.trim(), pfDiffSelect.value);
-  if (!meta?.diff) {
-    pfRaidDetail.hidden = true;
-    pfRaidDetail.textContent = '';
-    return;
-  }
-  const total = (meta.diff.g1 + meta.diff.g2).toLocaleString('ko-KR');
-  pfRaidDetail.textContent = `[${meta.fullName} · ${pfDiffSelect.value}] 필요 Lv.${meta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} 이상 · ${meta.diff.mode} · 총 ${total}G (${meta.diff.bound}) · 보상: ${meta.reward}`;
-  pfRaidDetail.hidden = false;
-}
-
-pfRaidInput.addEventListener('input', updatePartyFormDetail);
-pfDiffSelect.addEventListener('change', updatePartyFormDetail);
-
-for (const r of RAID_CATALOG) {
-  const pill = pEl('button', 'pill', `${r.name} (${r.size}인 · ${r.reward})`);
-  pill.type = 'button';
-  pill.addEventListener('click', () => {
-    pfRaidInput.value = r.name;
-    document.getElementById('pf-size').value = String(r.size);
-    if (!r.difficulties[pfDiffSelect.value]) {
-      pfDiffSelect.value = '하드';
-    }
-    updatePartyFormDetail();
-  });
-  raidPresetsEl.appendChild(pill);
-}
-
-document.getElementById('toggle-add-party').addEventListener('click', () => {
-  const panel = document.getElementById('add-party-panel');
-  panel.hidden = !panel.hidden;
-});
-document.getElementById('cancel-add-party').addEventListener('click', () => {
-  document.getElementById('add-party-panel').hidden = true;
-});
-
-document.getElementById('party-create-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const raid_name = document.getElementById('pf-raid').value.trim();
-  if (!raid_name) return;
-  await createNewParty({
-    raid_name,
-    difficulty: document.getElementById('pf-diff').value,
-    title: document.getElementById('pf-title').value.trim() || '1공대',
-    max_size: Number(document.getElementById('pf-size').value) || 8,
-    scheduled_at: document.getElementById('pf-schedule').value.trim(),
-    note: document.getElementById('pf-note').value.trim(),
-  });
-  document.getElementById('add-party-panel').hidden = true;
-  document.getElementById('pf-raid').value = '';
-  document.getElementById('pf-schedule').value = '';
-  document.getElementById('pf-note').value = '';
-});
-
-// ==================== 슬롯 배치 모달 ====================
+// ==================== 기존 파티 슬롯 추가 모달 (동일 스마트 규칙 적용) ====================
 const slotModal = document.getElementById('slot-modal');
 function openSlotModal(party, teamNo) {
   partyState.activeSlotPartyId = party.id;
@@ -683,17 +1087,25 @@ function renderSlotPickerList() {
   wrap.innerHTML = '';
   const q = document.getElementById('slot-filter-input').value.trim().toLowerCase();
   const memberFilter = document.getElementById('slot-member-filter').value;
+  const selectedTeam = Number(document.getElementById('slot-team-select').value) || 1;
+  const activeParty = partyState.parties.find((p) => p.id === partyState.activeSlotPartyId);
+  if (!activeParty) return;
 
-  const flat = [];
-  for (const m of partyState.members) {
-    if (memberFilter && m.nickname !== memberFilter) continue;
-    for (const c of m.characters || []) {
-      flat.push({ ...c, member_nickname: m.nickname });
-    }
+  const meta = getRaidMeta(activeParty.raid_name, activeParty.difficulty);
+  const evalRes = evaluateCandidates({
+    allMembers: memberFilter ? partyState.members.filter((m) => m.nickname === memberFilter) : partyState.members,
+    existingSlots: activeParty.slots || [],
+    activeTeamNo: selectedTeam,
+    meta,
+  });
+
+  if (evalRes.supportFirstWarning) {
+    wrap.appendChild(pEl('div', 'rule-banner warning', '⚠ 서포터 우선 배치됨 — 딜러셋 확인바람!'));
+  } else if (evalRes.onlySupport) {
+    wrap.appendChild(pEl('div', 'rule-banner info', '✓ 딜러 3명 완료 — 서포터만 표시 중'));
   }
-  flat.sort((a, b) => pIlvl(b.item_avg_level) - pIlvl(a.item_avg_level));
 
-  const filtered = flat.filter((c) => {
+  const filtered = evalRes.candidates.filter((c) => {
     if (!q) return true;
     return (
       c.character_name.toLowerCase().includes(q) ||
@@ -703,38 +1115,36 @@ function renderSlotPickerList() {
   });
 
   if (!filtered.length) {
-    wrap.appendChild(pEl('div', 'empty-state', '표시할 캐릭터가 없습니다. 먼저 원정대를 파티풀에 추가하세요.'));
+    wrap.appendChild(pEl('div', 'empty-state', '조건에 맞는 캐릭터가 없습니다.'));
     return;
   }
 
-  const activeParty = partyState.parties.find((p) => p.id === partyState.activeSlotPartyId);
-  const reqMeta = activeParty ? getRaidMeta(activeParty.raid_name, activeParty.difficulty) : null;
-  const minIlvl = reqMeta?.diff?.ilvl || 0;
-
   for (const c of filtered) {
-    const autoRole = guessRole(c.character_class_name);
-    const underLevel = minIlvl > 0 && pIlvl(c.item_avg_level) < minIlvl;
-    const btn = pEl('button', `picker-row ${underLevel ? 'under-level' : ''}`);
+    const isSupHighlight = evalRes.dpsCount < 3 && evalRes.supCount === 0 && c.role === '서포터';
+    const btn = pEl(
+      'button',
+      `picker-row ${c.underCut ? 'under-level' : ''} ${c.isSynergyRec ? 'synergy-rec' : ''} ${isSupHighlight ? 'sup-pick-warn' : ''}`
+    );
     btn.type = 'button';
-    btn.appendChild(pEl('span', `role-tag ${autoRole === '서포터' ? 'sup' : 'dps'}`, autoRole === '서포터' ? '서폿' : '딜'));
+    btn.appendChild(pEl('span', `role-tag ${c.role === '서포터' ? 'sup' : 'dps'}`, c.role === '서포터' ? '서폿' : '딜'));
     const mid = pEl('div', 'picker-mid');
-    mid.appendChild(pEl('strong', '', c.character_name));
+    const nameLine = pEl('div', 'picker-name-line');
+    nameLine.appendChild(pEl('strong', '', c.character_name));
+    if (c.isSynergyRec) nameLine.appendChild(pEl('span', 'badge gold', `★ ${c.synergyReason}`));
+    if (isSupHighlight) nameLine.appendChild(pEl('span', 'badge warn', '딜러셋 확인바람'));
+    mid.appendChild(nameLine);
+    const cpLabel = c.cp !== null ? `전투력 ${c.cp.toLocaleString('ko-KR')}` : '전투력 미수신';
     mid.appendChild(
-      pEl(
-        'span',
-        '',
-        `${c.character_class_name} · ${c.server_name} · ${c.member_nickname}${underLevel ? ` · 입장 Lv.${minIlvl} 미달` : ''}`
-      )
+      pEl('span', '', `${c.character_class_name} · ${c.server_name} · ${c.member_nickname} · ${cpLabel}${c.failIlvl ? ` · 입장 Lv.${evalRes.minIlvl} 미달` : ''}`)
     );
     btn.appendChild(mid);
     btn.appendChild(pEl('span', 'char-ilvl', c.item_avg_level));
 
     btn.addEventListener('click', async () => {
       const selectedRole = document.getElementById('slot-role-select').value;
-      const teamNo = Number(document.getElementById('slot-team-select').value) || 1;
       await addSlotToParty(partyState.activeSlotPartyId, {
-        team_no: teamNo,
-        role: selectedRole === 'auto' ? autoRole : selectedRole,
+        team_no: selectedTeam,
+        role: selectedRole === 'auto' ? c.role : selectedRole,
         member_nickname: c.member_nickname,
         character_name: c.character_name,
         character_class_name: c.character_class_name,
@@ -753,5 +1163,6 @@ slotModal.addEventListener('click', (e) => {
 });
 document.getElementById('slot-filter-input').addEventListener('input', renderSlotPickerList);
 document.getElementById('slot-member-filter').addEventListener('change', renderSlotPickerList);
+document.getElementById('slot-team-select').addEventListener('change', renderSlotPickerList);
 
 loadPartyData();
