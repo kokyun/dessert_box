@@ -1,15 +1,53 @@
 // ==================== 이번주 레이드 / 파티매칭 ====================
 const DEFAULT_SEED_CHARACTER = '실험용거너쥐';
 const SUPPORT_CLASSES = new Set(['바드', '홀리나이트', '도화가', '발키리']);
-const RAID_PRESETS = [
-  '카제로스 종막',
-  '모르둠',
-  '아브렐슈드 2막',
-  '에기르',
-  '베히모스',
-  '에키드나',
-  '카멘',
+const RAID_CATALOG = [
+  {
+    name: '벨가르딘',
+    fullName: '죽음의 계율자, 벨가르딘',
+    category: '그림자 레이드',
+    size: 8,
+    reward: '티어 4 장비',
+    difficulties: {
+      노말: { mode: '동료', ilvl: 1715, cp: 2000, g1: 16000, g2: 24000, g1More: 5120, g2More: 7680, bound: '전액 귀속' },
+      하드: { mode: '파티/동료', ilvl: 1740, cp: 3400, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '귀속 25,000' },
+      마스터: { mode: '파티/동료', ilvl: 1765, cp: 5700, g1: 24800, g2: 37200, g1More: 7940, g2More: 11900, bound: '귀속 15,500' },
+      나이트메어: { mode: '파티', ilvl: 1790, cp: 8800, g1: 30000, g2: 45000, g1More: 9600, g2More: 14400, bound: '거래 가능' },
+    },
+  },
+  {
+    name: '세르카',
+    fullName: '고통의 마녀, 세르카',
+    category: '그림자 레이드',
+    size: 4,
+    reward: '티어 4 장신구',
+    difficulties: {
+      노말: { mode: '동료', ilvl: 1700, cp: 1250, g1: 13500, g2: 16500, g1More: 4320, g2More: 5280, bound: '전액 귀속' },
+      하드: { mode: '파티/동료', ilvl: 1715, cp: 2650, g1: 16500, g2: 25500, g1More: 5280, g2More: 8160, bound: '귀속 31,500' },
+      마스터: { mode: '파티/동료', ilvl: 1740, cp: 4400, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '귀속 25,000' },
+      나이트메어: { mode: '파티', ilvl: 1765, cp: 6900, g1: 25600, g2: 38400, g1More: 8190, g2More: 12290, bound: '귀속 16,000' },
+    },
+  },
+  {
+    name: '지평의 성당',
+    fullName: '지평의 성당',
+    category: '어비스 던전',
+    size: 4,
+    reward: '티어 4 장비/장신구',
+    difficulties: {
+      노말: { mode: '동료', ilvl: 1700, cp: 1000, g1: 13500, g2: 16500, g1More: 4320, g2More: 5280, bound: '전액 귀속' },
+      하드: { mode: '파티/동료', ilvl: 1715, cp: 2350, g1: 16000, g2: 24000, g1More: 5120, g2More: 7680, bound: '전액 귀속' },
+      마스터: { mode: '파티/동료', ilvl: 1740, cp: 3900, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '전액 귀속' },
+    },
+  },
 ];
+
+function getRaidMeta(raidName, difficulty) {
+  const entry = RAID_CATALOG.find((r) => raidName && raidName.includes(r.name));
+  if (!entry) return null;
+  const diff = entry.difficulties[difficulty] || null;
+  return { ...entry, diff };
+}
 
 const partyState = {
   weekKey: '',
@@ -395,9 +433,27 @@ function renderPartiesList() {
     const head = pEl('div', 'party-head');
 
     const titleWrap = pEl('div', 'party-title-wrap');
-    const diffClass = party.difficulty === '하드' || party.difficulty === '더퍼스트' ? 'warn' : 'blue';
+    const diffClass =
+      party.difficulty === '나이트메어'
+        ? 'nightmare'
+        : party.difficulty === '마스터'
+          ? 'master'
+          : party.difficulty === '하드'
+            ? 'warn'
+            : 'blue';
+    const meta = getRaidMeta(party.raid_name, party.difficulty);
     titleWrap.appendChild(pEl('span', `badge ${diffClass}`, party.difficulty));
     titleWrap.appendChild(pEl('strong', 'party-raid', `${party.raid_name} · ${party.title}`));
+    if (meta?.diff) {
+      const totalGold = (meta.diff.g1 + meta.diff.g2).toLocaleString('ko-KR');
+      const infoBadge = pEl(
+        'span',
+        'badge',
+        `Lv.${meta.diff.ilvl} · 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} · ${totalGold}G`
+      );
+      infoBadge.title = `[${meta.fullName}] ${party.difficulty} (${meta.diff.mode})\n보상: ${meta.reward}\n1관문: ${meta.diff.g1.toLocaleString('ko-KR')}G (더보기 ${meta.diff.g1More.toLocaleString('ko-KR')}G)\n2관문: ${meta.diff.g2.toLocaleString('ko-KR')}G (더보기 ${meta.diff.g2More.toLocaleString('ko-KR')}G)\n구분: ${meta.diff.bound}`;
+      titleWrap.appendChild(infoBadge);
+    }
     if (party.scheduled_at) titleWrap.appendChild(pEl('span', 'badge gold', party.scheduled_at));
     if (party.note) titleWrap.appendChild(pEl('span', 'badge', party.note));
     head.appendChild(titleWrap);
@@ -524,11 +580,16 @@ document.getElementById('member-search-form').addEventListener('submit', async (
 
 // ==================== 파티 생성 UI ====================
 const raidPresetsEl = document.getElementById('raid-presets');
-for (const r of RAID_PRESETS) {
-  const pill = pEl('button', 'pill', r);
+for (const r of RAID_CATALOG) {
+  const pill = pEl('button', 'pill', `${r.name} (${r.size}인 · ${r.reward})`);
   pill.type = 'button';
   pill.addEventListener('click', () => {
-    document.getElementById('pf-raid').value = r;
+    document.getElementById('pf-raid').value = r.name;
+    document.getElementById('pf-size').value = String(r.size);
+    const diffSel = document.getElementById('pf-diff');
+    if (!r.difficulties[diffSel.value]) {
+      diffSel.value = '하드';
+    }
   });
   raidPresetsEl.appendChild(pill);
 }
@@ -613,14 +674,25 @@ function renderSlotPickerList() {
     return;
   }
 
+  const activeParty = partyState.parties.find((p) => p.id === partyState.activeSlotPartyId);
+  const reqMeta = activeParty ? getRaidMeta(activeParty.raid_name, activeParty.difficulty) : null;
+  const minIlvl = reqMeta?.diff?.ilvl || 0;
+
   for (const c of filtered) {
     const autoRole = guessRole(c.character_class_name);
-    const btn = pEl('button', 'picker-row');
+    const underLevel = minIlvl > 0 && pIlvl(c.item_avg_level) < minIlvl;
+    const btn = pEl('button', `picker-row ${underLevel ? 'under-level' : ''}`);
     btn.type = 'button';
     btn.appendChild(pEl('span', `role-tag ${autoRole === '서포터' ? 'sup' : 'dps'}`, autoRole === '서포터' ? '서폿' : '딜'));
     const mid = pEl('div', 'picker-mid');
     mid.appendChild(pEl('strong', '', c.character_name));
-    mid.appendChild(pEl('span', '', `${c.character_class_name} · ${c.server_name} · ${c.member_nickname}`));
+    mid.appendChild(
+      pEl(
+        'span',
+        '',
+        `${c.character_class_name} · ${c.server_name} · ${c.member_nickname}${underLevel ? ` · 입장 Lv.${minIlvl} 미달` : ''}`
+      )
+    );
     btn.appendChild(mid);
     btn.appendChild(pEl('span', 'char-ilvl', c.item_avg_level));
 

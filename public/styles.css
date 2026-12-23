@@ -1452,3 +1452,19 @@ th {
   font-size: 12px;
   color: var(--red);
 }
+
+.badge.master {
+  background: rgba(183, 138, 255, 0.16);
+  border-color: rgba(183, 138, 255, 0.4);
+  color: var(--purple);
+}
+
+.badge.nightmare {
+  background: rgba(242, 74, 114, 0.18);
+  border-color: rgba(242, 74, 114, 0.48);
+  color: #ff6b8b;
+}
+
+.picker-row.under-level {
+  opacity: 0.5;
+}
