@@ -3,83 +3,220 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>laorskt · 원정대 정보</title>
+    <title>laorskt · 이번주 레이드 파티</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <div class="bg-glow"></div>
-    <main class="container">
-      <header class="topbar">
+
+    <nav class="topnav">
+      <div class="topnav-inner">
         <div class="brand">
           <span class="brand-mark">◈</span>
           <div>
             <h1>laorskt</h1>
-            <p class="subtitle">로스트아크 원정대 &amp; 전투정보실</p>
+            <p class="subtitle">우리 파티 레이드 매칭 &amp; 원정대</p>
           </div>
         </div>
+
+        <div class="nav-links" role="tablist">
+          <button class="nav-link active" data-view="party" role="tab">이번주 레이드 · 파티</button>
+          <button class="nav-link" data-view="roster" role="tab">원정대 조회</button>
+        </div>
+
         <div class="topbar-right">
-          <p id="status" class="status-pill">상태 확인 중...</p>
+          <span id="week-badge" class="status-pill gold-pill">주차 계산 중...</span>
+          <span id="status" class="status-pill">상태 확인 중...</span>
         </div>
-      </header>
+      </div>
+    </nav>
 
-      <section class="search-card">
-        <form id="search-form" class="search-form">
-          <input
-            id="character-input"
-            type="text"
-            value="실험용거너쥐"
-            placeholder="캐릭터명 입력 (예: 실험용거너쥐)"
-            required
-          />
-          <button id="search-btn" type="submit">조회</button>
-        </form>
-        <p id="message" class="message"></p>
+    <main class="container">
+      <!-- ==================== VIEW 1: 이번주 레이드 / 파티매칭 (HOME) ==================== -->
+      <section id="view-party" class="view-section active">
+        <div class="kpi-strip" id="party-kpis"></div>
+
+        <!-- 등록된 원정대 (멤버) 풀 -->
+        <section class="card">
+          <div class="card-title">
+            <span>등록된 원정대 (파티풀) <span class="tab-count" id="member-count">0</span></span>
+            <div class="title-actions">
+              <button id="toggle-add-member" class="btn-secondary" type="button">+ 원정대 추가</button>
+            </div>
+          </div>
+
+          <div id="add-member-panel" class="sub-panel" hidden>
+            <form id="member-search-form" class="search-form">
+              <input
+                id="member-search-input"
+                type="text"
+                placeholder="추가할 원정대의 아무 캐릭터명 입력 (예: 실험용거너쥐)"
+                required
+              />
+              <input
+                id="member-nick-input"
+                type="text"
+                class="nick-input"
+                placeholder="표시 별칭 (선택)"
+              />
+              <button id="member-search-btn" type="submit">원정대 검색</button>
+            </form>
+            <p id="member-search-msg" class="message"></p>
+            <div id="member-preview" class="preview-box" hidden></div>
+          </div>
+
+          <div id="members-list" class="members-grid"></div>
+        </section>
+
+        <!-- 이번주 레이드 파티 보드 -->
+        <section class="card">
+          <div class="card-title">
+            <span>이번주 레이드 파티 <span class="tab-count" id="party-count">0</span></span>
+            <div class="title-actions">
+              <button id="toggle-add-party" class="btn-primary" type="button">+ 파티 만들기</button>
+            </div>
+          </div>
+
+          <div id="add-party-panel" class="sub-panel" hidden>
+            <div class="raid-presets" id="raid-presets"></div>
+            <form id="party-create-form" class="party-form-grid">
+              <label>
+                <span>레이드명</span>
+                <input id="pf-raid" type="text" placeholder="예: 카제로스 종막" required />
+              </label>
+              <label>
+                <span>난이도</span>
+                <select id="pf-diff" class="control">
+                  <option value="하드">하드</option>
+                  <option value="노말">노말</option>
+                  <option value="더퍼스트">더퍼스트</option>
+                  <option value="싱글">싱글</option>
+                </select>
+              </label>
+              <label>
+                <span>공대명</span>
+                <input id="pf-title" type="text" value="1공대" placeholder="예: 1공대" />
+              </label>
+              <label>
+                <span>인원</span>
+                <select id="pf-size" class="control">
+                  <option value="8">8인 (2파티)</option>
+                  <option value="4">4인 (1파티)</option>
+                  <option value="16">16인 (4파티)</option>
+                </select>
+              </label>
+              <label>
+                <span>출발 일정</span>
+                <input id="pf-schedule" type="text" placeholder="예: 목 21:00" />
+              </label>
+              <label>
+                <span>메모</span>
+                <input id="pf-note" type="text" placeholder="예: 숙련 / 딜찍 / 트라이" />
+              </label>
+              <div class="party-form-actions">
+                <button type="submit" class="btn-primary">생성</button>
+                <button type="button" id="cancel-add-party" class="btn-secondary">취소</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="parties-list" class="parties-stack"></div>
+        </section>
       </section>
 
-      <section id="hero-section" class="hero-card" hidden>
-        <div class="hero-left">
-          <div id="hero-portrait" class="hero-portrait">
-            <span class="portrait-placeholder">캐릭터</span>
+      <!-- ==================== VIEW 2: 원정대 조회 (SUB) ==================== -->
+      <section id="view-roster" class="view-section">
+        <section class="search-card">
+          <form id="search-form" class="search-form">
+            <input
+              id="character-input"
+              type="text"
+              value="실험용거너쥐"
+              placeholder="캐릭터명 입력 (예: 실험용거너쥐)"
+              required
+            />
+            <button id="search-btn" type="submit">조회</button>
+          </form>
+          <p id="message" class="message"></p>
+        </section>
+
+        <section id="hero-section" class="hero-card" hidden>
+          <div class="hero-left">
+            <div id="hero-portrait" class="hero-portrait">
+              <span class="portrait-placeholder">캐릭터</span>
+            </div>
+            <div class="hero-info">
+              <div class="hero-badges" id="hero-badges"></div>
+              <h2 id="hero-name">-</h2>
+              <p id="hero-sub" class="hero-sub">-</p>
+              <div id="hero-meta-grid" class="hero-meta-grid"></div>
+              <div class="hero-actions">
+                <button id="hero-add-member-btn" type="button" class="btn-secondary">
+                  + 이 원정대를 파티풀에 추가
+                </button>
+              </div>
+            </div>
           </div>
-          <div class="hero-info">
-            <div class="hero-badges" id="hero-badges"></div>
-            <h2 id="hero-name">-</h2>
-            <p id="hero-sub" class="hero-sub">-</p>
-            <div id="hero-meta-grid" class="hero-meta-grid"></div>
-          </div>
-        </div>
-        <div class="hero-stats" id="hero-stats"></div>
+          <div class="hero-stats" id="hero-stats"></div>
+        </section>
+
+        <section id="api-notice" class="notice-card" hidden></section>
+
+        <nav class="tabs" id="tabs" role="tablist">
+          <button class="tab active" data-tab="roster" role="tab">원정대 <span class="tab-count" id="count-roster">0</span></button>
+          <button class="tab" data-tab="profile" role="tab">프로필 · 성향</button>
+          <button class="tab" data-tab="equipment" role="tab">장비 · 장신구 <span class="tab-count" id="count-equipment">0</span></button>
+          <button class="tab" data-tab="engraving" role="tab">각인 · 아크패시브</button>
+          <button class="tab" data-tab="gem-card" role="tab">보석 · 카드</button>
+          <button class="tab" data-tab="skills" role="tab">스킬 <span class="tab-count" id="count-skills">0</span></button>
+          <button class="tab" data-tab="avatars" role="tab">아바타 <span class="tab-count" id="count-avatars">0</span></button>
+          <button class="tab" data-tab="collectibles" role="tab">수집형 포인트 <span class="tab-count" id="count-collectibles">0</span></button>
+          <button class="tab" data-tab="colosseums" role="tab">증명의 전장</button>
+          <button class="tab" data-tab="raw" role="tab">원본 API</button>
+        </nav>
+
+        <section id="panel-roster" class="tab-panel active"></section>
+        <section id="panel-profile" class="tab-panel"></section>
+        <section id="panel-equipment" class="tab-panel"></section>
+        <section id="panel-engraving" class="tab-panel"></section>
+        <section id="panel-gem-card" class="tab-panel"></section>
+        <section id="panel-skills" class="tab-panel"></section>
+        <section id="panel-avatars" class="tab-panel"></section>
+        <section id="panel-collectibles" class="tab-panel"></section>
+        <section id="panel-colosseums" class="tab-panel"></section>
+        <section id="panel-raw" class="tab-panel"></section>
       </section>
-
-      <section id="api-notice" class="notice-card" hidden></section>
-
-      <nav class="tabs" id="tabs" role="tablist">
-        <button class="tab active" data-tab="roster" role="tab">원정대 <span class="tab-count" id="count-roster">0</span></button>
-        <button class="tab" data-tab="profile" role="tab">프로필 · 성향</button>
-        <button class="tab" data-tab="equipment" role="tab">장비 · 장신구 <span class="tab-count" id="count-equipment">0</span></button>
-        <button class="tab" data-tab="engraving" role="tab">각인 · 아크패시브</button>
-        <button class="tab" data-tab="gem-card" role="tab">보석 · 카드</button>
-        <button class="tab" data-tab="skills" role="tab">스킬 <span class="tab-count" id="count-skills">0</span></button>
-        <button class="tab" data-tab="avatars" role="tab">아바타 <span class="tab-count" id="count-avatars">0</span></button>
-        <button class="tab" data-tab="collectibles" role="tab">수집형 포인트 <span class="tab-count" id="count-collectibles">0</span></button>
-        <button class="tab" data-tab="colosseums" role="tab">증명의 전장</button>
-        <button class="tab" data-tab="raw" role="tab">원본 API</button>
-      </nav>
-
-      <section id="panel-roster" class="tab-panel active"></section>
-      <section id="panel-profile" class="tab-panel"></section>
-      <section id="panel-equipment" class="tab-panel"></section>
-      <section id="panel-engraving" class="tab-panel"></section>
-      <section id="panel-gem-card" class="tab-panel"></section>
-      <section id="panel-skills" class="tab-panel"></section>
-      <section id="panel-avatars" class="tab-panel"></section>
-      <section id="panel-collectibles" class="tab-panel"></section>
-      <section id="panel-colosseums" class="tab-panel"></section>
-      <section id="panel-raw" class="tab-panel"></section>
     </main>
+
+    <!-- 캐릭터 배치 모달 -->
+    <div id="slot-modal" class="modal-backdrop" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="slot-modal-title">파티에 캐릭터 배치</h3>
+          <button id="slot-modal-close" class="icon-btn" type="button">×</button>
+        </div>
+        <div class="modal-toolbar">
+          <input id="slot-filter-input" type="text" placeholder="캐릭터명 / 직업 검색..." />
+          <select id="slot-member-filter" class="control"></select>
+          <select id="slot-team-select" class="control">
+            <option value="1">1파티</option>
+            <option value="2">2파티</option>
+            <option value="3">3파티</option>
+            <option value="4">4파티</option>
+          </select>
+          <select id="slot-role-select" class="control">
+            <option value="auto">역할 자동</option>
+            <option value="딜러">딜러</option>
+            <option value="서포터">서포터</option>
+          </select>
+        </div>
+        <div id="slot-char-list" class="slot-picker-list"></div>
+      </div>
+    </div>
 
     <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 
     <script src="/app.js"></script>
+    <script src="/party.js"></script>
   </body>
 </html>

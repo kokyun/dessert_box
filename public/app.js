@@ -879,6 +879,35 @@ function renderRaw() {
   panel.appendChild(jsonCard);
 }
 
+// 상위 내비게이션 전환 (이번주 레이드·파티 <-> 원정대 조회)
+function switchView(viewName) {
+  document.querySelectorAll('.nav-link').forEach((b) => {
+    b.classList.toggle('active', b.dataset.view === viewName);
+  });
+  document.querySelectorAll('.view-section').forEach((s) => {
+    s.classList.toggle('active', s.id === `view-${viewName}`);
+  });
+}
+
+document.querySelectorAll('.nav-link').forEach((btn) => {
+  btn.addEventListener('click', () => switchView(btn.dataset.view));
+});
+
+window.openRosterView = function (characterName) {
+  switchView('roster');
+  if (characterName) loadCharacter(characterName);
+};
+
+const heroAddMemberBtn = document.getElementById('hero-add-member-btn');
+if (heroAddMemberBtn) {
+  heroAddMemberBtn.addEventListener('click', () => {
+    if (!state.siblings.length) return;
+    if (window.addRosterToPartyPool) {
+      window.addRosterToPartyPool(state.characterName, state.siblings);
+    }
+  });
+}
+
 // 탭 전환
 document.getElementById('tabs').addEventListener('click', (e) => {
   const btn = e.target.closest('.tab');
