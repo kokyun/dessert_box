@@ -27,6 +27,10 @@
         </div>
 
         <div class="topbar-right">
+          <span id="admin-pill" class="status-pill admin-pill" hidden>
+            관리자
+            <button id="logout-btn" class="admin-logout-btn" type="button">로그아웃</button>
+          </span>
           <span id="week-badge" class="status-pill gold-pill">주차 계산 중...</span>
           <span id="status" class="status-pill">상태 확인 중...</span>
         </div>
@@ -43,7 +47,7 @@
           <div class="card-title">
             <span>등록된 원정대 (파티풀) <span class="tab-count" id="member-count">0</span></span>
             <div class="title-actions">
-              <button id="toggle-add-member" class="btn-secondary" type="button">+ 원정대 추가</button>
+              <button id="toggle-add-member" class="btn-secondary" type="button" hidden>+ 원정대 추가</button>
             </div>
           </div>
 
@@ -153,7 +157,7 @@
               <p id="hero-sub" class="hero-sub">-</p>
               <div id="hero-meta-grid" class="hero-meta-grid"></div>
               <div class="hero-actions">
-                <button id="hero-add-member-btn" type="button" class="btn-secondary">
+                <button id="hero-add-member-btn" type="button" class="btn-secondary" hidden>
                   + 이 원정대를 파티풀에 추가
                 </button>
               </div>
@@ -216,8 +220,31 @@
       </div>
     </div>
 
+    <!-- 관리자 로그인 모달 -->
+    <div id="login-modal" class="modal-backdrop" hidden>
+      <div class="modal-card login-modal-card">
+        <div class="modal-head">
+          <h3>관리자 로그인</h3>
+          <button id="login-modal-close" class="icon-btn" type="button">×</button>
+        </div>
+        <form id="login-form" class="login-form">
+          <label>
+            <span>아이디</span>
+            <input id="login-id" type="text" autocomplete="username" required />
+          </label>
+          <label>
+            <span>비밀번호</span>
+            <input id="login-pw" type="password" autocomplete="current-password" required />
+          </label>
+          <p id="login-error" class="login-error"></p>
+          <button id="login-submit-btn" type="submit" class="btn-primary">로그인</button>
+        </form>
+      </div>
+    </div>
+
     <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 
+    <script src="/auth.js"></script>
     <script src="/app.js"></script>
     <script src="/party.js"></script>
   </body>

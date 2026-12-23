@@ -90,17 +90,21 @@ async function loadPartyData() {
     partyState.parties = readLocal(LS_PARTIES, []).filter((p) => p.week_key === partyState.weekKey);
   }
 
-  // 최초 접속 시 기본 원정대(실험용거너쥐)가 없으면 자동 추가
-  if (!partyState.members.length && !sessionStorage.getItem('laorskt_seeded')) {
+  // 최초 접속 시 기본 원정대(실험용거너쥐)가 없으면 자동 추가 (로컬 폴백 전용)
+  if (partyState.useLocalFallback && !partyState.members.length && !sessionStorage.getItem('laorskt_seeded')) {
     sessionStorage.setItem('laorskt_seeded', '1');
-    await addRosterToPool(DEFAULT_SEED_CHARACTER, DEFAULT_SEED_CHARACTER, null, true);
+    await addRosterToPool(DEFAULT_SEED_CHARACTER, DEFAULT_SEED_CHARACTER, null, true, true);
     return;
   }
 
   renderPartyPage();
 }
 
-async function addRosterToPool(characterName, nickname, preloadedSiblings = null, silent = false) {
+async function addRosterToPool(characterName, nickname, preloadedSiblings = null, silent = false, skipAuthCheck = false) {
+  if (!skipAuthCheck && !window.authState?.isAdmin) {
+    if (!silent) alert('관리자만 원정대를 등록/수정할 수 있습니다.');
+    return false;
+  }
   try {
     let siblings = preloadedSiblings;
     if (!siblings) {
@@ -144,6 +148,7 @@ async function addRosterToPool(characterName, nickname, preloadedSiblings = null
     const res = await fetch('/api/members', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
       body: JSON.stringify({
         characterName,
         nickname: (nickname || characterName).trim(),
@@ -164,6 +169,10 @@ async function addRosterToPool(characterName, nickname, preloadedSiblings = null
 }
 
 window.addRosterToPartyPool = async function (characterName, siblings) {
+  if (!window.authState?.isAdmin) {
+    alert('관리자만 원정대를 등록할 수 있습니다.');
+    return;
+  }
   const nick = prompt('파티풀에 표시할 별칭을 입력하세요 (비워두면 캐릭터명 사용):', characterName);
   if (nick === null) return;
   const ok = await addRosterToPool(characterName, nick || characterName, siblings);
@@ -172,7 +181,15 @@ window.addRosterToPartyPool = async function (characterName, siblings) {
   }
 };
 
+window.onAuthChanged = function () {
+  renderMembersList();
+};
+
 async function removeMember(id, name) {
+  if (!window.authState?.isAdmin) {
+    alert('관리자만 원정대를 제거할 수 있습니다.');
+    return;
+  }
   if (!confirm(`"${name}" 원정대를 파티풀에서 제거할까요?`)) return;
   if (partyState.useLocalFallback) {
     partyState.members = partyState.members.filter((m) => m.id !== id);
@@ -180,7 +197,7 @@ async function removeMember(id, name) {
     renderPartyPage();
     return;
   }
-  await fetch(`/api/members/${id}`, { method: 'DELETE' });
+  await fetch(`/api/members/${id}`, { method: 'DELETE', credentials: 'same-origin' });
   await loadPartyData();
 }
 
@@ -322,6 +339,7 @@ function renderMembersList() {
     );
     top.appendChild(left);
 
+    const isAdmin = Boolean(window.authState?.isAdmin);
     const actions = pEl('div', 'member-actions');
     const viewBtn = pEl('button', 'mini-btn', '상세');
     viewBtn.title = '원정대 조회 탭에서 보기';
@@ -329,21 +347,23 @@ function renderMembersList() {
       e.stopPropagation();
       if (window.openRosterView) window.openRosterView(topChar?.character_name || m.main_character_name);
     });
-    const syncBtn = pEl('button', 'mini-btn', '↻');
-    syncBtn.title = '최신 원정대 동기화';
-    syncBtn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      await addRosterToPool(topChar?.character_name || m.main_character_name, m.nickname);
-    });
-    const delBtn = pEl('button', 'mini-btn danger', '×');
-    delBtn.title = '제거';
-    delBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      removeMember(m.id, m.nickname);
-    });
     actions.appendChild(viewBtn);
-    actions.appendChild(syncBtn);
-    actions.appendChild(delBtn);
+    if (isAdmin) {
+      const syncBtn = pEl('button', 'mini-btn', '↻');
+      syncBtn.title = '최신 원정대 동기화';
+      syncBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await addRosterToPool(topChar?.character_name || m.main_character_name, m.nickname);
+      });
+      const delBtn = pEl('button', 'mini-btn danger', '×');
+      delBtn.title = '제거';
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        removeMember(m.id, m.nickname);
+      });
+      actions.appendChild(syncBtn);
+      actions.appendChild(delBtn);
+    }
     top.appendChild(actions);
     card.appendChild(top);
 

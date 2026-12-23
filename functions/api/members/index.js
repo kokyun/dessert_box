@@ -1,3 +1,4 @@
+import { isAdminRequest } from '../../../lib/auth.js';
 import { listMembersWithCharacters, requireDb, upsertMemberRoster } from '../../../lib/store.js';
 
 const LOSTARK_API_BASE = 'https://developer-lostark.game.onstove.com';
@@ -12,6 +13,11 @@ export async function onRequestGet({ env }) {
 }
 
 export async function onRequestPost({ env, request }) {
+  const isAdmin = await isAdminRequest(request, env);
+  if (!isAdmin) {
+    return Response.json({ error: '관리자 권한이 필요합니다.', code: 'UNAUTHORIZED' }, { status: 401 });
+  }
+
   const db = requireDb(env);
   if (!db) {
     return Response.json({ error: 'DB가 연결되지 않았습니다.', code: 'DB_NOT_BOUND' }, { status: 503 });
