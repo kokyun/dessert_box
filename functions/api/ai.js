@@ -1,5 +1,6 @@
 import { isAdminRequest } from '../../lib/auth.js';
 import { callGemini } from '../../lib/gemini.js';
+import { solvePartyRequests } from '../../lib/party_solver.js';
 import { listMembersWithCharacters, listPartiesByWeek, requireDb } from '../../lib/store.js';
 import { getLostArkWeekKey, parseItemLevel } from '../../lib/week.js';
 
@@ -50,72 +51,56 @@ async function handlePartyChat(env, db, body) {
     listPartiesByWeek(db, weekKey),
   ]);
 
-  const compactRoster = members.map((m) => ({
-    nickname: m.nickname,
-    chars: (m.characters || [])
-      .filter((c) => parseItemLevel(c.item_avg_level) >= 1700)
-      .slice(0, 12)
-      .map((c) => ({
-        name: c.character_name,
-        cls: c.character_class_name,
-        ilvl: c.item_avg_level,
-        server: c.server_name,
-      })),
-  }));
-
-  const compactParties = parties.map((p) => ({
-    raid_name: p.raid_name,
-    difficulty: p.difficulty,
-    title: p.title,
-    is_cleared: p.is_cleared,
-    slots: (p.slots || []).map((s) => ({
-      team_no: s.team_no,
-      role: s.role,
-      member_nickname: s.member_nickname,
-      character_name: s.character_name,
-    })),
-  }));
-
-  const result = await callGemini(env, {
+  // 1) AI는 사용자의 자연어 요청을 레이드/난이도/개수 의도(requests)로만 파싱합니다.
+  const parsed = await callGemini(env, {
     json: true,
-    temperature: 0.2,
-    system: `너는 로스트아크 5인 고정팟 '간식창고'의 AI 파티 편성 도우미다. 반드시 한국어 JSON만 반환하라.\n${RAID_RULES_TEXT}`,
+    temperature: 0.1,
+    system: `너는 로스트아크 2부 파티 생성 요청 파서다. 캐릭터를 직접 고르지 말고, 오직 어떤 레이드/난이도/공대 수를 만들지 JSON으로만 추출하라.
+가능한 레이드:
+- "벨가르딘" (난이도: "하드", "마스터", "나이트메어")
+- "세르카" (난이도: "하드", "마스터", "나이트메어")
+- "지평의 성당" (난이도: "하드", "마스터")
+주의: "노말"은 솔플 전용이므로 절대 만들지 말고 reply에 안내만 하라. "성당"은 "지평의 성당"으로 매핑하라.`,
     prompt: `
 사용자 요청: "${userMessage}"
 
-현재 주차: ${weekKey}
-등록된 원정대/캐릭터(1700+): ${JSON.stringify(compactRoster)}
-이미 생성된 이번주 파티: ${JSON.stringify(compactParties)}
-
 아래 JSON 스키마로만 답하라:
 {
-  "reply": "사용자에게 보여줄 짧고 친절한 설명 (규칙 위반/인원 부족 시 명확히 안내)",
-  "partiesToCreate": [
+  "reply": "사용자에게 보여줄 짧은 안내",
+  "requests": [
     {
       "raid_name": "벨가르딘 | 세르카 | 지평의 성당",
       "difficulty": "하드 | 마스터 | 나이트메어",
-      "title": "1공대",
-      "max_size": 8,
+      "count": 1,
+      "title": "",
       "scheduled_at": "",
-      "note": "",
-      "slots": [
-        {
-          "team_no": 1,
-          "role": "딜러 | 서포터",
-          "member_nickname": "원정대 별칭",
-          "character_name": "캐릭명",
-          "character_class_name": "직업",
-          "server_name": "서버",
-          "item_avg_level": "1,770.00"
-        }
-      ]
+      "note": ""
     }
   ]
 }
 `.trim(),
   });
 
-  return Response.json({ ok: true, model: result.model, ...result.data });
+  const requests = Array.isArray(parsed.data?.requests) ? parsed.data.requests : [];
+  // 2) 실제 파티 편성은 결정론적 솔버가 100% 규칙 준수(렙컷/전투력컷/6캐릭/주2회/같은던전/동일원정대/딜3서폿1/스커-워로드)하여 생성합니다.
+  const { partiesToCreate, notes } = solvePartyRequests(members, parties, requests);
+
+  const summaryLines = [];
+  if (parsed.data?.reply) summaryLines.push(parsed.data.reply);
+  if (partiesToCreate.length) {
+    summaryLines.push(`규칙 검증 솔버로 ${partiesToCreate.length}개 파티를 편성했습니다 (Lv/전투력 컷 · 6캐릭 · 주 2회 · 같은 던전 · 딜3/서폿1 · 동일 원정대 배제).`);
+  }
+  if (notes.length) {
+    summaryLines.push(...notes.map((n) => `⚠ ${n}`));
+  }
+
+  return Response.json({
+    ok: true,
+    model: `${parsed.model} + solver`,
+    reply: summaryLines.join('\n'),
+    partiesToCreate,
+    notes,
+  });
 }
 
 async function handleUpdateSummary(env, db) {

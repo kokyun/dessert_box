@@ -45,17 +45,26 @@ if (aiPartyForm) {
       });
 
       aiPartyStatus.textContent = `완료 (${data.model || 'gemini'})`;
-      aiPartyResult.appendChild(aEl('p', 'ai-reply', data.reply || '응답을 받았습니다.'));
+      const replyEl = aEl('p', 'ai-reply', data.reply || '응답을 받았습니다.');
+      replyEl.style.whiteSpace = 'pre-line';
+      aiPartyResult.appendChild(replyEl);
 
       const list = Array.isArray(data.partiesToCreate) ? data.partiesToCreate : [];
       if (list.length) {
         for (const p of list) {
           const box = aEl('div', 'ai-preview-party');
-          box.appendChild(aEl('strong', '', `[${p.difficulty}] ${p.raid_name} · ${p.title || '1공대'} (${(p.slots || []).length}/${p.max_size || 8}명)`));
+          const cutInfo = p.ilvl_cut ? ` · 컷 Lv.${p.ilvl_cut}/전투력 ${p.cp_cut}` : '';
+          box.appendChild(
+            aEl('strong', '', `[${p.difficulty}] ${p.raid_name} · ${p.title || '1공대'} (${(p.slots || []).length}/${p.max_size || 8}명${cutInfo})`)
+          );
           const slotsWrap = aEl('div', 'ai-preview-slots');
           for (const s of p.slots || []) {
             slotsWrap.appendChild(
-              aEl('span', 'badge', `${s.team_no || 1}P · ${s.role} · ${s.character_name} (${s.character_class_name})`)
+              aEl(
+                'span',
+                `badge ${s.role === '서포터' ? 'green' : ''}`,
+                `${s.team_no || 1}P · ${s.role === '서포터' ? '서폿' : '딜'} · ${s.member_nickname ? `${s.member_nickname}/` : ''}${s.character_name} (${s.character_class_name} ${s.item_avg_level || ''})`
+              )
             );
           }
           box.appendChild(slotsWrap);
