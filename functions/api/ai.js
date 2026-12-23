@@ -138,19 +138,21 @@ async function handleUpdateSummary(env, db) {
   const rawHtml = await htmlRes.text();
   const fullText = stripHtml(rawHtml);
 
-  // 3) 우리 파티풀에 등록된 직업 목록 추출 (1640+ 우선, 전체 포함)
+  // 3) 우리 파티원(별명)별 상위 6개 캐릭터/직업 추출
   const members = await listMembersWithCharacters(db);
-  const classSet = new Set();
-  for (const m of members) {
-    for (const c of m.characters || []) {
-      if (parseItemLevel(c.item_avg_level) >= 1640 && c.character_class_name) {
-        classSet.add(c.character_class_name);
-      }
-    }
-  }
-  const ourClasses = [...classSet].sort((a, b) => a.localeCompare(b, 'ko'));
+  const memberTop6 = members.map((m) => {
+    const topChars = (m.characters || [])
+      .sort((a, b) => parseItemLevel(b.item_avg_level) - parseItemLevel(a.item_avg_level))
+      .slice(0, 6)
+      .map((c) => ({
+        characterName: c.character_name,
+        className: c.character_class_name,
+        itemLevel: c.item_avg_level,
+      }));
+    return { nickname: m.nickname, top6: topChars };
+  });
 
-  // 본문에서 클래스/밸런스 관련 부분 발췌 (길이 제한)
+  // 본문 길이 제한
   const truncatedText = fullText.slice(0, 32000);
 
   const result = await callGemini(env, {
@@ -160,9 +162,10 @@ async function handleUpdateSummary(env, db) {
       '너는 로스트아크 패치 노트를 유저들이 한눈에 이해하게 초간단으로 요약해주는 분석가다. 어려운 수치 나열 대신 핵심만 쉽고 짧게 한국어 JSON으로 반환하라.',
     prompt: `
 아래는 로스트아크 공식 공지 "${updateNotice.Title}" 본문이다.
-우리 파티풀(1640+)에 존재하는 직업 목록: ${ourClasses.join(', ') || '없음'}
+우리 파티원별 상위 6개 캐릭터/직업 목록:
+${JSON.stringify(memberTop6)}
 
-우리 파티 직업과 관련된 업데이트(특히 밸런스 패치, 시너지, 주요 스킬 변경, 엔드 콘텐츠 변경)를 매우 쉽고 간단하게 게시판 형식으로 정리하라.
+반드시 파티원 별명(nickname)별로 구분해서, 각 멤버의 상위 6개 캐릭터 직업에 해당하는 업데이트(특히 밸런스, 시너지, 주력 스킬, 엔드 콘텐츠 변경)를 매우 쉽고 간단하게 게시판 형식으로 정리하라.
 본문에 해당 직업 언급이 전혀 없으면 verdict를 "변동없음"으로 두고 억지로 지어내지 마라.
 
 아래 JSON 스키마로만 답하라:
@@ -173,12 +176,19 @@ async function handleUpdateSummary(env, db) {
     "전체 공통 핵심 변경점 2"
   ],
   "balanceSummary": "우리 파티 기준 밸런스 총평 (2문장 이내, 매우 쉽게)",
-  "classUpdates": [
+  "memberNotices": [
     {
-      "className": "직업명",
-      "verdict": "버프 | 너프 | 조정 | 변동없음",
-      "oneLiner": "한 줄 결론 (예: 치명타 시너지 1% 소폭 하향, 주력기 딜 소폭 상승)",
-      "details": ["쉬운 요약 항목 1", "쉬운 요약 항목 2"]
+      "nickname": "별명",
+      "summary": "이 별명 유저의 상위 6캐릭 기준 한 줄 총평",
+      "characters": [
+        {
+          "characterName": "캐릭명",
+          "className": "직업명",
+          "verdict": "버프 | 너프 | 조정 | 변동없음",
+          "oneLiner": "한 줄 결론 (예: 치적 시너지 소폭 하향)",
+          "details": ["쉬운 요약 항목 1", "쉬운 요약 항목 2"]
+        }
+      ]
     }
   ]
 }
@@ -200,7 +210,7 @@ ${truncatedText}
       updateNotice.Date || '',
       updateNotice.Link || '',
       summary.headline || updateNotice.Title,
-      JSON.stringify({ ...summary, ourClasses, model: result.model })
+      JSON.stringify({ ...summary, memberTop6, model: result.model })
     )
     .first();
 
@@ -208,7 +218,7 @@ ${truncatedText}
     ok: true,
     post: {
       ...saved,
-      summary: { ...summary, ourClasses, model: result.model },
+      summary: { ...summary, memberTop6, model: result.model },
     },
   });
 }

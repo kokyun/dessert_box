@@ -176,7 +176,39 @@ function renderUpdatePosts(posts) {
       card.appendChild(ul);
     }
 
-    if (Array.isArray(s.classUpdates) && s.classUpdates.length) {
+    if (Array.isArray(s.memberNotices) && s.memberNotices.length) {
+      for (const mn of s.memberNotices) {
+        const section = aEl('div', 'member-notice-section');
+        const mHead = aEl('div', 'member-notice-head');
+        if (typeof makeRosterTag === 'function') {
+          mHead.appendChild(makeRosterTag(mn.nickname || '-'));
+        } else {
+          mHead.appendChild(aEl('span', 'badge gold', mn.nickname || '-'));
+        }
+        if (mn.summary) {
+          mHead.appendChild(aEl('span', 'member-notice-summary', mn.summary));
+        }
+        section.appendChild(mHead);
+
+        const grid = aEl('div', 'update-class-grid');
+        for (const cu of mn.characters || []) {
+          const box = aEl('div', `class-update-card verdict-${cu.verdict || ''}`);
+          const ch = aEl('div', 'class-update-head');
+          ch.appendChild(aEl('strong', '', `${cu.characterName || ''} · ${cu.className || '-'}`));
+          ch.appendChild(aEl('span', `badge ${verdictBadgeClass(cu.verdict)}`, cu.verdict || '변경'));
+          box.appendChild(ch);
+          if (cu.oneLiner) box.appendChild(aEl('div', 'class-oneliner', cu.oneLiner));
+          if (Array.isArray(cu.details) && cu.details.length) {
+            const dul = aEl('ul', 'class-details');
+            for (const d of cu.details) dul.appendChild(aEl('li', '', d));
+            box.appendChild(dul);
+          }
+          grid.appendChild(box);
+        }
+        section.appendChild(grid);
+        card.appendChild(section);
+      }
+    } else if (Array.isArray(s.classUpdates) && s.classUpdates.length) {
       const grid = aEl('div', 'update-class-grid');
       for (const cu of s.classUpdates) {
         const box = aEl('div', `class-update-card verdict-${cu.verdict || ''}`);
