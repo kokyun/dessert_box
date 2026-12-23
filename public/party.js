@@ -180,6 +180,7 @@ function evaluateCandidates({
   const candidates = [];
 
   for (const m of allMembers) {
+    if (m.is_active === false) continue;
     const rSet = usage.rosterChars.get(m.nickname) || new Set();
     const rosterUsedChars = rSet.size;
 
@@ -448,6 +449,33 @@ window.onAuthChanged = function () {
   renderMembersList();
 };
 
+async function toggleMemberActive(member) {
+  if (!window.authState?.isAdmin) {
+    alert('관리자만 포함/제외(ON/OFF)를 변경할 수 있습니다.');
+    return;
+  }
+  const nextActive = member.is_active === false;
+  if (partyState.useLocalFallback) {
+    member.is_active = nextActive;
+    writeLocal(LS_MEMBERS, partyState.members);
+    renderPartyPage();
+    return;
+  }
+  const res = await fetch(`/api/members/${member.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ is_active: nextActive }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    alert(data.error || '상태 변경 실패');
+    return;
+  }
+  member.is_active = nextActive;
+  renderPartyPage();
+}
+
 async function renameMember(id, oldNickname) {
   if (!window.authState?.isAdmin) {
     alert('관리자만 별명을 변경할 수 있습니다.');
@@ -641,11 +669,13 @@ function renderMembersList() {
     const over1700 = chars.filter((c) => pIlvl(c.item_avg_level) >= 1700).length;
     const usedCharCount = (weeklyUsage.rosterChars.get(m.nickname) || new Set()).size;
 
-    const card = pEl('div', 'member-card');
+    const isActive = m.is_active !== false;
+    const card = pEl('div', `member-card ${isActive ? '' : 'inactive'}`);
     const top = pEl('div', 'member-card-top');
     const left = pEl('div');
     const nickLine = pEl('div', 'member-nick-line');
     nickLine.appendChild(makeRosterTag(m.nickname));
+    if (!isActive) nickLine.appendChild(pEl('span', 'badge warn', '제외됨'));
     left.appendChild(nickLine);
     left.appendChild(
       pEl(
@@ -657,6 +687,15 @@ function renderMembersList() {
     top.appendChild(left);
 
     const actions = pEl('div', 'member-actions');
+    if (isAdmin) {
+      const toggleBtn = pEl('button', `mini-btn toggle-active-btn ${isActive ? 'on' : 'off'}`, isActive ? 'ON' : 'OFF');
+      toggleBtn.title = isActive ? '클릭 시 파티 자동 편성에서 제외(OFF)' : '클릭 시 파티 자동 편성에 포함(ON)';
+      toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleMemberActive(m);
+      });
+      actions.appendChild(toggleBtn);
+    }
     const viewBtn = pEl('button', 'mini-btn', '상세');
     viewBtn.title = '원정대 조회 탭에서 보기';
     viewBtn.addEventListener('click', (e) => {

@@ -63,7 +63,9 @@ async function handlePartyAutoAll(db, body) {
     listPartiesByWeek(db, weekKey),
   ]);
 
-  const excludeNicknames = Array.isArray(body.excludeNicknames) ? body.excludeNicknames : [];
+  const inactiveNicknames = members.filter((m) => m.is_active === false).map((m) => m.nickname);
+  const fromBody = Array.isArray(body.excludeNicknames) ? body.excludeNicknames : [];
+  const excludeNicknames = [...new Set([...inactiveNicknames, ...fromBody])];
   const { partiesToCreate, notes } = generateAllPossibleParties(members, parties, { excludeNicknames });
   const excludeText = excludeNicknames.length ? `\n제외된 원정대: ${excludeNicknames.join(', ')}` : '';
   const reply = partiesToCreate.length
@@ -91,9 +93,10 @@ async function handlePartyChat(env, db, body) {
     listPartiesByWeek(db, weekKey),
   ]);
 
+  const inactiveNicknames = members.filter((m) => m.is_active === false).map((m) => m.nickname);
   const fromBody = Array.isArray(body.excludeNicknames) ? body.excludeNicknames : [];
   const fromMsg = detectExcludedNicknames(userMessage, members);
-  const excludeNicknames = [...new Set([...fromBody, ...fromMsg])];
+  const excludeNicknames = [...new Set([...inactiveNicknames, ...fromBody, ...fromMsg])];
 
   // "전부/모든/다 짜줘" 요청은 Gemini 호출 없이 바로 전체 풀파티 솔버 실행 (별명 제외 반영!)
   if (/(전부|모두|모든|가능한\s*파티\s*다|다\s*짜|다\s*만들)/.test(userMessage)) {

@@ -1931,3 +1931,22 @@ th {
   color: var(--text);
   font-weight: 600;
 }
+
+.member-card.inactive {
+  opacity: 0.48;
+  border-style: dashed;
+}
+
+.toggle-active-btn.on {
+  color: var(--green);
+  border-color: rgba(76, 212, 149, 0.5);
+  background: rgba(76, 212, 149, 0.14);
+  font-weight: 700;
+}
+
+.toggle-active-btn.off {
+  color: var(--red);
+  border-color: rgba(242, 116, 116, 0.45);
+  background: rgba(242, 116, 116, 0.12);
+  font-weight: 700;
+}
