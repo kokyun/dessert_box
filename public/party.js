@@ -780,7 +780,14 @@ function renderPartiesList() {
     return;
   }
 
-  for (const party of partyState.parties) {
+  const orderedParties = [...partyState.parties].sort((a, b) => {
+    const compA = Number(a.max_size) === 1 ? 1 : 0;
+    const compB = Number(b.max_size) === 1 ? 1 : 0;
+    if (compA !== compB) return compA - compB;
+    return Number(a.id || 0) - Number(b.id || 0);
+  });
+
+  for (const party of orderedParties) {
     const card = pEl('div', `party-card ${party.is_cleared ? 'cleared' : ''}`);
     const head = pEl('div', 'party-head');
 

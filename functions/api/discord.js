@@ -155,12 +155,12 @@ export async function onRequestPost({ request, env }) {
 
   const weekKey = getLostArkWeekKey();
 
-  // 슬래시 명령어 (/pstart, /pnext)
+  // 슬래시 명령어 (/pstart, /pnext) — 동료레이드(max_size === 1)는 디코봇 리스트에서 제외
   if (interaction.type === 2) {
     const cmd = interaction.data?.name;
 
     if (cmd === 'pstart') {
-      const parties = await listPartiesByWeek(db, weekKey);
+      const parties = (await listPartiesByWeek(db, weekKey)).filter((p) => Number(p.max_size) !== 1);
       return Response.json({
         type: 4,
         data: buildPartyMessage(parties, weekKey),
@@ -168,7 +168,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (cmd === 'pnext') {
-      const before = await listPartiesByWeek(db, weekKey);
+      const before = (await listPartiesByWeek(db, weekKey)).filter((p) => Number(p.max_size) !== 1);
       const current = before.find((p) => !p.is_cleared);
       if (!current) {
         return Response.json({
@@ -177,7 +177,7 @@ export async function onRequestPost({ request, env }) {
         });
       }
       await db.prepare('UPDATE parties SET is_cleared = 1 WHERE id = ?').bind(current.id).run();
-      const after = await listPartiesByWeek(db, weekKey);
+      const after = (await listPartiesByWeek(db, weekKey)).filter((p) => Number(p.max_size) !== 1);
       return Response.json({
         type: 4,
         data: buildPartyMessage(
@@ -199,7 +199,7 @@ export async function onRequestPost({ request, env }) {
     const customId = interaction.data?.custom_id || '';
     if (customId.startsWith('pnext:')) {
       const partyId = Number(customId.slice('pnext:'.length));
-      const before = await listPartiesByWeek(db, weekKey);
+      const before = (await listPartiesByWeek(db, weekKey)).filter((p) => Number(p.max_size) !== 1);
       const target = before.find((p) => p.id === partyId) || before.find((p) => !p.is_cleared);
 
       let banner = '';
@@ -207,7 +207,7 @@ export async function onRequestPost({ request, env }) {
         await db.prepare('UPDATE parties SET is_cleared = 1 WHERE id = ?').bind(target.id).run();
         banner = `✅ **[${target.difficulty}] ${target.raid_name} · ${target.title}** 클리어 처리 완료!`;
       }
-      const after = await listPartiesByWeek(db, weekKey);
+      const after = (await listPartiesByWeek(db, weekKey)).filter((p) => Number(p.max_size) !== 1);
       return Response.json({
         type: 7,
         data: buildPartyMessage(after, weekKey, banner),
