@@ -448,6 +448,44 @@ window.onAuthChanged = function () {
   renderMembersList();
 };
 
+async function renameMember(id, oldNickname) {
+  if (!window.authState?.isAdmin) {
+    alert('관리자만 별명을 변경할 수 있습니다.');
+    return;
+  }
+  const input = prompt(`"${oldNickname}"의 새 별명을 입력하세요:`, oldNickname);
+  if (input === null) return;
+  const newNickname = input.trim();
+  if (!newNickname || newNickname === oldNickname) return;
+
+  if (partyState.useLocalFallback) {
+    const member = partyState.members.find((m) => m.id === id);
+    if (member) member.nickname = newNickname;
+    for (const p of partyState.parties) {
+      for (const s of p.slots || []) {
+        if (s.member_nickname === oldNickname) s.member_nickname = newNickname;
+      }
+    }
+    writeLocal(LS_MEMBERS, partyState.members);
+    writeLocal(LS_PARTIES, partyState.parties);
+    renderPartyPage();
+    return;
+  }
+
+  const res = await fetch(`/api/members/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ nickname: newNickname }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    alert(data.error || '별명 변경에 실패했습니다.');
+    return;
+  }
+  await loadPartyData();
+}
+
 async function removeMember(id, name) {
   if (!window.authState?.isAdmin) {
     alert('관리자만 원정대를 제거할 수 있습니다.');
@@ -627,6 +665,12 @@ function renderMembersList() {
     });
     actions.appendChild(viewBtn);
     if (isAdmin) {
+      const renameBtn = pEl('button', 'mini-btn', '별명');
+      renameBtn.title = '원정대 별명 변경';
+      renameBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        renameMember(m.id, m.nickname);
+      });
       const syncBtn = pEl('button', 'mini-btn', '↻');
       syncBtn.title = '최신 원정대 동기화';
       syncBtn.addEventListener('click', async (e) => {
@@ -639,6 +683,7 @@ function renderMembersList() {
         e.stopPropagation();
         removeMember(m.id, m.nickname);
       });
+      actions.appendChild(renameBtn);
       actions.appendChild(syncBtn);
       actions.appendChild(delBtn);
     }

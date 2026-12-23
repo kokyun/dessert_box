@@ -85,7 +85,7 @@ function buildPartyMessage(parties, weekKey, bannerText = '') {
       .filter((s) => Number(s.team_no || 1) === t)
       .sort((a, b) => compareRosterName(a.member_nickname || a.character_name, b.member_nickname || b.character_name));
     const lines = tSlots.length
-      ? tSlots.map((s) => `${s.character_name}/${s.character_class_name || '-'}`)
+      ? tSlots.map((s) => `${s.member_nickname || '-'}/${s.character_class_name || '-'}/${s.character_name}`)
       : ['(빈 파티)'];
     fields.push({
       name: `${t}파티`,
