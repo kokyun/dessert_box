@@ -1,5 +1,6 @@
 import { isAdminRequest } from '../../lib/auth.js';
 import { callGemini } from '../../lib/gemini.js';
+import { fetchInvenByClasses } from '../../lib/inven.js';
 import { generateAllPossibleParties, solvePartyRequests } from '../../lib/party_solver.js';
 import { listMembersWithCharacters, listPartiesByWeek, requireDb } from '../../lib/store.js';
 import { getLostArkWeekKey, parseItemLevel } from '../../lib/week.js';
@@ -200,6 +201,16 @@ async function handleUpdateSummary(env, db) {
     return { nickname: m.nickname, top6: topChars };
   });
 
+  // 4) 상위 6캐릭 고유 직업별 로아 인벤 3추(?my=chuchu) 글 제목 수집
+  const uniqueClasses = [...new Set(memberTop6.flatMap((m) => m.top6.map((c) => c.className)).filter(Boolean))];
+  const invenData = await fetchInvenByClasses(uniqueClasses, 6);
+  const invenTitlesOnly = Object.fromEntries(
+    Object.entries(invenData).map(([cls, info]) => [cls, info.titles])
+  );
+  const invenUrls = Object.fromEntries(
+    Object.entries(invenData).map(([cls, info]) => [cls, info.boardUrl])
+  );
+
   // 본문 길이 제한
   const truncatedText = fullText.slice(0, 32000);
 
@@ -207,13 +218,17 @@ async function handleUpdateSummary(env, db) {
     json: true,
     temperature: 0.2,
     system:
-      '너는 로스트아크 패치 노트를 유저들이 한눈에 이해하게 초간단으로 요약해주는 분석가다. 어려운 수치 나열 대신 핵심만 쉽고 짧게 한국어 JSON으로 반환하라.',
+      '너는 로스트아크 패치 노트와 인벤 직업게시판 3추 동향을 유저들이 한눈에 이해하게 초간단으로 요약해주는 분석가다. 잡담/싸움/나눔/인증글은 버리고 세팅·밸패·패치 실전 정보만 1줄로 추려 한국어 JSON으로 반환하라.',
     prompt: `
-아래는 로스트아크 공식 공지 "${updateNotice.Title}" 본문이다.
+아래는 로스트아크 공식 공지 "${updateNotice.Title}" 본문과, 직업별 인벤 3추(?my=chuchu) 최신 글 제목이다.
 우리 파티원별 상위 6개 캐릭터/직업 목록:
 ${JSON.stringify(memberTop6)}
 
-반드시 파티원 별명(nickname)별로 구분해서, 각 멤버의 상위 6개 캐릭터 직업에 해당하는 업데이트(특히 밸런스, 시너지, 주력 스킬, 엔드 콘텐츠 변경)를 매우 쉽고 간단하게 게시판 형식으로 정리하라.
+직업별 인벤 3추 글 제목:
+${JSON.stringify(invenTitlesOnly)}
+
+반드시 파티원 별명(nickname)별로 구분해서, 각 멤버의 상위 6개 캐릭터 직업에 해당하는 업데이트(특히 밸런스, 시너지, 주력 스킬, 엔드 콘텐츠 변경)를 매우 쉽고 간단하게 정리하라.
+그리고 각 캐릭터 카드마다 인벤 3추 글 중 쓸모 있는 패치/세팅/여론 정보만 골라 invenTip 한 줄로 짧게 넣어라. (쓸만한 글이 없으면 빈 문자열 "")
 본문에 해당 직업 언급이 전혀 없으면 verdict를 "변동없음"으로 두고 억지로 지어내지 마라.
 
 아래 JSON 스키마로만 답하라:
@@ -234,7 +249,8 @@ ${JSON.stringify(memberTop6)}
           "className": "직업명",
           "verdict": "버프 | 너프 | 조정 | 변동없음",
           "oneLiner": "한 줄 결론 (예: 치적 시너지 소폭 하향)",
-          "details": ["쉬운 요약 항목 1", "쉬운 요약 항목 2"]
+          "details": ["쉬운 요약 항목 1", "쉬운 요약 항목 2"],
+          "invenTip": "인벤 3추 핵심 한 줄 요약 (없으면 빈 문자열)"
         }
       ]
     }
@@ -247,6 +263,7 @@ ${truncatedText}
   });
 
   const summary = result.data || {};
+  const payloadSummary = { ...summary, memberTop6, invenUrls, model: result.model };
   const saved = await db
     .prepare(
       `INSERT INTO update_posts (notice_title, notice_date, notice_url, summary_headline, summary_json)
@@ -258,7 +275,7 @@ ${truncatedText}
       updateNotice.Date || '',
       updateNotice.Link || '',
       summary.headline || updateNotice.Title,
-      JSON.stringify({ ...summary, memberTop6, model: result.model })
+      JSON.stringify(payloadSummary)
     )
     .first();
 
@@ -266,7 +283,7 @@ ${truncatedText}
     ok: true,
     post: {
       ...saved,
-      summary: { ...summary, memberTop6, model: result.model },
+      summary: payloadSummary,
     },
   });
 }

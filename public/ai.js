@@ -236,6 +236,20 @@ function renderUpdatePosts(posts) {
             for (const d of cu.details) dul.appendChild(aEl('li', '', d));
             box.appendChild(dul);
           }
+          const invenUrl = s.invenUrls?.[cu.className];
+          if (cu.invenTip || invenUrl) {
+            const tipBox = aEl('div', 'inven-tip-line');
+            tipBox.appendChild(aEl('span', 'inven-tip-label', '인벤 3추'));
+            if (cu.invenTip) tipBox.appendChild(document.createTextNode(` ${cu.invenTip} `));
+            if (invenUrl) {
+              const link = aEl('a', 'inven-tip-link', '바로가기↗');
+              link.href = invenUrl;
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+              tipBox.appendChild(link);
+            }
+            box.appendChild(tipBox);
+          }
           grid.appendChild(box);
         }
         section.appendChild(grid);
