@@ -1386,13 +1386,12 @@ th {
 }
 
 .brand-logo {
-  width: 42px;
-  height: 42px;
+  width: 46px;
+  height: 46px;
   object-fit: contain;
-  border-radius: 10px;
-  background: #fffaf2;
-  padding: 3px;
-  border: 1px solid rgba(240, 194, 107, 0.4);
+  background: transparent;
+  padding: 0;
+  border: none;
   flex-shrink: 0;
   cursor: default;
   user-select: none;
