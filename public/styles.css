@@ -1729,3 +1729,42 @@ th {
   padding-top: 8px;
   border-top: 1px solid var(--border);
 }
+
+/* ==================== 원정대 색상 구분 태그 ==================== */
+.roster-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.roster-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.roster-c0 { color: #f0c26b; background: rgba(240, 194, 107, 0.14); border-color: rgba(240, 194, 107, 0.38); }
+.roster-c1 { color: #6aa6ff; background: rgba(106, 166, 255, 0.14); border-color: rgba(106, 166, 255, 0.38); }
+.roster-c2 { color: #4cd495; background: rgba(76, 212, 149, 0.14); border-color: rgba(76, 212, 149, 0.38); }
+.roster-c3 { color: #c59bff; background: rgba(197, 155, 255, 0.14); border-color: rgba(197, 155, 255, 0.38); }
+.roster-c4 { color: #ff8c7a; background: rgba(255, 140, 122, 0.14); border-color: rgba(255, 140, 122, 0.38); }
+.roster-c5 { color: #5ce1e6; background: rgba(92, 225, 230, 0.14); border-color: rgba(92, 225, 230, 0.38); }
+
+.member-nick-line,
+.slot-char-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-badges {
+  flex-wrap: wrap;
+}

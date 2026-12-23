@@ -1,6 +1,8 @@
-// ==================== 이번주 레이드 / 파티매칭 (딸깍 위저드 + 스마트 추천) ====================
+// ==================== 이번주 레이드 / 파티매칭 (딸깍 위저드 + 주간 제한 + 자동 선택) ====================
 const DEFAULT_SEED_CHARACTER = '실험용거너쥐';
 const SUPPORT_CLASSES = new Set(['바드', '홀리나이트', '도화가', '발키리']);
+const MAX_CHARS_PER_ROSTER = 6;
+const MAX_RUNS_PER_CHAR = 2;
 
 // 2026-12-23 로스트아크 2부 공식 업데이트 기준 (노말은 솔플 전용이므로 파티 모드에서 제외)
 const RAID_CATALOG = [
@@ -81,20 +83,78 @@ function pCombatPower(c) {
   return Number.isFinite(num) && num > 0 ? num : null;
 }
 
-// 스마트 필터/추천 엔진:
-// 1) 아이템 레벨 / 전투력 컷 판정
-// 2) 같은 원정대 배제
-// 3) 4인 파티 딜러3/서폿1 규칙 (딜러3 -> 서포터만, 서폿1 -> 딜러만, 서폿 먼저 -> 딜러셋 확인바람 강조)
-// 4) 스커-워로드 시너지 추천
-function evaluateCandidates({ allMembers, existingSlots, activeTeamNo, meta }) {
+// ==================== 원정대 구분 색상 배지 ====================
+function getRosterColorClass(nickname) {
+  if (!nickname) return 'roster-c0';
+  const idx = partyState.members.findIndex((m) => m.nickname === nickname);
+  if (idx >= 0) return `roster-c${idx % 6}`;
+  let hash = 0;
+  for (let i = 0; i < nickname.length; i++) hash = (hash * 31 + nickname.charCodeAt(i)) >>> 0;
+  return `roster-c${hash % 6}`;
+}
+
+function makeRosterTag(nickname) {
+  const label = nickname || '미지정';
+  const tag = pEl('span', `roster-tag ${getRosterColorClass(label)}`);
+  tag.appendChild(pEl('span', 'roster-dot'));
+  tag.appendChild(document.createTextNode(label));
+  return tag;
+}
+
+// ==================== 주간 제한 집계 (1원정대 6캐릭 / 캐릭당 2회 / 같은 던전 중복 제한) ====================
+function normalizeRaidKey(raidName) {
+  const entry = RAID_CATALOG.find((r) => raidName && raidName.includes(r.name));
+  return entry ? entry.name : String(raidName || '').trim();
+}
+
+function computeWeeklyUsage(allParties, extraSlots = [], extraRaidName = '') {
+  const rosterChars = new Map(); // nickname -> Set<character_name>
+  const charRuns = new Map(); // character_name -> number
+  const charRaids = new Map(); // character_name -> Set<raidKey>
+
+  const record = (nickname, charName, raidName) => {
+    if (!charName) return;
+    const nick = nickname || '';
+    if (nick) {
+      if (!rosterChars.has(nick)) rosterChars.set(nick, new Set());
+      rosterChars.get(nick).add(charName);
+    }
+    charRuns.set(charName, (charRuns.get(charName) || 0) + 1);
+    const rk = normalizeRaidKey(raidName);
+    if (rk) {
+      if (!charRaids.has(charName)) charRaids.set(charName, new Set());
+      charRaids.get(charName).add(rk);
+    }
+  };
+
+  for (const p of allParties || []) {
+    for (const s of p.slots || []) {
+      record(s.member_nickname, s.character_name, p.raid_name);
+    }
+  }
+  for (const s of extraSlots || []) {
+    record(s.member_nickname, s.character_name, extraRaidName);
+  }
+
+  return { rosterChars, charRuns, charRaids };
+}
+
+// 스마트 필터/추천 엔진
+function evaluateCandidates({
+  allMembers,
+  existingSlots,
+  activeTeamNo,
+  meta,
+  raidName,
+  otherParties = [],
+}) {
   const minIlvl = meta?.diff?.ilvl || 0;
   const minCp = meta?.diff?.cp || 0;
+  const currentRaidKey = normalizeRaidKey(raidName || meta?.name || '');
 
-  const usedRosters = new Set(
-    existingSlots
-      .map((s) => s.member_nickname)
-      .filter(Boolean)
-  );
+  const usage = computeWeeklyUsage(otherParties, existingSlots, currentRaidKey);
+
+  const usedRosters = new Set(existingSlots.map((s) => s.member_nickname).filter(Boolean));
   const usedChars = new Set(existingSlots.map((s) => s.character_name));
 
   const teamSlots = existingSlots.filter((s) => Number(s.team_no || 1) === Number(activeTeamNo));
@@ -112,17 +172,43 @@ function evaluateCandidates({ allMembers, existingSlots, activeTeamNo, meta }) {
 
   let excludedRosterCount = 0;
   let excludedRoleCount = 0;
+  let excludedSixCapCount = 0;
+  let excludedTwoRunCount = 0;
+  let excludedSameRaidCount = 0;
   let underCutCount = 0;
 
   const candidates = [];
 
   for (const m of allMembers) {
+    const rSet = usage.rosterChars.get(m.nickname) || new Set();
+    const rosterUsedChars = rSet.size;
+
     for (const c of m.characters || []) {
       const charName = c.character_name;
       if (usedChars.has(charName)) continue;
 
       if (usedRosters.has(m.nickname)) {
         excludedRosterCount += 1;
+        continue;
+      }
+
+      const runs = usage.charRuns.get(charName) || 0;
+      const raidsDone = usage.charRaids.get(charName) || new Set();
+      const alreadyInSameRaid = currentRaidKey && raidsDone.has(currentRaidKey);
+      const alreadyCountedInRoster = rSet.has(charName);
+      const failSixCap = !alreadyCountedInRoster && rosterUsedChars >= MAX_CHARS_PER_ROSTER;
+      const failTwoRuns = runs >= MAX_RUNS_PER_CHAR;
+
+      if (alreadyInSameRaid) {
+        excludedSameRaidCount += 1;
+        continue;
+      }
+      if (failTwoRuns) {
+        excludedTwoRunCount += 1;
+        continue;
+      }
+      if (failSixCap) {
+        excludedSixCapCount += 1;
         continue;
       }
 
@@ -159,6 +245,9 @@ function evaluateCandidates({ allMembers, existingSlots, activeTeamNo, meta }) {
         role,
         ilvl,
         cp,
+        runs,
+        rosterUsedChars,
+        alreadyCountedInRoster,
         failIlvl,
         failCp,
         underCut,
@@ -171,6 +260,10 @@ function evaluateCandidates({ allMembers, existingSlots, activeTeamNo, meta }) {
   candidates.sort((a, b) => {
     if (a.underCut !== b.underCut) return a.underCut ? 1 : -1;
     if (a.isSynergyRec !== b.isSynergyRec) return a.isSynergyRec ? -1 : 1;
+    // 이미 6캐릭 안에 지정된 캐릭터 우선 (원정대 효율 최적화)
+    if (a.alreadyCountedInRoster !== b.alreadyCountedInRoster) {
+      return a.alreadyCountedInRoster ? -1 : 1;
+    }
     return b.ilvl - a.ilvl;
   });
 
@@ -184,6 +277,9 @@ function evaluateCandidates({ allMembers, existingSlots, activeTeamNo, meta }) {
     supportFirstWarning,
     excludedRosterCount,
     excludedRoleCount,
+    excludedSixCapCount,
+    excludedTwoRunCount,
+    excludedSameRaidCount,
     underCutCount,
     minIlvl,
     minCp,
@@ -211,6 +307,7 @@ const wizardState = {
   slots: [],
   search: '',
   showUnderCut: false,
+  autoNotice: '',
 };
 
 const LS_MEMBERS = 'laorskt_members_v1';
@@ -498,16 +595,20 @@ function renderMembersList() {
     return;
   }
 
+  const weeklyUsage = computeWeeklyUsage(partyState.parties);
   const isAdmin = Boolean(window.authState?.isAdmin);
   for (const m of partyState.members) {
     const chars = m.characters || [];
     const topChar = chars[0];
     const over1700 = chars.filter((c) => pIlvl(c.item_avg_level) >= 1700).length;
+    const usedCharCount = (weeklyUsage.rosterChars.get(m.nickname) || new Set()).size;
 
     const card = pEl('div', 'member-card');
     const top = pEl('div', 'member-card-top');
     const left = pEl('div');
-    left.appendChild(pEl('div', 'member-nick', m.nickname));
+    const nickLine = pEl('div', 'member-nick-line');
+    nickLine.appendChild(makeRosterTag(m.nickname));
+    left.appendChild(nickLine);
     left.appendChild(
       pEl(
         'div',
@@ -545,8 +646,8 @@ function renderMembersList() {
     card.appendChild(top);
 
     const badges = pEl('div', 'member-badges');
+    badges.appendChild(pEl('span', `badge ${usedCharCount >= MAX_CHARS_PER_ROSTER ? 'warn' : 'green'}`, `주간 ${usedCharCount}/${MAX_CHARS_PER_ROSTER}캐릭`));
     badges.appendChild(pEl('span', 'badge gold', `최고 ${topChar?.item_avg_level || '-'}`));
-    badges.appendChild(pEl('span', 'badge', `총 ${chars.length}캐릭`));
     badges.appendChild(pEl('span', 'badge blue', `1700+ ${over1700}`));
     card.appendChild(badges);
 
@@ -643,9 +744,12 @@ function renderPartiesList() {
           const row = pEl('div', 'slot-row filled');
           row.appendChild(pEl('span', `role-tag ${s.role === '서포터' ? 'sup' : 'dps'}`, s.role === '서포터' ? '서폿' : '딜'));
           const info = pEl('div', 'slot-info');
-          info.appendChild(pEl('span', 'slot-char', s.character_name));
+          const topLine = pEl('div', 'slot-char-line');
+          topLine.appendChild(pEl('span', 'slot-char', s.character_name));
+          if (s.member_nickname) topLine.appendChild(makeRosterTag(s.member_nickname));
+          info.appendChild(topLine);
           info.appendChild(
-            pEl('span', 'slot-meta', `${s.character_class_name || ''} · ${s.item_avg_level || ''}${s.member_nickname ? ` (${s.member_nickname})` : ''}`)
+            pEl('span', 'slot-meta', `${s.character_class_name || ''} · ${s.item_avg_level || ''}`)
           );
           row.appendChild(info);
           const rm = pEl('button', 'slot-remove', '×');
@@ -684,12 +788,47 @@ function openWizard() {
   wizardState.slots = [];
   wizardState.search = '';
   wizardState.showUnderCut = false;
+  wizardState.autoNotice = '';
   renderWizard();
   wizardModal.hidden = false;
 }
 
 function closeWizard() {
   wizardModal.hidden = true;
+}
+
+function autoSelectForActiveTeam(meta) {
+  let added = 0;
+  for (let i = 0; i < 4; i++) {
+    const evalRes = evaluateCandidates({
+      allMembers: partyState.members,
+      existingSlots: wizardState.slots,
+      activeTeamNo: wizardState.activeTeam,
+      meta,
+      raidName: wizardState.raid.name,
+      otherParties: partyState.parties,
+    });
+    if (evalRes.teamFull) break;
+    const eligible = evalRes.candidates.filter((c) => !c.underCut);
+    if (!eligible.length) break;
+
+    const pick = eligible[0];
+    wizardState.slots.push({
+      team_no: wizardState.activeTeam,
+      role: pick.role,
+      member_nickname: pick.member_nickname,
+      character_name: pick.character_name,
+      character_class_name: pick.character_class_name,
+      server_name: pick.server_name,
+      item_avg_level: pick.item_avg_level,
+    });
+    added += 1;
+  }
+
+  wizardState.autoNotice = added
+    ? `⚡ 조건(6캐릭·주2회·같은던전·동일원정대·입장컷)에 맞춰 ${added}명을 자동 선택했습니다.`
+    : '추가로 자동 선택할 수 있는 조건 충족 캐릭터가 없습니다.';
+  renderWizard();
 }
 
 function renderWizard() {
@@ -717,6 +856,7 @@ function renderWizard() {
         wizardState.difficulty = null;
         wizardState.slots = [];
         wizardState.activeTeam = 1;
+        wizardState.autoNotice = '';
         wizardState.step = 2;
         renderWizard();
       });
@@ -745,6 +885,7 @@ function renderWizard() {
       card.appendChild(pEl('span', 'wc-sub', `총 ${totalGold}G · ${d.bound}`));
       card.addEventListener('click', () => {
         wizardState.difficulty = diffName;
+        wizardState.autoNotice = '';
         wizardState.step = 3;
         renderWizard();
       });
@@ -762,19 +903,18 @@ function renderWizard() {
     return;
   }
 
-  // Step 3: 파티원 선택 (딸깍!)
+  // Step 3: 파티원 선택 (딸깍 + 자동 선택 + 주간 제한)
   const r = wizardState.raid;
   const diffName = wizardState.difficulty;
   const meta = { ...r, diff: r.difficulties[diffName] };
   const teamCount = Math.max(1, Math.ceil(r.size / 4));
 
-  // 상단 컷 요약 + 간단 메타 입력
   const metaRow = pEl('div', 'wizard-meta-bar');
   metaRow.appendChild(
     pEl(
       'div',
       'raid-detail-banner',
-      `[${r.name} · ${diffName}] 입장 Lv.${meta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} 이상 · ${r.size}인`
+      `[${r.name} · ${diffName}] 입장 Lv.${meta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} 이상 · 제한: 1원정대 ${MAX_CHARS_PER_ROSTER}캐릭 / 캐릭당 주 ${MAX_RUNS_PER_CHAR}회 / 같은 던전 중복 불가`
     )
   );
   const inputsRow = pEl('div', 'wizard-inline-inputs');
@@ -822,11 +962,13 @@ function renderWizard() {
         const chip = pEl('button', 'w-slot-chip filled');
         chip.type = 'button';
         chip.appendChild(pEl('span', `role-tag ${s.role === '서포터' ? 'sup' : 'dps'}`, s.role === '서포터' ? '서폿' : '딜'));
-        chip.appendChild(pEl('span', '', `${s.character_name} (${s.character_class_name})`));
+        chip.appendChild(pEl('span', '', s.character_name));
+        chip.appendChild(makeRosterTag(s.member_nickname));
         chip.appendChild(pEl('span', 'chip-x', '×'));
         chip.addEventListener('click', (e) => {
           e.stopPropagation();
           wizardState.slots = wizardState.slots.filter((x) => x !== s);
+          wizardState.autoNotice = '';
           renderWizard();
         });
         chips.appendChild(chip);
@@ -839,15 +981,18 @@ function renderWizard() {
   }
   wizardBody.appendChild(teamsWrap);
 
-  // 스마트 필터 & 추천 계산
   const evalRes = evaluateCandidates({
     allMembers: partyState.members,
     existingSlots: wizardState.slots,
     activeTeamNo: wizardState.activeTeam,
     meta,
+    raidName: r.name,
+    otherParties: partyState.parties,
   });
 
-  // 규칙 안내 / 경고 배너
+  if (wizardState.autoNotice) {
+    wizardBody.appendChild(pEl('div', 'rule-banner info', wizardState.autoNotice));
+  }
   if (evalRes.supportFirstWarning) {
     wizardBody.appendChild(
       pEl('div', 'rule-banner warning', '⚠ 서포터를 먼저 넣었습니다 — 딜러셋 확인바람! (서포터 1/1 완료, 현재 딜러만 표시 중)')
@@ -869,10 +1014,16 @@ function renderWizard() {
   });
   filterBar.appendChild(searchIn);
 
+  const autoBtn = pEl('button', 'btn-primary', `⚡ ${wizardState.activeTeam}파티 자동 선택`);
+  autoBtn.type = 'button';
+  autoBtn.addEventListener('click', () => autoSelectForActiveTeam(meta));
+  filterBar.appendChild(autoBtn);
+
   const metaBadges = pEl('div', 'filter-badges');
-  if (evalRes.excludedRosterCount > 0) {
-    metaBadges.appendChild(pEl('span', 'badge', `동일 원정대 ${evalRes.excludedRosterCount}명 제외`));
-  }
+  if (evalRes.excludedRosterCount > 0) metaBadges.appendChild(pEl('span', 'badge', `동일 원정대 ${evalRes.excludedRosterCount}명 제외`));
+  if (evalRes.excludedSameRaidCount > 0) metaBadges.appendChild(pEl('span', 'badge', `같은 던전 ${evalRes.excludedSameRaidCount}명 제외`));
+  if (evalRes.excludedTwoRunCount > 0) metaBadges.appendChild(pEl('span', 'badge', `주 2회 완료 ${evalRes.excludedTwoRunCount}명 제외`));
+  if (evalRes.excludedSixCapCount > 0) metaBadges.appendChild(pEl('span', 'badge', `6캐릭 제한 ${evalRes.excludedSixCapCount}명 제외`));
   const cutToggle = pEl('button', `pill ${wizardState.showUnderCut ? 'active' : ''}`, `미달 표시 (${evalRes.underCutCount})`);
   cutToggle.type = 'button';
   cutToggle.addEventListener('click', () => {
@@ -887,7 +1038,6 @@ function renderWizard() {
   wizardBody.appendChild(candListWrap);
   renderWizardCandidateList(candListWrap, evalRes);
 
-  // 하단 버튼
   const backBtn = pEl('button', 'btn-secondary', '← 난이도 다시 선택');
   backBtn.type = 'button';
   backBtn.addEventListener('click', () => {
@@ -936,7 +1086,7 @@ function renderWizardCandidateList(wrap, evalRes) {
 
   if (!list.length) {
     const reason = evalRes.underCutCount > 0 && !wizardState.showUnderCut
-      ? `입장 컷(Lv.${evalRes.minIlvl} / 전투력 ${evalRes.minCp.toLocaleString('ko-KR')})을 만족하는 캐릭터가 없습니다. 우측 "미달 표시"를 눌러 확인하세요.`
+      ? `입장 컷(Lv.${evalRes.minIlvl} / 전투력 ${evalRes.minCp.toLocaleString('ko-KR')})을 만족하는 캐릭터가 없습니다. "미달 표시"를 눌러 확인하세요.`
       : '조건에 맞는 캐릭터가 없습니다.';
     wrap.appendChild(pEl('div', 'empty-state', reason));
     return;
@@ -954,6 +1104,11 @@ function renderWizardCandidateList(wrap, evalRes) {
     const mid = pEl('div', 'picker-mid');
     const nameLine = pEl('div', 'picker-name-line');
     nameLine.appendChild(pEl('strong', '', c.character_name));
+    nameLine.appendChild(makeRosterTag(c.member_nickname));
+    nameLine.appendChild(pEl('span', 'badge', `주 ${c.runs}/${MAX_RUNS_PER_CHAR}`));
+    nameLine.appendChild(
+      pEl('span', `badge ${c.alreadyCountedInRoster ? 'green' : ''}`, `원정대 ${c.rosterUsedChars}/${MAX_CHARS_PER_ROSTER}${c.alreadyCountedInRoster ? ' 지정됨' : ''}`)
+    );
     if (c.isSynergyRec) {
       nameLine.appendChild(pEl('span', 'badge gold', `★ ${c.synergyReason}`));
     }
@@ -966,7 +1121,7 @@ function renderWizardCandidateList(wrap, evalRes) {
     const cutLabel = c.underCut
       ? ` · ${c.failIlvl ? `Lv.${evalRes.minIlvl} 미달` : ''}${c.failIlvl && c.failCp ? ', ' : ''}${c.failCp ? `전투력 ${evalRes.minCp} 미달` : ''}`
       : '';
-    mid.appendChild(pEl('span', '', `${c.character_class_name} · ${c.server_name} · ${c.member_nickname} · ${cpLabel}${cutLabel}`));
+    mid.appendChild(pEl('span', '', `${c.character_class_name} · ${c.server_name} · ${cpLabel}${cutLabel}`));
     row.appendChild(mid);
     row.appendChild(pEl('span', 'char-ilvl', c.item_avg_level));
 
@@ -980,6 +1135,7 @@ function renderWizardCandidateList(wrap, evalRes) {
         server_name: c.server_name,
         item_avg_level: c.item_avg_level,
       });
+      wizardState.autoNotice = '';
       renderWizard();
     });
     wrap.appendChild(row);
@@ -1053,7 +1209,7 @@ document.getElementById('member-search-form').addEventListener('submit', async (
   }
 });
 
-// ==================== 기존 파티 슬롯 추가 모달 (동일 스마트 규칙 적용) ====================
+// ==================== 기존 파티 슬롯 추가 모달 (동일 규칙 적용) ====================
 const slotModal = document.getElementById('slot-modal');
 function openSlotModal(party, teamNo) {
   partyState.activeSlotPartyId = party.id;
@@ -1091,12 +1247,15 @@ function renderSlotPickerList() {
   const activeParty = partyState.parties.find((p) => p.id === partyState.activeSlotPartyId);
   if (!activeParty) return;
 
+  const otherParties = partyState.parties.filter((p) => p.id !== activeParty.id);
   const meta = getRaidMeta(activeParty.raid_name, activeParty.difficulty);
   const evalRes = evaluateCandidates({
     allMembers: memberFilter ? partyState.members.filter((m) => m.nickname === memberFilter) : partyState.members,
     existingSlots: activeParty.slots || [],
     activeTeamNo: selectedTeam,
     meta,
+    raidName: activeParty.raid_name,
+    otherParties,
   });
 
   if (evalRes.supportFirstWarning) {
@@ -1130,12 +1289,15 @@ function renderSlotPickerList() {
     const mid = pEl('div', 'picker-mid');
     const nameLine = pEl('div', 'picker-name-line');
     nameLine.appendChild(pEl('strong', '', c.character_name));
+    nameLine.appendChild(makeRosterTag(c.member_nickname));
+    nameLine.appendChild(pEl('span', 'badge', `주 ${c.runs}/${MAX_RUNS_PER_CHAR}`));
+    nameLine.appendChild(pEl('span', `badge ${c.alreadyCountedInRoster ? 'green' : ''}`, `원정대 ${c.rosterUsedChars}/${MAX_CHARS_PER_ROSTER}`));
     if (c.isSynergyRec) nameLine.appendChild(pEl('span', 'badge gold', `★ ${c.synergyReason}`));
     if (isSupHighlight) nameLine.appendChild(pEl('span', 'badge warn', '딜러셋 확인바람'));
     mid.appendChild(nameLine);
     const cpLabel = c.cp !== null ? `전투력 ${c.cp.toLocaleString('ko-KR')}` : '전투력 미수신';
     mid.appendChild(
-      pEl('span', '', `${c.character_class_name} · ${c.server_name} · ${c.member_nickname} · ${cpLabel}${c.failIlvl ? ` · 입장 Lv.${evalRes.minIlvl} 미달` : ''}`)
+      pEl('span', '', `${c.character_class_name} · ${c.server_name} · ${cpLabel}${c.failIlvl ? ` · 입장 Lv.${evalRes.minIlvl} 미달` : ''}`)
     );
     btn.appendChild(mid);
     btn.appendChild(pEl('span', 'char-ilvl', c.item_avg_level));
