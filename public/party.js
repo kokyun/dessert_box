@@ -4,7 +4,9 @@ const SUPPORT_CLASSES = new Set(['바드', '홀리나이트', '도화가', '발�
 const MAX_CHARS_PER_ROSTER = 6;
 const MAX_RUNS_PER_CHAR = 2;
 
-// 2026-12-23 로스트아크 2부 공식 업데이트 기준 (노말은 솔플 전용이므로 파티 모드에서 제외)
+// 2026-12-23 로스트아크 2부 공식 업데이트 기준
+// - 파티레이드: 하드 / 마스터 / 나이트메어 (지평의 성당은 나이트메어 없음)
+// - 동료레이드 (1인 + NPC): 노말 / 하드 / 마스터
 const RAID_CATALOG = [
   {
     name: '벨가르딘',
@@ -16,6 +18,11 @@ const RAID_CATALOG = [
       하드: { mode: '파티', ilvl: 1740, cp: 3400, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '귀속 25,000' },
       마스터: { mode: '파티', ilvl: 1765, cp: 5700, g1: 24800, g2: 37200, g1More: 7940, g2More: 11900, bound: '귀속 15,500' },
       나이트메어: { mode: '파티', ilvl: 1790, cp: 8800, g1: 30000, g2: 45000, g1More: 9600, g2More: 14400, bound: '거래 가능' },
+    },
+    companionDifficulties: {
+      노말: { mode: '동료', ilvl: 1715, cp: 2000, g1: 16000, g2: 24000, g1More: 5120, g2More: 7680, bound: '전액 귀속' },
+      하드: { mode: '동료', ilvl: 1740, cp: 3400, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '전액 귀속' },
+      마스터: { mode: '동료', ilvl: 1765, cp: 5700, g1: 24800, g2: 37200, g1More: 7940, g2More: 11900, bound: '전액 귀속' },
     },
   },
   {
@@ -29,6 +36,11 @@ const RAID_CATALOG = [
       마스터: { mode: '파티', ilvl: 1740, cp: 4400, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '귀속 25,000' },
       나이트메어: { mode: '파티', ilvl: 1765, cp: 6900, g1: 25600, g2: 38400, g1More: 8190, g2More: 12290, bound: '귀속 16,000' },
     },
+    companionDifficulties: {
+      노말: { mode: '동료', ilvl: 1700, cp: 1250, g1: 13500, g2: 16500, g1More: 4320, g2More: 5280, bound: '전액 귀속' },
+      하드: { mode: '동료', ilvl: 1715, cp: 2650, g1: 16500, g2: 25500, g1More: 5280, g2More: 8160, bound: '전액 귀속' },
+      마스터: { mode: '동료', ilvl: 1740, cp: 4400, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '전액 귀속' },
+    },
   },
   {
     name: '지평의 성당',
@@ -40,14 +52,21 @@ const RAID_CATALOG = [
       하드: { mode: '파티', ilvl: 1715, cp: 2350, g1: 16000, g2: 24000, g1More: 5120, g2More: 7680, bound: '전액 귀속' },
       마스터: { mode: '파티', ilvl: 1740, cp: 3900, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '전액 귀속' },
     },
+    companionDifficulties: {
+      노말: { mode: '동료', ilvl: 1700, cp: 1000, g1: 13500, g2: 16500, g1More: 4320, g2More: 5280, bound: '전액 귀속' },
+      하드: { mode: '동료', ilvl: 1715, cp: 2350, g1: 16000, g2: 24000, g1More: 5120, g2More: 7680, bound: '전액 귀속' },
+      마스터: { mode: '동료', ilvl: 1740, cp: 3900, g1: 20000, g2: 30000, g1More: 6400, g2More: 9600, bound: '전액 귀속' },
+    },
   },
 ];
 
-function getRaidMeta(raidName, difficulty) {
+function getRaidMeta(raidName, difficulty, mode = 'party') {
   const entry = RAID_CATALOG.find((r) => raidName && raidName.includes(r.name));
   if (!entry) return null;
-  const diff = entry.difficulties[difficulty] || null;
-  return { ...entry, diff };
+  const isCompanion = mode === 'companion' || difficulty === '노말';
+  const map = isCompanion ? entry.companionDifficulties : entry.difficulties;
+  const diff = map?.[difficulty] || null;
+  return { ...entry, isCompanion, size: isCompanion ? 1 : entry.size, diff };
 }
 
 function getClientWeekKey() {
@@ -147,6 +166,7 @@ function evaluateCandidates({
   meta,
   raidName,
   otherParties = [],
+  isCompanion = false,
 }) {
   const minIlvl = meta?.diff?.ilvl || 0;
   const minCp = meta?.diff?.cp || 0;
@@ -165,10 +185,10 @@ function evaluateCandidates({
   const hasStriker = teamClasses.has('스트라이커');
   const hasWarlord = teamClasses.has('워로드');
 
-  const onlySupport = dpsCount >= 3 && supCount === 0;
-  const onlyDps = supCount >= 1 && dpsCount < 3;
-  const teamFull = teamSlots.length >= 4;
-  const supportFirstWarning = supCount >= 1 && dpsCount < 3;
+  const onlySupport = !isCompanion && dpsCount >= 3 && supCount === 0;
+  const onlyDps = !isCompanion && supCount >= 1 && dpsCount < 3;
+  const teamFull = isCompanion ? teamSlots.length >= 1 : teamSlots.length >= 4;
+  const supportFirstWarning = !isCompanion && supCount >= 1 && dpsCount < 3;
 
   let excludedRosterCount = 0;
   let excludedRoleCount = 0;
@@ -299,6 +319,7 @@ const partyState = {
 
 const wizardState = {
   step: 1,
+  mode: 'party', // 'party' | 'companion'
   raid: null,
   difficulty: null,
   title: '1공대',
@@ -763,8 +784,10 @@ function renderPartiesList() {
     const card = pEl('div', `party-card ${party.is_cleared ? 'cleared' : ''}`);
     const head = pEl('div', 'party-head');
 
+    const isCompanion = Number(party.max_size) === 1;
     const titleWrap = pEl('div', 'party-title-wrap');
-    const meta = getRaidMeta(party.raid_name, party.difficulty);
+    const meta = getRaidMeta(party.raid_name, party.difficulty, isCompanion ? 'companion' : 'party');
+    if (isCompanion) titleWrap.appendChild(pEl('span', 'badge green', '동료레이드'));
     titleWrap.appendChild(pEl('span', `badge ${getDiffBadgeClass(party.difficulty)}`, party.difficulty));
     titleWrap.appendChild(pEl('strong', 'party-raid', `${party.raid_name} · ${party.title}`));
     if (meta?.diff) {
@@ -803,26 +826,29 @@ function renderPartiesList() {
       );
     }
 
-    const teamCount = Math.max(1, Math.ceil((party.max_size || 8) / 4));
+    const teamCount = isCompanion ? 1 : Math.max(1, Math.ceil((party.max_size || 8) / 4));
+    const slotTarget = isCompanion ? 1 : 4;
     const teamsWrap = pEl('div', `teams-grid teams-${Math.min(teamCount, 2)}`);
     for (let t = 1; t <= teamCount; t++) {
       const teamSlots = (party.slots || []).filter((s) => Number(s.team_no || 1) === t);
       const dpsCount = teamSlots.filter((s) => s.role !== '서포터').length;
       const supCount = teamSlots.filter((s) => s.role === '서포터').length;
 
-      const teamBox = pEl('div', `team-box ${supCount >= 1 && dpsCount < 3 ? 'team-sup-warn' : ''}`);
+      const teamBox = pEl('div', `team-box ${!isCompanion && supCount >= 1 && dpsCount < 3 ? 'team-sup-warn' : ''}`);
       const teamHead = pEl('div', 'team-head');
-      teamHead.appendChild(pEl('span', '', `${t}파티 · 딜 ${dpsCount}/3 · 서폿 ${supCount}/1`));
+      teamHead.appendChild(
+        pEl('span', '', isCompanion ? `동료레이드 (1인 · ${teamSlots.length}/1)` : `${t}파티 · 딜 ${dpsCount}/3 · 서폿 ${supCount}/1`)
+      );
       const addBtn = pEl('button', 'mini-btn', '+ 배치');
       addBtn.addEventListener('click', () => openSlotModal(party, t));
       teamHead.appendChild(addBtn);
       teamBox.appendChild(teamHead);
 
-      if (supCount >= 1 && dpsCount < 3) {
+      if (!isCompanion && supCount >= 1 && dpsCount < 3) {
         teamBox.appendChild(pEl('div', 'inline-sup-warn', '⚠ 딜러셋 확인바람!'));
       }
 
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < slotTarget; i++) {
         const s = teamSlots[i];
         if (s) {
           const row = pEl('div', 'slot-row filled');
@@ -863,6 +889,7 @@ const wizardFooter = document.getElementById('wizard-footer');
 
 function openWizard() {
   wizardState.step = 1;
+  wizardState.mode = 'party';
   wizardState.raid = null;
   wizardState.difficulty = null;
   wizardState.title = `${partyState.parties.length + 1}공대`;
@@ -882,8 +909,10 @@ function closeWizard() {
 }
 
 function autoSelectForActiveTeam(meta) {
+  const isCompanion = Boolean(meta?.isCompanion);
+  const limit = isCompanion ? 1 : 4;
   let added = 0;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < limit; i++) {
     const evalRes = evaluateCandidates({
       allMembers: partyState.members,
       existingSlots: wizardState.slots,
@@ -891,6 +920,7 @@ function autoSelectForActiveTeam(meta) {
       meta,
       raidName: wizardState.raid.name,
       otherParties: partyState.parties,
+      isCompanion,
     });
     if (evalRes.teamFull) break;
     const eligible = evalRes.candidates.filter((c) => !c.underCut);
@@ -926,12 +956,12 @@ function renderWizard() {
   wizardFooter.innerHTML = '';
 
   if (wizardState.step === 1) {
-    wizardBody.appendChild(pEl('p', 'wizard-desc', '생성할 레이드를 클릭하세요. (노말은 솔플 전용이므로 제외됩니다)'));
+    wizardBody.appendChild(pEl('p', 'wizard-desc', '생성할 레이드를 클릭하세요. (동료레이드 등록 시 캐릭 2회 제한/같은 던전에 똑같이 반영됩니다)'));
     const grid = pEl('div', 'wizard-raid-grid');
     for (const r of RAID_CATALOG) {
       const card = pEl('button', 'wizard-choice-card');
       card.type = 'button';
-      card.appendChild(pEl('span', 'badge gold', `${r.category} · ${r.size}인`));
+      card.appendChild(pEl('span', 'badge gold', `${r.category} · 파티 ${r.size}인 / 동료 1인`));
       card.appendChild(pEl('strong', 'wc-title', r.name));
       card.appendChild(pEl('span', 'wc-sub', r.fullName));
       card.appendChild(pEl('span', 'wc-reward', `보상: ${r.reward}`));
@@ -957,18 +987,44 @@ function renderWizard() {
 
   if (wizardState.step === 2) {
     const r = wizardState.raid;
-    wizardBody.appendChild(pEl('p', 'wizard-desc', `${r.fullName} (${r.size}인) — 난이도를 클릭하면 파티원 선택으로 이동합니다.`));
+    const isCompanion = wizardState.mode === 'companion';
+    const modeBar = pEl('div', 'filter-pills');
+    const partyModeBtn = pEl('button', `pill ${!isCompanion ? 'active' : ''}`, `파티레이드 (${r.size}인 · 하드/마스터/나메)`);
+    partyModeBtn.type = 'button';
+    partyModeBtn.addEventListener('click', () => {
+      wizardState.mode = 'party';
+      renderWizard();
+    });
+    const compModeBtn = pEl('button', `pill ${isCompanion ? 'active' : ''}`, '동료레이드 (1인 · 노말/하드/마스터)');
+    compModeBtn.type = 'button';
+    compModeBtn.addEventListener('click', () => {
+      wizardState.mode = 'companion';
+      renderWizard();
+    });
+    modeBar.append(partyModeBtn, compModeBtn);
+    wizardBody.appendChild(modeBar);
+
+    wizardBody.appendChild(
+      pEl(
+        'p',
+        'wizard-desc',
+        `${r.fullName} · ${isCompanion ? '동료레이드 (1인, 전액 귀속)' : `파티레이드 (${r.size}인)`} — 난이도를 클릭하세요.`
+      )
+    );
+    const diffMap = isCompanion ? r.companionDifficulties : r.difficulties;
     const grid = pEl('div', 'wizard-diff-grid');
-    for (const [diffName, d] of Object.entries(r.difficulties)) {
+    for (const [diffName, d] of Object.entries(diffMap)) {
       const totalGold = (d.g1 + d.g2).toLocaleString('ko-KR');
       const card = pEl('button', `wizard-choice-card diff-${getDiffBadgeClass(diffName)}`);
       card.type = 'button';
-      card.appendChild(pEl('span', `badge ${getDiffBadgeClass(diffName)}`, diffName));
+      card.appendChild(pEl('span', `badge ${getDiffBadgeClass(diffName)}`, `${isCompanion ? '동료 · ' : ''}${diffName}`));
       card.appendChild(pEl('strong', 'wc-title', `Lv.${d.ilvl.toLocaleString('ko-KR')}`));
       card.appendChild(pEl('span', 'wc-cp', `최소 전투력 ${d.cp.toLocaleString('ko-KR')} 이상`));
       card.appendChild(pEl('span', 'wc-sub', `총 ${totalGold}G · ${d.bound}`));
       card.addEventListener('click', () => {
         wizardState.difficulty = diffName;
+        wizardState.title = isCompanion ? '동료' : `${partyState.parties.length + 1}공대`;
+        wizardState.slots = [];
         wizardState.autoNotice = '';
         wizardState.step = 3;
         renderWizard();
@@ -987,18 +1043,22 @@ function renderWizard() {
     return;
   }
 
-  // Step 3: 파티원 선택 (딸깍 + 자동 선택 + 주간 제한)
+  // Step 3: 파티원/동료레이드 캐릭터 선택
   const r = wizardState.raid;
+  const isCompanion = wizardState.mode === 'companion';
+  const targetSize = isCompanion ? 1 : r.size;
   const diffName = wizardState.difficulty;
-  const meta = { ...r, diff: r.difficulties[diffName] };
-  const teamCount = Math.max(1, Math.ceil(r.size / 4));
+  const diffMap = isCompanion ? r.companionDifficulties : r.difficulties;
+  const meta = { ...r, isCompanion, size: targetSize, diff: diffMap[diffName] };
+  const teamCount = isCompanion ? 1 : Math.max(1, Math.ceil(targetSize / 4));
+  const slotTarget = isCompanion ? 1 : 4;
 
   const metaRow = pEl('div', 'wizard-meta-bar');
   metaRow.appendChild(
     pEl(
       'div',
       'raid-detail-banner',
-      `[${r.name} · ${diffName}] 입장 Lv.${meta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} 이상 · 제한: 1원정대 ${MAX_CHARS_PER_ROSTER}캐릭 / 캐릭당 주 ${MAX_RUNS_PER_CHAR}회 / 같은 던전 중복 불가`
+      `[${isCompanion ? '동료 · ' : ''}${r.name} · ${diffName}] 입장 Lv.${meta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${meta.diff.cp.toLocaleString('ko-KR')} 이상 · 제한: 1원정대 ${MAX_CHARS_PER_ROSTER}캐릭 / 캐릭당 주 ${MAX_RUNS_PER_CHAR}회 / 같은 던전 중복 불가`
     )
   );
   const inputsRow = pEl('div', 'wizard-inline-inputs');
@@ -1036,11 +1096,17 @@ function renderWizard() {
     });
 
     const th = pEl('div', 'team-head');
-    th.appendChild(pEl('span', '', `${t}파티 · 딜 ${dps}/3 · 서폿 ${sup}/1${isActive ? ' (선택 중)' : ''}`));
+    th.appendChild(
+      pEl(
+        'span',
+        '',
+        isCompanion ? `동료레이드 (1인 · ${tSlots.length}/1)` : `${t}파티 · 딜 ${dps}/3 · 서폿 ${sup}/1${isActive ? ' (선택 중)' : ''}`
+      )
+    );
     box.appendChild(th);
 
     const chips = pEl('div', 'wizard-slot-chips');
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < slotTarget; i++) {
       const s = tSlots[i];
       if (s) {
         const chip = pEl('button', 'w-slot-chip filled');
@@ -1072,6 +1138,7 @@ function renderWizard() {
     meta,
     raidName: r.name,
     otherParties: partyState.parties,
+    isCompanion,
   });
 
   if (wizardState.autoNotice) {
@@ -1130,7 +1197,7 @@ function renderWizard() {
   });
   wizardFooter.appendChild(backBtn);
 
-  const saveBtn = pEl('button', 'btn-primary', `파티 생성 완료 (${wizardState.slots.length}/${r.size}명)`);
+  const saveBtn = pEl('button', 'btn-primary', `${isCompanion ? '동료레이드 등록 완료' : '파티 생성 완료'} (${wizardState.slots.length}/${targetSize}명)`);
   saveBtn.type = 'button';
   saveBtn.addEventListener('click', async () => {
     saveBtn.disabled = true;
@@ -1138,10 +1205,10 @@ function renderWizard() {
       {
         raid_name: r.name,
         difficulty: diffName,
-        title: wizardState.title.trim() || '1공대',
-        max_size: r.size,
+        title: wizardState.title.trim() || (isCompanion ? '동료' : '1공대'),
+        max_size: targetSize,
         scheduled_at: wizardState.scheduled_at.trim(),
-        note: wizardState.note.trim(),
+        note: wizardState.note.trim() || (isCompanion ? '동료레이드' : ''),
       },
       wizardState.slots
     );
@@ -1331,8 +1398,9 @@ function renderSlotPickerList() {
   const activeParty = partyState.parties.find((p) => p.id === partyState.activeSlotPartyId);
   if (!activeParty) return;
 
+  const isCompanion = Number(activeParty.max_size) === 1;
   const otherParties = partyState.parties.filter((p) => p.id !== activeParty.id);
-  const meta = getRaidMeta(activeParty.raid_name, activeParty.difficulty);
+  const meta = getRaidMeta(activeParty.raid_name, activeParty.difficulty, isCompanion ? 'companion' : 'party');
   const evalRes = evaluateCandidates({
     allMembers: memberFilter ? partyState.members.filter((m) => m.nickname === memberFilter) : partyState.members,
     existingSlots: activeParty.slots || [],
@@ -1340,6 +1408,7 @@ function renderSlotPickerList() {
     meta,
     raidName: activeParty.raid_name,
     otherParties,
+    isCompanion,
   });
 
   if (evalRes.supportFirstWarning) {

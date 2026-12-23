@@ -78,7 +78,8 @@ function buildPartyMessage(parties, weekKey, bannerText = '') {
     };
   }
 
-  const teamCount = Math.max(1, Math.ceil((nextParty.max_size || 8) / 4));
+  const isCompanion = Number(nextParty.max_size) === 1;
+  const teamCount = isCompanion ? 1 : Math.max(1, Math.ceil((nextParty.max_size || 8) / 4));
   const fields = [];
   for (let t = 1; t <= teamCount; t++) {
     const tSlots = (nextParty.slots || [])
@@ -86,15 +87,15 @@ function buildPartyMessage(parties, weekKey, bannerText = '') {
       .sort((a, b) => compareRosterName(a.member_nickname || a.character_name, b.member_nickname || b.character_name));
     const lines = tSlots.length
       ? tSlots.map((s) => `${s.member_nickname || '-'}/${s.character_class_name || '-'}/${s.character_name}`)
-      : ['(빈 파티)'];
+      : [isCompanion ? '(미배정)' : '(빈 파티)'];
     fields.push({
-      name: `${t}파티`,
+      name: isCompanion ? '동료레이드 (1인)' : `${t}파티`,
       value: lines.join('\n'),
       inline: teamCount > 1,
     });
   }
 
-  const descParts = [`진행률: **${clearedCount} / ${total}** (${clearedCount + 1}번째 파티)`];
+  const descParts = [`진행률: **${clearedCount} / ${total}** (${clearedCount + 1}번째)`];
   if (nextParty.scheduled_at) descParts.push(`일정: **${nextParty.scheduled_at}**`);
   if (nextParty.note) descParts.push(`메모: ${nextParty.note}`);
 
@@ -102,7 +103,7 @@ function buildPartyMessage(parties, weekKey, bannerText = '') {
     content: bannerText || undefined,
     embeds: [
       {
-        title: `[${nextParty.difficulty}] ${nextParty.raid_name} · ${nextParty.title}`,
+        title: `[${isCompanion ? '동료 · ' : ''}${nextParty.difficulty}] ${nextParty.raid_name} · ${nextParty.title}`,
         description: descParts.join('  |  '),
         color: 0xf0c26b,
         fields,

@@ -108,13 +108,15 @@ async function handlePartyChat(env, db, body) {
   const parsed = await callGemini(env, {
     json: true,
     temperature: 0.1,
-    system: `너는 로스트아크 2부 파티 생성 요청 파서다. 캐릭터를 직접 고르지 말고, 오직 어떤 레이드/난이도/공대 수/제외할 원정대 별명(excludeNicknames)을 만들지 JSON으로만 추출하라.
+    system: `너는 로스트아크 2부 파티/동료레이드 생성 요청 파서다. 캐릭터를 직접 고르지 말고, 오직 어떤 레이드/모드(party|companion)/난이도/공대 수/제외할 원정대 별명(excludeNicknames)을 만들지 JSON으로만 추출하라.
 등록된 원정대 별명: ${memberNames.join(', ')}
 가능한 레이드:
-- "벨가르딘" (난이도: "하드", "마스터", "나이트메어")
-- "세르카" (난이도: "하드", "마스터", "나이트메어")
-- "지평의 성당" (난이도: "하드", "마스터")
-주의: "노말"은 솔플 전용이므로 절대 만들지 말고 reply에 안내만 하라. "성당"은 "지평의 성당"으로 매핑하라.`,
+- "벨가르딘" (파티: 하드/마스터/나이트메어, 동료: 노말/하드/마스터)
+- "세르카" (파티: 하드/마스터/나이트메어, 동료: 노말/하드/마스터)
+- "지평의 성당" (파티: 하드/마스터, 동료: 노말/하드/마스터)
+규칙:
+- "동료", "동료레이드", "솔로", "솔플", "노말" 언급 시 mode를 "companion"으로 설정하라.
+- "성당"은 "지평의 성당"으로 매핑하라.`,
     prompt: `
 사용자 요청: "${userMessage}"
 
@@ -125,7 +127,8 @@ async function handlePartyChat(env, db, body) {
   "requests": [
     {
       "raid_name": "벨가르딘 | 세르카 | 지평의 성당",
-      "difficulty": "하드 | 마스터 | 나이트메어",
+      "mode": "party | companion",
+      "difficulty": "노말 | 하드 | 마스터 | 나이트메어",
       "count": 1,
       "title": "",
       "scheduled_at": "",
