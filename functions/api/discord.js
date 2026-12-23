@@ -30,6 +30,19 @@ async function verifyDiscordSignature(request, rawBody, publicKeyHex) {
   }
 }
 
+// 원정대 이름 정렬: 영문(a->z) 먼저, 한글(ㄱ->ㅎ) 나중
+function compareRosterName(a, b) {
+  const nameA = String(a || '').trim();
+  const nameB = String(b || '').trim();
+  const isEnA = /^[A-Za-z0-9]/.test(nameA);
+  const isEnB = /^[A-Za-z0-9]/.test(nameB);
+  if (isEnA !== isEnB) return isEnA ? -1 : 1;
+  if (isEnA && isEnB) {
+    return nameA.localeCompare(nameB, 'en', { sensitivity: 'base' });
+  }
+  return nameA.localeCompare(nameB, 'ko');
+}
+
 function buildPartyMessage(parties, weekKey, bannerText = '') {
   const total = parties.length;
   const clearedCount = parties.filter((p) => p.is_cleared).length;
@@ -68,16 +81,14 @@ function buildPartyMessage(parties, weekKey, bannerText = '') {
   const teamCount = Math.max(1, Math.ceil((nextParty.max_size || 8) / 4));
   const fields = [];
   for (let t = 1; t <= teamCount; t++) {
-    const tSlots = (nextParty.slots || []).filter((s) => Number(s.team_no || 1) === t);
+    const tSlots = (nextParty.slots || [])
+      .filter((s) => Number(s.team_no || 1) === t)
+      .sort((a, b) => compareRosterName(a.member_nickname || a.character_name, b.member_nickname || b.character_name));
     const lines = tSlots.length
-      ? tSlots.map((s) => {
-          const icon = s.role === '서포터' ? '🛡️' : '⚔️';
-          const nick = s.member_nickname ? ` (${s.member_nickname})` : '';
-          return `${icon} **${s.character_name}** · ${s.character_class_name || '-'} · ${s.item_avg_level || '-'}${nick}`;
-        })
+      ? tSlots.map((s) => `${s.character_name}/${s.character_class_name || '-'}`)
       : ['(빈 파티)'];
     fields.push({
-      name: `${t}파티 (${tSlots.length}/4)`,
+      name: `${t}파티`,
       value: lines.join('\n'),
       inline: teamCount > 1,
     });
