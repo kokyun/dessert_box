@@ -1,5 +1,36 @@
+import { calculateSkillDamage, fmtKorDmg } from '../../lib/damage_calc.js';
 import { listPartiesByWeek, requireDb } from '../../lib/store.js';
 import { getLostArkWeekKey } from '../../lib/week.js';
+
+const LOSTARK_API_BASE = 'https://developer-lostark.game.onstove.com';
+
+async function fetchArmoryForCalc(characterName, apiKey) {
+  const enc = encodeURIComponent(characterName);
+  const parts = [
+    ['profiles', 'profiles'],
+    ['equipment', 'equipment'],
+    ['engravings', 'engravings'],
+    ['arkPassive', 'arkpassive'],
+    ['arkGrid', 'arkgrid'],
+    ['combatSkills', 'combat-skills'],
+  ];
+  const entries = await Promise.all(
+    parts.map(async ([key, path]) => {
+      try {
+        const res = await fetch(`${LOSTARK_API_BASE}/armories/characters/${enc}/${path}`, {
+          headers: { accept: 'application/json', authorization: `bearer ${apiKey}` },
+        });
+        if (!res.ok) return [key, null];
+        const text = await res.text();
+        if (!text || text.trim() === 'null' || text.trim().startsWith('<')) return [key, null];
+        return [key, JSON.parse(text)];
+      } catch {
+        return [key, null];
+      }
+    })
+  );
+  return Object.fromEntries(entries);
+}
 
 function hexToBytes(hex) {
   const clean = String(hex || '').trim();
@@ -231,6 +262,64 @@ export async function onRequestPost({ request, env }) {
           weekKey,
           `✅ **[${current.difficulty}] ${current.raid_name} · ${current.title}** 클리어 처리 완료!`
         ),
+      });
+    }
+
+    if (cmd === 'p-damage') {
+      if (!env.LOSTARK_API_KEY) {
+        return Response.json({ type: 4, data: { content: '서버에 LOSTARK_API_KEY가 설정되지 않았습니다.' } });
+      }
+      const opts = Object.fromEntries((interaction.data?.options || []).map((o) => [o.name, o.value]));
+      const characterName = String(opts.character || '').trim();
+      const skillQuery = String(opts.skill || '').trim();
+      const supRaw = String(opts.support || 'mid').trim();
+      const supMap = { 없: 'none', none: 'none', 하: 'low', low: 'low', 중: 'mid', mid: 'mid', 상: 'high', high: 'high' };
+      const supKey = supMap[supRaw] || 'mid';
+
+      const armory = await fetchArmoryForCalc(characterName, env.LOSTARK_API_KEY);
+      if (!armory.combatSkills?.length) {
+        return Response.json({
+          type: 4,
+          data: {
+            content: `❌ **${characterName}** 캐릭터의 전투정보실을 불러오지 못했습니다.`,
+            embeds: [{ description: `🔗 [간식창고 웹사이트 바로가기](${SITE_URL})`, color: 0xf27474 }],
+          },
+        });
+      }
+
+      const calc = calculateSkillDamage(armory, skillQuery, supKey);
+      if (calc.error) {
+        return Response.json({ type: 4, data: { content: `❌ ${calc.error}` } });
+      }
+
+      const critLine = calc.multiCritRate > 0
+        ? `${calc.critRate.toFixed(1)}% (다중 ${calc.multiCritRate.toFixed(1)}%)`
+        : `${calc.critRate.toFixed(1)}%`;
+      const table = [
+        '```',
+        `치명타 적중률 : ${critLine}`,
+        `노치명 딜     : ${fmtKorDmg(calc.nonCritDmg)}`,
+        `치명 딜       : ${fmtKorDmg(calc.critDmg)}`,
+        `치치명 딜     : ${fmtKorDmg(calc.multiCritDmg)}`,
+        '```',
+      ].join('\n');
+
+      return Response.json({
+        type: 4,
+        data: {
+          embeds: [
+            {
+              title: `💥 ${characterName} · ${calc.skillName} (Lv.${calc.skillLevel})`,
+              description: `서포터: **${calc.support.label}**  ·  치피 **+${calc.critDmgPct.toFixed(1)}%**`,
+              color: 0xff8c42,
+              fields: [
+                { name: '예상 데미지 (풀스택 · 웹 기준)', value: table, inline: false },
+                { name: '\u200b', value: `🔗 [간식창고 웹사이트 바로가기](${SITE_URL})`, inline: false },
+              ],
+              footer: { text: `간식창고 · ${weekKey} 주차` },
+            },
+          ],
+        },
       });
     }
 

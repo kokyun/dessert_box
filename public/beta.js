@@ -712,7 +712,7 @@
           addMatch(clean, /스킬\s*피해\s*\+?([\d,.]+)%/g, 'skillDmgPct');
           addMatch(clean, /스킬\s*위력\s*\+?([\d,.]+)%/g, 'skillPowerPct');
           addMatch(clean, /치명타\s*적중률[이가]?\s*(?:추가로\s*)?\+?([\d,.]+)%/g, 'critRatePct');
-          addMatch(clean, /치명타\s*피해가?\s*\+?([\d,.]+)%/g, 'critDmgPct');
+          addMatch(clean, /치명타\s*피해[가량이]*\s*\+?([\d,.]+)%/g, 'critDmgPct');
           addMatch(clean, /치명타\s*저항률[이가]?\s*([\d,.]+)%\s*감소/g, 'critResReducePct');
           addMatch(clean, /재사용\s*대기시간\s*([\d,.]+)%\s*감소/g, 'cdrPct');
           addMatch(clean, /공격\s*속도[가]?\s*\+?([\d,.]+)%/g, 'atkSpdPct');
@@ -1013,7 +1013,7 @@
             const clean = String(t.Tooltip).replace(/<[^>]+>/g, ' ');
             for (const m of clean.matchAll(/피해[가량]*\s*([\d,.]+)%\s*증가/g)) dmgPct += parseFloat(m[1]);
             for (const m of clean.matchAll(/치명타\s*적중률[이가]?\s*([\d,.]+)%\s*증가/g)) critPct += parseFloat(m[1]);
-            for (const m of clean.matchAll(/치명타\s*피해[가량]*\s*([\d,.]+)%\s*증가/g)) critDmgPct += parseFloat(m[1]);
+            for (const m of clean.matchAll(/치명타\s*피해[가량이]*\s*([\d,.]+)%\s*증가/g)) critDmgPct += parseFloat(m[1]);
             for (const m of clean.matchAll(/재사용\s*대기시간[이]?\s*([\d,.]+)%\s*감소/g)) cdrPct += parseFloat(m[1]);
           }
           return { dmgPct, critPct, critDmgPct, cdrPct };
