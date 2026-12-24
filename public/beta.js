@@ -324,31 +324,92 @@
         betaContent.appendChild(card);
       }
 
-      // 5) 장비 (2부 EnhanceLevel / EnhanceTier / EnchantLevel 포함)
+      // 5) 장비 / 장신구 분리 표시 (연마 상태 · 슬롯 재련 · 마력 주입 구분)
       if (Array.isArray(d.equipment) && d.equipment.length) {
-        const card = bEl('section', 'card');
-        card.appendChild(bEl('h3', 'card-title', `장비 · 장신구 (${d.equipment.length}개)`));
-        const grid = bEl('div', 'grid-3');
-        for (const item of d.equipment) {
-          const box = bEl('div', 'item-card');
-          const iconBox = bEl('div', `icon-box grade-${item.Grade || ''}`);
-          if (item.Icon) {
-            const img = document.createElement('img');
-            img.src = item.Icon;
-            iconBox.appendChild(img);
+        const parseGrowth = (item) => {
+          let polish = null;
+          let hone = item.EnhanceLevel > 0 ? `${item.EnhanceLevel}단계` : null;
+          let enchant = item.EnchantLevel > 0 ? `위상 ${item.EnchantLevel}단계` : null;
+          let honeEffect = '';
+          let enchantEffect = '';
+          try {
+            const tip = JSON.parse(item.Tooltip || '{}');
+            for (const v of Object.values(tip)) {
+              if (!v || v.type !== 'ItemPartBox') continue;
+              const h = String(v.value?.Element_000 || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+              const b = String(v.value?.Element_001 || '').replace(/<br\s*\/?>/gi, ' · ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+              if (h.includes('[연마]')) {
+                const m = h.match(/(\d+\s*단계)/);
+                if (m) polish = m[1];
+              } else if (h.includes('[재련]')) {
+                const m = h.match(/(\d+\s*단계)/);
+                if (m) hone = m[1];
+                if (b) honeEffect = b;
+              } else if (h.includes('[마력 주입]')) {
+                const m = h.match(/(위상\s*\d+\s*단계|\d+\s*단계)/);
+                if (m) enchant = m[1];
+                if (b) enchantEffect = b;
+              } else if (h.includes('마력 주입 효과') && b && !enchantEffect) {
+                enchantEffect = b;
+              }
+            }
+          } catch {}
+          if (!polish && item.EnhanceTier > 0) polish = `${item.EnhanceTier}단계`;
+          return { polish, hone, enchant, honeEffect, enchantEffect };
+        };
+
+        const ACCESSORY_TYPES = new Set(['목걸이', '귀걸이', '반지', '팔찌', '어빌리티 스톤', '인장', '성물', '보주', '나침반', '부적', '문장']);
+        const gearList = d.equipment.filter((x) => !ACCESSORY_TYPES.has(x.Type));
+        const accList = d.equipment.filter((x) => ACCESSORY_TYPES.has(x.Type));
+
+        const renderEquipGroup = (title, list, isAccessory) => {
+          if (!list.length) return;
+          const card = bEl('section', 'card');
+          card.appendChild(bEl('h3', 'card-title', `${title} (${list.length}개)`));
+          const grid = bEl('div', 'grid-3');
+          for (const item of list) {
+            const g = parseGrowth(item);
+            const box = bEl('div', 'item-card beta-equip-card');
+            box.style.alignItems = 'flex-start';
+            const iconBox = bEl('div', `icon-box grade-${item.Grade || ''}`);
+            if (item.Icon) {
+              const img = document.createElement('img');
+              img.src = item.Icon;
+              iconBox.appendChild(img);
+            }
+            if (item.EnhanceLevel > 0) iconBox.appendChild(bEl('span', 'icon-badge', `+${item.EnhanceLevel}`));
+            else if (item.EnchantLevel > 0) iconBox.appendChild(bEl('span', 'icon-badge', `주입${item.EnchantLevel}`));
+            box.appendChild(iconBox);
+
+            const body = bEl('div', 'item-body');
+            body.appendChild(bEl('div', 'item-type', `${item.Type} · ${item.Grade || ''}`));
+            body.appendChild(bEl('div', 'item-name', item.Name));
+
+            const tags = bEl('div', 'beta-growth-tags');
+            if (!isAccessory && g.hone) {
+              tags.appendChild(bEl('span', 'growth-tag hone', `슬롯재련 ${g.hone}`));
+            }
+            if (isAccessory && g.enchant) {
+              tags.appendChild(bEl('span', 'growth-tag enchant', `마력주입 ${g.enchant}`));
+            }
+            if (g.polish) {
+              tags.appendChild(bEl('span', 'growth-tag polish', `연마 ${g.polish}`));
+            }
+            if (tags.childNodes.length) body.appendChild(tags);
+
+            if (g.honeEffect) body.appendChild(bEl('div', 'item-sub beta-effect-line', g.honeEffect));
+            else if (g.enchantEffect) body.appendChild(bEl('div', 'item-sub beta-effect-line', g.enchantEffect));
+
+            box.appendChild(body);
+            attachTip(box, item.Name, item.Tooltip);
+            grid.appendChild(box);
           }
-          if (item.EnhanceLevel) iconBox.appendChild(bEl('span', 'icon-badge', `+${item.EnhanceLevel}`));
-          box.appendChild(iconBox);
-          const body = bEl('div', 'item-body');
-          const subTags = [item.Type, item.Grade, item.EnhanceTier ? `T${item.EnhanceTier}` : '', item.EnchantLevel ? `마력+${item.EnchantLevel}` : ''].filter(Boolean).join(' · ');
-          body.appendChild(bEl('div', 'item-type', subTags));
-          body.appendChild(bEl('div', 'item-name', item.Name));
-          box.appendChild(body);
-          attachTip(box, item.Name, item.Tooltip);
-          grid.appendChild(box);
-        }
-        card.appendChild(grid);
-        betaContent.appendChild(card);
+          card.appendChild(grid);
+          betaContent.appendChild(card);
+        };
+
+        renderEquipGroup('장비 (슬롯 재련 · 연마)', gearList, false);
+        renderEquipGroup('장신구 · 특수 (마력 주입 · 연마)', accList, true);
       }
 
       // 6) 스킬 + DamageGem / HasteGem 통합
