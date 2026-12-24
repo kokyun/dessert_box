@@ -1100,7 +1100,32 @@
         perSecCdInp.value = String(arkCooldownPerSec || 0);
         perSecCdWrap.appendChild(perSecCdInp);
 
-        optBar.append(fullStackLbl, arkLbl, flatCdWrap, perSecCdWrap, statSumBadge);
+        // 아이덴티티(아덴) ON/OFF 토글 + 직업별 기본 참고 % (단일 스킬은 토글 적용, 전 스킬 1분 DPS는 항상 ON 기준)
+        const getDefaultIdentityPct = (cls) => {
+          if (['바드', '홀리나이트', '도화가', '발키리'].includes(cls)) return 0;
+          if (['소울이터', '기공사'].includes(cls)) return 30;
+          if (['브레이커', '슬레이어', '소서리스'].includes(cls)) return 25;
+          if (['버서커', '데모닉', '스카우터', '블레이드', '리퍼'].includes(cls)) return 20;
+          if (['건슬링어', '데빌헌터'].includes(cls)) return 0;
+          return 15;
+        };
+        const identityCb = document.createElement('input');
+        identityCb.type = 'checkbox';
+        identityCb.checked = true;
+        const identityLbl = bEl('label', 'clear-toggle');
+        identityLbl.append(identityCb, bEl('span', '', '아덴 ON'));
+
+        const idPctWrap = bEl('label', 'calc-inline-num');
+        idPctWrap.appendChild(bEl('span', '', '아덴 증뎀(%):'));
+        const idPctInp = document.createElement('input');
+        idPctInp.type = 'number';
+        idPctInp.min = '0';
+        idPctInp.max = '100';
+        idPctInp.step = '1';
+        idPctInp.value = String(getDefaultIdentityPct(d.profiles?.CharacterClassName));
+        idPctWrap.appendChild(idPctInp);
+
+        optBar.append(fullStackLbl, arkLbl, identityLbl, idPctWrap, flatCdWrap, perSecCdWrap, statSumBadge);
         calcBox.appendChild(optBar);
 
         const supRow = bEl('div', 'filter-pills');
@@ -1248,8 +1273,11 @@
             specScale *
             dexScale;
           const supMult = (1 + sup.stigma / 100) * (1 + sup.allyDmg / 100);
+          const idPct = Math.max(0, Number(idPctInp.value) || 0);
+          const idMultSingle = identityCb.checked ? 1 + idPct / 100 : 1;
+          const idMultAllDps = 1 + idPct / 100; // 전 스킬 1분 DPS는 항상 아덴 ON 기준
 
-          const nonCritDmg = scaledByAtk * tripodMult * gemMult * addMult * evoMult * dmgIncMult * allBossMult * supMult;
+          const nonCritDmg = scaledByAtk * tripodMult * gemMult * addMult * evoMult * dmgIncMult * allBossMult * supMult * idMultSingle;
           const adjCritDmgPct = receipt.critDmgPct + tripod.critDmgPct - (!useArk ? arkStyleCritDmg : 0);
           const critMult = 2 + adjCritDmgPct / 100;
           const critDmg = nonCritDmg * critMult;
@@ -1290,7 +1318,7 @@
             const gMult = 1 + gDmgPct / 100;
             const dIncMult = (1 + adjDmgIncPct / 100) * roseMult;
 
-            const nc = scaled * tpMult * gMult * addMult * evoMult * dIncMult * allBossMult * supMult;
+            const nc = scaled * tpMult * gMult * addMult * evoMult * dIncMult * allBossMult * supMult * idMultAllDps;
             const cDmgPct = receipt.critDmgPct + tp.critDmgPct - (!useArk ? arkStyleCritDmg : 0);
             const cMult = 2 + cDmgPct / 100;
             const cDmg = nc * cMult;
@@ -1364,7 +1392,7 @@
           [
             `최종 공격력: ${fmt(finalAtk)} (기준 ${fmt(pureAtk)} × 기본공증 ${(1 + receipt.baseAtkPct / 100).toFixed(2)} × 공증 ${(1 + (adjAtkPct + sup.atkBuff) / 100).toFixed(2)})`,
             `피해 배율: 트포 ×${tripodMult.toFixed(2)} · 보석 ×${gemMult.toFixed(2)} · 추피 ×${addMult.toFixed(2)} · 진피 ×${evoMult.toFixed(2)} · 적주피 ×${dmgIncMult.toFixed(2)}`,
-            `특성/서폿: 특화 ×${specScale.toFixed(2)} · 기량 ×${dexScale.toFixed(2)} · 서폿 ×${supMult.toFixed(2)} · 치피 ×${critMult.toFixed(2)}`,
+            `특성/서폿/아덴: 특화 ×${specScale.toFixed(2)} · 기량 ×${dexScale.toFixed(2)} · 서폿 ×${supMult.toFixed(2)} · 아덴(단일 ${identityCb.checked ? 'ON' : 'OFF'}) ×${idMultSingle.toFixed(2)} / 전체DPS 항상 ×${idMultAllDps.toFixed(2)} · 치피 ×${critMult.toFixed(2)}`,
             `쿨타임: 기본 ${rawCd}s → 신속-${swiftCdrPct.toFixed(1)}% · 가속보석-${gemCdrPct.toFixed(1)}% · 트포-${tripod.cdrPct.toFixed(1)}% · 조건부-${flatCd}s · 지속-${perSecCd}s/s = ${effectiveCd.toFixed(2)}s`,
             ...(topShareText ? [`1분 전체 DPS 기여도 TOP 5 (각성기/초각성기 제외 ${allMetrics.length}개 스킬): ${topShareText}`] : []),
             ...(arkStyleNotes.length ? [`아크 패시브 감지: ${arkStyleNotes.join(', ')}`] : []),
@@ -1385,6 +1413,8 @@
         sel.addEventListener('change', renderCalc);
         fullStackCb.addEventListener('change', renderCalc);
         arkCb.addEventListener('change', renderCalc);
+        identityCb.addEventListener('change', renderCalc);
+        idPctInp.addEventListener('input', renderCalc);
         flatCdInp.addEventListener('input', renderCalc);
         perSecCdInp.addEventListener('input', renderCalc);
         calcBox.appendChild(supRow);
