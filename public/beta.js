@@ -1013,7 +1013,10 @@
             const m = clean.match(/오의\s*스킬\s*피해[가량이]*\s*([\d,.]+)%\s*증가/);
             if (m) arkStyles.typedBonuses.push({ name: styName, types: ['오의'], kind: 'dmg', pct: parseFloat(m[1]) });
             const zm = clean.match(/다음\s*사용하는\s*오의\s*스킬의\s*피해[가량이]*\s*([\d,.]+)%\s*증가/);
-            if (zm) arkStyles.notes.push(`구슬의 축복 Z버프(16구슬 소모 시): 다음 오의 +${zm[1]}% (조건부 미포함)`);
+            if (zm) {
+              arkStyles.typedBonuses.push({ name: '구슬의 축복 Z버프 (아덴)', types: ['오의'], kind: 'dmg', pct: parseFloat(zm[1]), requireIdentity: true });
+              arkStyles.notes.push(`구슬의 축복 Z버프(아덴 ON): 오의 스킬 +${zm[1]}%`);
+            }
             continue;
           }
           if (/라이플\s*냉각/.test(styName)) {
@@ -1416,7 +1419,9 @@
         perSecCdWrap.appendChild(perSecCdInp);
 
         // 아이덴티티(아덴) ON/OFF 토글 + 직업별 기본 참고 % (단일 스킬은 토글 적용, 전 스킬 1분 DPS는 항상 ON 기준)
+        const hasExplicitIdentityStyle = arkStyles.typedBonuses.some((b) => b.requireIdentity) || arkStyles.namedBonuses.some((b) => b.requireIdentity);
         const getDefaultIdentityPct = (cls) => {
+          if (hasExplicitIdentityStyle) return 0; // 아크 패시브 Z버프(구슬의 축복 등) 직접 반영 시 중복 방지
           if (['바드', '홀리나이트', '도화가', '발키리'].includes(cls)) return 0;
           if (['소울이터', '기공사'].includes(cls)) return 30;
           if (['브레이커', '슬레이어', '소서리스'].includes(cls)) return 25;
@@ -1630,7 +1635,7 @@
           const manualBaseVal = Math.max(0, Number(manualBaseInp.value) || 0);
 
           // 특정 스킬에 대한 아크 패시브(전역/유형별/이름별) 곱연산 배율 계산기
-          const getSkillArkAdjust = (targetSkill) => {
+          const getSkillArkAdjust = (targetSkill, isIdentityOn = identityCb.checked) => {
             let mult = 1;
             let critAdd = 0;
             let critDmgAdd = 0;
@@ -1641,6 +1646,7 @@
             }
             for (const tb of arkStyles.typedBonuses) {
               if (tb.requireFullStack && !useFullStack) continue;
+              if (tb.requireIdentity && !isIdentityOn) continue;
               if (tb.types.some((t) => skillMatchesType(targetSkill, t))) {
                 if (tb.kind === 'dmg') {
                   mult *= 1 + tb.pct / 100;
@@ -1657,6 +1663,7 @@
             const tNorm = String(targetSkill.Name || '').replace(/\s+/g, '');
             for (const nb of arkStyles.namedBonuses) {
               if (nb.requireFullStack && !useFullStack) continue;
+              if (nb.requireIdentity && !isIdentityOn) continue;
               if (tNorm.includes(String(nb.skillPattern || '').replace(/\s+/g, ''))) {
                 if (nb.kind === 'dmg') {
                   mult *= 1 + nb.pct / 100;
@@ -1751,7 +1758,7 @@
             const rawDmg = parseSkillBaseDmg(targetSkill);
             const baseDmg = rawDmg > 0 ? rawDmg : 0;
 
-            const tArk = getSkillArkAdjust(targetSkill);
+            const tArk = getSkillArkAdjust(targetSkill, true);
             const tEng = getConditionalEngAdjust(targetSkill);
             const scaled = baseDmg * (finalAtk / Math.max(pureAtk, 1));
             const tpMult = (1 + tp.dmgPct / 100) * tp.extraHitMult;
