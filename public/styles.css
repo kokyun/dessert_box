@@ -1994,3 +1994,75 @@ th {
   background: rgba(0, 181, 255, 0.12);
   color: #7cd8ff;
 }
+
+/* ==================== 관리자 전용 베타 메뉴 ==================== */
+.nav-link.beta-nav {
+  color: #b794ff;
+}
+
+.nav-link.beta-nav.active {
+  background: rgba(183, 138, 255, 0.16);
+  color: #d6bcff;
+  box-shadow: inset 0 0 0 1px rgba(183, 138, 255, 0.42);
+}
+
+.beta-profile-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.beta-portrait {
+  width: 112px;
+  height: 140px;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: #0d1118;
+  flex-shrink: 0;
+}
+
+.beta-kv-grid {
+  flex: 1 1 320px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.beta-kv-box {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.beta-kv-k {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.beta-kv-v {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.beta-engraving-box {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.beta-eng-desc {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}

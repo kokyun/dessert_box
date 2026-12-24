@@ -31,6 +31,20 @@ function applyAdminUI() {
   const genUpdateBtn = document.getElementById('btn-generate-update');
   if (genUpdateBtn) genUpdateBtn.hidden = !isAdmin;
 
+  const navRosterBeta = document.getElementById('nav-roster-beta');
+  if (navRosterBeta) navRosterBeta.hidden = !isAdmin;
+
+  const navRaidBeta = document.getElementById('nav-raid-beta');
+  if (navRaidBeta) navRaidBeta.hidden = !isAdmin;
+
+  if (!isAdmin) {
+    const activeBeta = document.querySelector('#view-roster-beta.active, #view-raid-beta.active');
+    if (activeBeta) {
+      document.querySelectorAll('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === 'party'));
+      document.querySelectorAll('.view-section').forEach((s) => s.classList.toggle('active', s.id === 'view-party'));
+    }
+  }
+
   const rawTab = document.getElementById('tab-raw');
   const rawPanel = document.getElementById('panel-raw');
   if (rawTab) rawTab.hidden = !isAdmin;
