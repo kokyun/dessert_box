@@ -1982,3 +1982,15 @@ th {
 .inven-tip-link:hover {
   text-decoration: underline;
 }
+
+.tripod-chip.gem-damage {
+  border-color: rgba(254, 150, 0, 0.5);
+  background: rgba(254, 150, 0, 0.12);
+  color: #ffc163;
+}
+
+.tripod-chip.gem-haste {
+  border-color: rgba(0, 181, 255, 0.5);
+  background: rgba(0, 181, 255, 0.12);
+  color: #7cd8ff;
+}

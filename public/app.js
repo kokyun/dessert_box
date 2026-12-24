@@ -647,13 +647,34 @@ function renderEngraving() {
   }
 }
 
+function formatGemLevel(level) {
+  const s = String(level ?? '').trim();
+  if (!s) return '';
+  return /^Lv\./i.test(s) ? s : `Lv.${s}`;
+}
+
+function collectGemsFromSkills(skills) {
+  const out = [];
+  if (!Array.isArray(skills)) return out;
+  for (const s of skills) {
+    if (s.DamageGem) {
+      out.push({ slotType: '피해', slotKey: 'damage', skillName: s.Name, skillIcon: s.Icon, gem: s.DamageGem });
+    }
+    if (s.HasteGem) {
+      out.push({ slotType: '가속', slotKey: 'haste', skillName: s.Name, skillIcon: s.Icon, gem: s.HasteGem });
+    }
+  }
+  return out;
+}
+
 function renderGemCard() {
   const panel = document.getElementById('panel-gem-card');
   panel.innerHTML = '';
   const gems = state.armory?.gems;
+  const skillGems = collectGemsFromSkills(state.armory?.combatSkills);
   const cards = state.armory?.cards;
 
-  if (!gems && !cards) {
+  if (!gems?.Gems?.length && !skillGems.length && !cards) {
     panel.appendChild(makeEmpty('보석 · 카드 데이터가 없습니다.', '현재 API에서 gems / cards 항목이 비어 있거나 JSON이 아닌 응답을 반환했습니다.'));
     return;
   }
@@ -670,7 +691,7 @@ function renderGemCard() {
         img.src = g.Icon;
         iconBox.appendChild(img);
       }
-      iconBox.appendChild(el('span', 'icon-badge', `Lv.${g.Level}`));
+      iconBox.appendChild(el('span', 'icon-badge', formatGemLevel(g.Level)));
       box.appendChild(iconBox);
       const body = el('div', 'item-body');
       body.appendChild(el('div', 'item-type', g.Grade || '보석'));
@@ -679,6 +700,35 @@ function renderGemCard() {
       body.appendChild(nameDiv);
       box.appendChild(body);
       bindTooltip(box, g.Name, extractTooltipLines(g.Tooltip));
+      grid.appendChild(box);
+    }
+    card.appendChild(grid);
+    panel.appendChild(card);
+  } else if (skillGems.length) {
+    const dmgCount = skillGems.filter((x) => x.slotKey === 'damage').length;
+    const hasteCount = skillGems.filter((x) => x.slotKey === 'haste').length;
+    const card = el('div', 'card');
+    card.appendChild(el('h3', 'card-title', `장착 보석 (${skillGems.length}개 · 피해 ${dmgCount} / 가속 ${hasteCount})`));
+    const grid = el('div', 'grid-3');
+    for (const entry of skillGems) {
+      const g = entry.gem;
+      const box = el('div', 'item-card');
+      const iconBox = el('div', `icon-box grade-${g.Grade || ''}`);
+      if (g.Icon) {
+        const img = document.createElement('img');
+        img.src = g.Icon;
+        iconBox.appendChild(img);
+      }
+      iconBox.appendChild(el('span', 'icon-badge', formatGemLevel(g.Level)));
+      box.appendChild(iconBox);
+      const body = el('div', 'item-body');
+      body.appendChild(el('div', 'item-type', `${entry.slotType} 슬롯 · ${g.Grade || '보석'}`));
+      body.appendChild(el('div', 'item-name', entry.skillName));
+      const sub = el('div', 'item-sub');
+      appendSafeRichText(sub, g.Name);
+      body.appendChild(sub);
+      box.appendChild(body);
+      bindTooltip(box, `${entry.skillName} (${entry.slotType})`, extractTooltipLines(g.Tooltip));
       grid.appendChild(box);
     }
     card.appendChild(grid);
@@ -715,7 +765,9 @@ function renderSkills() {
     return;
   }
 
-  const active = skills.filter((s) => s.Level > 1 || s.Rune || (s.Tripods || []).some((t) => t.IsSelected));
+  const active = skills.filter(
+    (s) => s.Level > 1 || s.Rune || s.DamageGem || s.HasteGem || (s.Tripods || []).some((t) => t.IsSelected)
+  );
   const list = active.length ? active : skills;
 
   const card = el('div', 'card');
@@ -754,6 +806,24 @@ function renderSkills() {
         wrap.appendChild(chip);
       }
       body.appendChild(wrap);
+    }
+    const skillGems = [];
+    if (s.DamageGem) skillGems.push({ label: '피해', cls: 'gem-damage', gem: s.DamageGem });
+    if (s.HasteGem) skillGems.push({ label: '가속', cls: 'gem-haste', gem: s.HasteGem });
+    if (skillGems.length) {
+      const gemWrap = el('div', 'skill-tripods');
+      for (const entry of skillGems) {
+        const chip = el('span', `tripod-chip ${entry.cls}`);
+        if (entry.gem.Icon) {
+          const img = document.createElement('img');
+          img.src = entry.gem.Icon;
+          chip.appendChild(img);
+        }
+        chip.appendChild(document.createTextNode(`${entry.label} ${formatGemLevel(entry.gem.Level)}`));
+        bindTooltip(chip, `${entry.label} · ${entry.gem.Name}`, extractTooltipLines(entry.gem.Tooltip));
+        gemWrap.appendChild(chip);
+      }
+      body.appendChild(gemWrap);
     }
     box.appendChild(body);
     bindTooltip(box, s.Name, extractTooltipLines(s.Tooltip));
