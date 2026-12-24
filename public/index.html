@@ -23,10 +23,9 @@
 
         <div class="nav-links" role="tablist">
           <button class="nav-link active" data-view="party" role="tab">이번주 레이드 · 파티</button>
+          <button id="nav-raid-beta" class="nav-link" data-view="raid-beta" role="tab">캐릭터별 상황</button>
           <button class="nav-link" data-view="updates" role="tab">업데이트 내용</button>
-          <button class="nav-link" data-view="roster" role="tab">원정대 조회</button>
-          <button id="nav-roster-beta" class="nav-link beta-nav" data-view="roster-beta" role="tab" hidden>원정대(베타)</button>
-          <button id="nav-raid-beta" class="nav-link beta-nav" data-view="raid-beta" role="tab" hidden>레이드(베타)</button>
+          <button id="nav-roster-beta" class="nav-link" data-view="roster-beta" role="tab">원정대 조회</button>
         </div>
 
         <div class="topbar-right">
@@ -127,11 +126,11 @@
         <div id="updates-board" class="updates-board"></div>
       </section>
 
-      <!-- ==================== VIEW 4: 원정대(베타) (관리자 전용) ==================== -->
+      <!-- ==================== VIEW 4: 원정대 조회 (2부 통합 탭 뷰, 전체 공개) ==================== -->
       <section id="view-roster-beta" class="view-section">
         <section class="card">
           <div class="card-title">
-            <span>원정대(베타) · 전체 API 상세 보기 <span class="badge green">관리자</span></span>
+            <span>원정대 조회 · 전투정보실</span>
           </div>
           <form id="beta-roster-form" class="search-form">
             <input id="beta-roster-input" type="text" value="실험용거너쥐" placeholder="캐릭터명 입력" required />
@@ -140,19 +139,26 @@
           <div id="beta-roster-quick" class="filter-pills" style="margin-top:10px;"></div>
           <p id="beta-roster-msg" class="message"></p>
         </section>
+        <nav id="beta-subtabs" class="tabs" role="tablist" hidden></nav>
         <div id="beta-roster-content"></div>
       </section>
 
-      <!-- ==================== VIEW 5: 레이드(베타) (관리자 전용) ==================== -->
+      <!-- ==================== VIEW 5: 캐릭터별 상황 (전체 공개 + 검색) ==================== -->
       <section id="view-raid-beta" class="view-section">
         <section class="card">
           <div class="card-title">
-            <span>레이드(베타) · 입장 가능 매트릭스 &amp; 전투력 현황 <span class="badge green">관리자</span></span>
+            <span>캐릭터별 상황</span>
             <div class="title-actions">
               <button id="beta-raid-refresh" class="btn-secondary" type="button">↻ 새로고침</button>
             </div>
           </div>
-          <p id="beta-raid-msg" class="message">등록된 원정대(ON)의 1,700+ 캐릭터별 아이템 레벨·전투력 기준 입장 가능 레이드/난이도를 분석합니다.</p>
+          <div class="search-form" style="margin-bottom:8px;">
+            <input id="beta-raid-search" type="text" placeholder="별명 / 캐릭터명 / 직업 검색..." />
+            <select id="beta-raid-member-filter" class="control">
+              <option value="">전체 원정대</option>
+            </select>
+          </div>
+          <p id="beta-raid-msg" class="message">등록된 원정대(ON)의 1,700+ 캐릭터별 아이템 레벨·전투력 기준 입장 가능 레이드/난이도를 보여줍니다.</p>
         </section>
         <div id="beta-raid-content"></div>
       </section>

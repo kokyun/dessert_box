@@ -81,8 +81,54 @@
   const betaInput = document.getElementById('beta-roster-input');
   const betaMsg = document.getElementById('beta-roster-msg');
   const betaContent = document.getElementById('beta-roster-content');
+  const betaSubtabs = document.getElementById('beta-subtabs');
   const betaQuick = document.getElementById('beta-roster-quick');
   let betaLoadedOnce = false;
+  let activeBetaSubtab = 'profile';
+
+  function tagSection(el, key, label) {
+    if (!el) return null;
+    el.dataset.subtab = key;
+    el.dataset.subtabLabel = label;
+    return el;
+  }
+
+  function applyBetaSubtabs() {
+    if (!betaSubtabs || !betaContent) return;
+    const sections = [...betaContent.querySelectorAll(':scope > [data-subtab]')];
+    if (!sections.length) {
+      betaSubtabs.hidden = true;
+      return;
+    }
+    const groups = [];
+    const seen = new Set();
+    for (const s of sections) {
+      const k = s.dataset.subtab;
+      if (!seen.has(k)) {
+        seen.add(k);
+        groups.push([k, s.dataset.subtabLabel || k]);
+      }
+    }
+    if (!seen.has(activeBetaSubtab)) activeBetaSubtab = groups[0][0];
+
+    betaSubtabs.innerHTML = '';
+    for (const [k, label] of groups) {
+      const btn = bEl('button', `tab ${k === activeBetaSubtab ? 'active' : ''}`, label);
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        activeBetaSubtab = k;
+        betaSubtabs.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b === btn));
+        for (const s of sections) {
+          s.hidden = s.dataset.subtab !== activeBetaSubtab;
+        }
+      });
+      betaSubtabs.appendChild(btn);
+    }
+    for (const s of sections) {
+      s.hidden = s.dataset.subtab !== activeBetaSubtab;
+    }
+    betaSubtabs.hidden = false;
+  }
 
   function renderQuickChips() {
     if (!betaQuick) return;
@@ -141,7 +187,8 @@
       if (d.profiles) {
         const p = d.profiles;
         const card = bEl('section', 'card');
-        card.appendChild(bEl('h3', 'card-title', '프로필 (2부 전체 필드)'));
+        tagSection(card, 'profile', '프로필');
+        card.appendChild(bEl('h3', 'card-title', '프로필'));
         const top = bEl('div', 'beta-profile-top');
         if (p.CharacterImage) {
           const img = document.createElement('img');
@@ -212,6 +259,7 @@
       if (d.arkPassive) {
         const ap = d.arkPassive;
         const card = bEl('section', 'card');
+        tagSection(card, 'ark', '각인 · 아크');
         card.appendChild(bEl('h3', 'card-title', `아크 패시브 · ${ap.Title || '-'}`));
         if (Array.isArray(ap.Stats) && ap.Stats.length) {
           const statRow = bEl('div', 'filter-pills');
@@ -250,6 +298,7 @@
       if (d.arkGrid && (d.arkGrid.Slots?.length || d.arkGrid.Effects?.length)) {
         const ag = d.arkGrid;
         const card = bEl('section', 'card');
+        tagSection(card, 'ark', '각인 · 아크');
         card.appendChild(bEl('h3', 'card-title', `아크 그리드 (${ag.Slots?.length || 0} 슬롯)`));
         if (Array.isArray(ag.Effects) && ag.Effects.length) {
           const effRow = bEl('div', 'filter-pills');
@@ -304,6 +353,7 @@
       // 4) 각인 (Level + EnhanceLevel)
       if (d.engravings?.Effects?.length) {
         const card = bEl('section', 'card');
+        tagSection(card, 'ark', '각인 · 아크');
         card.appendChild(bEl('h3', 'card-title', `각인 (${d.engravings.Effects.length}개)`));
         const grid = bEl('div', 'grid-2');
         for (const ef of d.engravings.Effects) {
@@ -365,6 +415,7 @@
         const renderEquipGroup = (title, list, isAccessory) => {
           if (!list.length) return;
           const card = bEl('section', 'card');
+          tagSection(card, 'equipment', '장비 · 장신구');
           card.appendChild(bEl('h3', 'card-title', `${title} (${list.length}개)`));
           const grid = bEl('div', 'grid-3');
           for (const item of list) {
@@ -421,6 +472,7 @@
         }
         if (gems.length) {
           const gCard = bEl('section', 'card');
+          tagSection(gCard, 'gems', '보석');
           gCard.appendChild(bEl('h3', 'card-title', `장착 보석 (${gems.length}개 · combat-skills 기반)`));
           const gGrid = bEl('div', 'grid-3');
           for (const g of gems) {
@@ -511,6 +563,7 @@
           .filter((x) => x.dyes.length > 0);
 
         const avCard = bEl('section', 'card beta-avatar-section');
+        tagSection(avCard, 'avatar', '아바타');
         avCard.appendChild(bEl('h3', 'card-title', `아바타 목록 (${avList.length}개)`));
 
         const layout = bEl('div', 'avatar-showcase');
@@ -769,6 +822,7 @@
         }
 
         const receiptCard = bEl('section', 'card');
+        tagSection(receiptCard, 'receipt', '효과 영수증 · DPS');
         receiptCard.appendChild(bEl('h3', 'card-title', '【효과 영수증】 & 단일 스킬 예상 데미지 계산기'));
 
         const split = bEl('div', 'receipt-split');
@@ -1129,6 +1183,7 @@
       // 8) 수집형 포인트
       if (Array.isArray(d.collectibles) && d.collectibles.length) {
         const card = bEl('section', 'card');
+        tagSection(card, 'collectibles', '수집형');
         card.appendChild(bEl('h3', 'card-title', `수집형 포인트 (${d.collectibles.length}종)`));
         const grid = bEl('div', 'grid-3');
         for (const col of d.collectibles) {
@@ -1153,7 +1208,8 @@
 
       // 9) 원본 응답 상태 요약
       const rawCard = bEl('section', 'card');
-      rawCard.appendChild(bEl('h3', 'card-title', 'API 섹션별 상태 (베타)'));
+      tagSection(rawCard, 'apistatus', 'API 상태');
+      rawCard.appendChild(bEl('h3', 'card-title', 'API 섹션별 상태'));
       const sGrid = bEl('div', 'status-grid');
       for (const [k, m] of Object.entries(meta)) {
         const cell = bEl('div', 'status-cell');
@@ -1163,6 +1219,8 @@
       }
       rawCard.appendChild(sGrid);
       betaContent.appendChild(rawCard);
+
+      applyBetaSubtabs();
     } catch (err) {
       betaMsg.textContent = `조회 오류: ${err.message}`;
     }
@@ -1175,10 +1233,16 @@
     });
   }
 
-  // ==================== 레이드(베타) ====================
+  // ==================== 캐릭터별 상황 (전체 공개 + 검색) ====================
   const betaRaidContent = document.getElementById('beta-raid-content');
   const betaRaidMsg = document.getElementById('beta-raid-msg');
   const betaRaidRefresh = document.getElementById('beta-raid-refresh');
+  const betaRaidSearch = document.getElementById('beta-raid-search');
+  const betaRaidMemberFilter = document.getElementById('beta-raid-member-filter');
+  let cachedPoolChars = [];
+  let cachedRunsMap = new Map();
+  let cachedActiveCount = 0;
+  let cachedPartiesCount = 0;
 
   const RAID_CHECKS = [
     { label: '벨가르딘 나메', ilvl: 1790, cp: 8800 },
@@ -1233,66 +1297,126 @@
 
       betaRaidMsg.textContent = `ON 원정대 ${activeMembers.length}명 · 1,700+ 캐릭터 ${poolChars.length}명 · 이번주 파티 ${parties.length}개 기준`;
 
-      // 1) 콘텐츠별 입장 가능 인원 카드
-      const summaryCard = bEl('section', 'card');
-      summaryCard.appendChild(bEl('h3', 'card-title', '콘텐츠별 입장 가능 인원 (Lv + 전투력 컷)'));
-      const sGrid = bEl('div', 'grid-3');
-      for (const chk of RAID_CHECKS) {
-        const okChars = poolChars.filter((c) => qualifies(c, chk));
-        const sups = okChars.filter((c) => c.role === '서포터').length;
-        const dps = okChars.length - sups;
-        const box = bEl('div', 'kpi-box');
-        box.appendChild(bEl('div', 'kpi-label', `${chk.label} (Lv.${chk.ilvl} / ${chk.cp.toLocaleString('ko-KR')})`));
-        box.appendChild(bEl('div', 'kpi-value gold', `${okChars.length}명 (딜 ${dps} / 서폿 ${sups})`));
-        sGrid.appendChild(box);
-      }
-      summaryCard.appendChild(sGrid);
-      betaRaidContent.appendChild(summaryCard);
+      cachedPoolChars = poolChars;
+      cachedRunsMap = runsMap;
+      cachedActiveCount = activeMembers.length;
+      cachedPartiesCount = parties.length;
 
-      // 2) 캐릭터별 매트릭스
-      const matCard = bEl('section', 'card');
-      matCard.appendChild(bEl('h3', 'card-title', '캐릭터별 전투력 & 입장 가능 표'));
-      const wrap = bEl('div', 'table-wrap');
-      const table = bEl('table');
-      const thead = document.createElement('thead');
-      const hr = document.createElement('tr');
-      ['별명', '캐릭터', '직업', '역할', '아이템 Lv', '전투력', '주간', '가능 최고'].forEach((h) => hr.appendChild(bEl('th', '', h)));
-      thead.appendChild(hr);
-      table.appendChild(thead);
-
-      const tbody = document.createElement('tbody');
-      for (const c of poolChars) {
-        const tr = document.createElement('tr');
-        const tdNick = document.createElement('td');
-        if (typeof makeRosterTag === 'function') tdNick.appendChild(makeRosterTag(c.nickname));
-        else tdNick.textContent = c.nickname;
-        tr.appendChild(tdNick);
-        tr.appendChild(bEl('td', '', c.character_name));
-        const tdCls = bEl('td');
-        tdCls.appendChild(makeClassBadge(c.character_class_name, 18));
-        tr.appendChild(tdCls);
-        tr.appendChild(bEl('td', '', c.role === '서포터' ? '서폿' : '딜'));
-        tr.appendChild(bEl('td', 'beta-ilvl-hl', c.item_avg_level));
-        tr.appendChild(bEl('td', `beta-cp-hl ${c.combat_power ? '' : 'muted'}`, c.combat_power || '미수신'));
-        tr.appendChild(bEl('td', '', `${runsMap.get(c.character_name) || 0}/2`));
-        const best = RAID_CHECKS.find((chk) => qualifies(c, chk));
-        tr.appendChild(bEl('td', '', best ? best.label : '컷 미달'));
-        tbody.appendChild(tr);
+      if (betaRaidMemberFilter) {
+        const prev = betaRaidMemberFilter.value;
+        betaRaidMemberFilter.innerHTML = '';
+        const allOpt = bEl('option', '', '전체 원정대');
+        allOpt.value = '';
+        betaRaidMemberFilter.appendChild(allOpt);
+        for (const m of activeMembers) {
+          const opt = bEl('option', '', m.nickname);
+          opt.value = m.nickname;
+          if (m.nickname === prev) opt.selected = true;
+          betaRaidMemberFilter.appendChild(opt);
+        }
       }
-      table.appendChild(tbody);
-      wrap.appendChild(table);
-      matCard.appendChild(wrap);
-      betaRaidContent.appendChild(matCard);
+
+      drawBetaRaidContent();
     } catch (err) {
       betaRaidMsg.textContent = `분석 오류: ${err.message}`;
     }
   }
 
+  function drawBetaRaidContent() {
+    if (!betaRaidContent) return;
+    betaRaidContent.innerHTML = '';
+    const q = (betaRaidSearch?.value || '').trim().toLowerCase();
+    const memberFilter = betaRaidMemberFilter?.value || '';
+
+    const filtered = cachedPoolChars.filter((c) => {
+      if (memberFilter && c.nickname !== memberFilter) return false;
+      if (!q) return true;
+      return (
+        c.character_name.toLowerCase().includes(q) ||
+        (c.character_class_name || '').toLowerCase().includes(q) ||
+        (c.nickname || '').toLowerCase().includes(q)
+      );
+    });
+
+    betaRaidMsg.textContent = `ON 원정대 ${cachedActiveCount}명 · 표시 ${filtered.length}/${cachedPoolChars.length}명 · 이번주 파티 ${cachedPartiesCount}개`;
+
+    // 1) 콘텐츠별 입장 가능 인원 카드
+    const summaryCard = bEl('section', 'card');
+    summaryCard.appendChild(bEl('h3', 'card-title', '콘텐츠별 입장 가능 인원 (Lv + 전투력 컷)'));
+    const sGrid = bEl('div', 'grid-3');
+    for (const chk of RAID_CHECKS) {
+      const okChars = filtered.filter((c) => qualifies(c, chk));
+      const sups = okChars.filter((c) => c.role === '서포터').length;
+      const dps = okChars.length - sups;
+      const box = bEl('div', 'kpi-box');
+      box.appendChild(bEl('div', 'kpi-label', `${chk.label} (Lv.${chk.ilvl} / ${chk.cp.toLocaleString('ko-KR')})`));
+      box.appendChild(bEl('div', 'kpi-value gold', `${okChars.length}명 (딜 ${dps} / 서폿 ${sups})`));
+      sGrid.appendChild(box);
+    }
+    summaryCard.appendChild(sGrid);
+    betaRaidContent.appendChild(summaryCard);
+
+    // 2) 캐릭터별 매트릭스
+    const matCard = bEl('section', 'card');
+    matCard.appendChild(bEl('h3', 'card-title', `캐릭터별 전투력 & 입장 가능 표 (${filtered.length}명)`));
+    const wrap = bEl('div', 'table-wrap');
+    const table = bEl('table');
+    const thead = document.createElement('thead');
+    const hr = document.createElement('tr');
+    ['별명', '캐릭터', '직업', '역할', '아이템 Lv', '전투력', '주간', '가능 최고'].forEach((h) => hr.appendChild(bEl('th', '', h)));
+    thead.appendChild(hr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    for (const c of filtered) {
+      const tr = document.createElement('tr');
+      const tdNick = document.createElement('td');
+      if (typeof makeRosterTag === 'function') tdNick.appendChild(makeRosterTag(c.nickname));
+      else tdNick.textContent = c.nickname;
+      tr.appendChild(tdNick);
+      const tdName = bEl('td');
+      const nameBtn = bEl('button', 'dye-hex-btn', c.character_name);
+      nameBtn.type = 'button';
+      nameBtn.style.fontFamily = 'inherit';
+      nameBtn.style.fontWeight = '700';
+      nameBtn.title = '원정대 조회 탭에서 상세 보기';
+      nameBtn.addEventListener('click', () => {
+        if (typeof window.openRosterView === 'function') window.openRosterView(c.character_name);
+      });
+      tdName.appendChild(nameBtn);
+      tr.appendChild(tdName);
+      const tdCls = bEl('td');
+      tdCls.appendChild(makeClassBadge(c.character_class_name, 18));
+      tr.appendChild(tdCls);
+      tr.appendChild(bEl('td', '', c.role === '서포터' ? '서폿' : '딜'));
+      tr.appendChild(bEl('td', 'beta-ilvl-hl', c.item_avg_level));
+      tr.appendChild(bEl('td', `beta-cp-hl ${c.combat_power ? '' : 'muted'}`, c.combat_power || '미수신'));
+      tr.appendChild(bEl('td', '', `${cachedRunsMap.get(c.character_name) || 0}/2`));
+      const best = RAID_CHECKS.find((chk) => qualifies(c, chk));
+      tr.appendChild(bEl('td', '', best ? best.label : '컷 미달'));
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    matCard.appendChild(wrap);
+    betaRaidContent.appendChild(matCard);
+  }
+
+  if (betaRaidSearch) betaRaidSearch.addEventListener('input', drawBetaRaidContent);
+  if (betaRaidMemberFilter) betaRaidMemberFilter.addEventListener('change', drawBetaRaidContent);
+
   if (betaRaidRefresh) {
     betaRaidRefresh.addEventListener('click', renderBetaRaid);
   }
 
-  // 베타 네비 클릭 시 자동 로드
+  // 상단 내비 연동 및 외부 진입점 연결
+  window.openRosterView = function (characterName) {
+    document.querySelectorAll('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === 'roster-beta'));
+    document.querySelectorAll('.view-section').forEach((s) => s.classList.toggle('active', s.id === 'view-roster-beta'));
+    betaLoadedOnce = true;
+    loadBetaRoster(characterName || betaInput.value || '실험용거너쥐');
+  };
+
   document.getElementById('nav-roster-beta')?.addEventListener('click', () => {
     if (!betaLoadedOnce) {
       betaLoadedOnce = true;
