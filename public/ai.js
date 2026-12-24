@@ -49,7 +49,7 @@ async function renderAiPartyResponse(data) {
           aEl(
             'span',
             `badge ${s.role === '서포터' ? 'green' : ''}`,
-            `${s.team_no || 1}P · ${s.role === '서포터' ? '서폿' : '딜'} · ${s.member_nickname ? `${s.member_nickname}/` : ''}${s.character_name} (${s.character_class_name} ${s.item_avg_level || ''})`
+            `${s.team_no || 1}P · ${s.role === '서포터' ? '서폿' : '딜'} · ${s.member_nickname ? `${s.member_nickname}/` : ''}${s.character_name} (${s.character_class_name} ${s.item_avg_level || ''}${s.combat_power ? ` / 전투력 ${s.combat_power}` : ''})`
           )
         );
       }

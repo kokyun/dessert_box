@@ -1,7 +1,33 @@
 import { isAdminRequest } from '../../../lib/auth.js';
 import { listMembersWithCharacters, requireDb, upsertMemberRoster } from '../../../lib/store.js';
+import { parseItemLevel } from '../../../lib/week.js';
 
 const LOSTARK_API_BASE = 'https://developer-lostark.game.onstove.com';
+
+async function enrichCombatPower(siblings, apiKey) {
+  if (!apiKey || !Array.isArray(siblings)) return siblings;
+  const targets = siblings.filter((c) => parseItemLevel(c.ItemAvgLevel ?? c.item_avg_level) >= 1700);
+  await Promise.all(
+    targets.map(async (c) => {
+      const name = c.CharacterName || c.character_name;
+      if (!name) return;
+      try {
+        const res = await fetch(
+          `${LOSTARK_API_BASE}/armories/characters/${encodeURIComponent(name)}/profiles`,
+          { headers: { accept: 'application/json', authorization: `bearer ${apiKey}` } }
+        );
+        if (!res.ok) return;
+        const profile = await res.json();
+        if (profile?.CombatPower) {
+          c.CombatPower = String(profile.CombatPower);
+        }
+      } catch {
+        // 전투력 조회 실패 시 기존 값 유지
+      }
+    })
+  );
+  return siblings;
+}
 
 export async function onRequestGet({ env }) {
   const db = requireDb(env);
@@ -61,6 +87,7 @@ export async function onRequestPost({ env, request }) {
   }
 
   try {
+    await enrichCombatPower(siblings, env.LOSTARK_API_KEY);
     const member = await upsertMemberRoster(db, { nickname, mainCharacterName, siblings });
     return Response.json({ ok: true, member }, { status: 201 });
   } catch (err) {
