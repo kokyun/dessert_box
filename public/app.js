@@ -289,8 +289,8 @@ function renderHero() {
 
   document.getElementById('hero-name').textContent = p?.CharacterName || self?.CharacterName || state.characterName;
   document.getElementById('hero-sub').textContent = p
-    ? `전투 Lv.${p.CharacterLevel} · 원정대 Lv.${p.ExpeditionLevel} · 아이템 Lv.${p.ItemAvgLevel}`
-    : `전투 Lv.${self?.CharacterLevel ?? '-'} · 아이템 Lv.${self?.ItemAvgLevel ?? '-'} (상세 프로필 미응답)`;
+    ? `전투 Lv.${p.CharacterLevel} · 원정대 Lv.${p.ExpeditionLevel} · 아이템 Lv.${p.ItemAvgLevel} / 전투력 ${p.CombatPower ?? '-'}`
+    : `전투 Lv.${self?.CharacterLevel ?? '-'} · 아이템 Lv.${self?.ItemAvgLevel ?? '-'} / 전투력 ${self?.CombatPower ?? '-'} (상세 프로필 미응답)`;
 
   const metaGrid = document.getElementById('hero-meta-grid');
   metaGrid.innerHTML = '';
@@ -445,7 +445,22 @@ function renderProfile() {
 
   const statsCard = el('div', 'card');
   statsCard.appendChild(el('h3', 'card-title', '전투 특성 & 기본 능력치'));
-  for (const s of p.Stats || []) {
+
+  const powerRow = el('div', 'stat-row');
+  powerRow.appendChild(el('span', '', '템레벨 / 전투력'));
+  powerRow.appendChild(el('span', 'val', `${p.ItemAvgLevel ?? '-'} / ${p.CombatPower ?? '-'}`));
+  statsCard.appendChild(powerRow);
+
+  const statOrder = ['치명', '특화', '신속', '기량', '공격력', '최대 생명력'];
+  const sortedStats = [...(p.Stats || [])].sort((a, b) => {
+    const ia = statOrder.indexOf(a.Type);
+    const ib = statOrder.indexOf(b.Type);
+    if (ia === -1 && ib === -1) return 0;
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+  for (const s of sortedStats) {
     const row = el('div', 'stat-row');
     row.appendChild(el('span', '', s.Type));
     row.appendChild(el('span', 'val', s.Value));
@@ -469,12 +484,6 @@ function renderProfile() {
     wrap.appendChild(track);
     tendCard.appendChild(wrap);
   }
-  if (p.CombatPower) {
-    const cp = el('div', 'stat-row');
-    cp.appendChild(el('span', '', '전투력'));
-    cp.appendChild(el('span', 'val', p.CombatPower));
-    tendCard.appendChild(cp);
-  }
   if (p.HonorPoint !== undefined) {
     const hp = el('div', 'stat-row');
     hp.appendChild(el('span', '', '명예 포인트'));
@@ -486,6 +495,23 @@ function renderProfile() {
   panel.appendChild(grid);
 }
 
+function extractSlotSummary(rawTooltip) {
+  if (!rawTooltip || typeof rawTooltip !== 'string') return '';
+  const plain = rawTooltip
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ');
+  const parts = [];
+  const ilvlMatch = plain.match(/아이템 레벨\s*([0-9,]+)/);
+  if (ilvlMatch) parts.push(`Lv.${ilvlMatch[1]}`);
+  const refineMatch = plain.match(/\[재련\]\s*(\d+단계)/);
+  if (refineMatch) parts.push(`재련 ${refineMatch[1]}`);
+  const magicMatch = plain.match(/\[마력 주입\]\s*위상\s*(\d+단계)/);
+  if (magicMatch) parts.push(`마력 주입 ${magicMatch[1]}`);
+  const polishMatch = plain.match(/\[연마\]\s*(\d+단계)/);
+  if (polishMatch) parts.push(`연마 ${polishMatch[1]}`);
+  return parts.join(' · ');
+}
+
 function renderEquipment() {
   const panel = document.getElementById('panel-equipment');
   panel.innerHTML = '';
@@ -495,33 +521,70 @@ function renderEquipment() {
     return;
   }
 
-  const card = el('div', 'card');
-  card.appendChild(el('h3', 'card-title', `장착 장비 · 장신구 (${items.length}개)`));
-  const grid = el('div', 'grid-3');
+  const NEW_SLOTS = new Set(['완갑', '허리띠', '성물', '인장']);
+  const GEAR_ORDER = ['무기', '완갑', '투구', '견갑', '상의', '하의', '장갑', '허리띠'];
+  const ACC_ORDER = ['성물', '인장', '목걸이', '귀걸이', '반지', '팔찌', '보주'];
+
+  const gearItems = [];
+  const accItems = [];
+  const otherItems = [];
 
   for (const item of items) {
-    const itemCard = el('div', 'item-card');
-    const iconBox = el('div', `icon-box grade-${item.Grade || ''}`);
-    if (item.Icon) {
-      const img = document.createElement('img');
-      img.src = item.Icon;
-      img.alt = item.Name;
-      iconBox.appendChild(img);
-    }
-    itemCard.appendChild(iconBox);
-
-    const body = el('div', 'item-body');
-    body.appendChild(el('div', 'item-type', `${item.Type} · ${item.Grade || ''}`));
-    body.appendChild(el('div', 'item-name', item.Name));
-    itemCard.appendChild(body);
-
-    const lines = extractTooltipLines(item.Tooltip);
-    bindTooltip(itemCard, item.Name, lines);
-    grid.appendChild(itemCard);
+    if (GEAR_ORDER.includes(item.Type)) gearItems.push(item);
+    else if (ACC_ORDER.includes(item.Type)) accItems.push(item);
+    else otherItems.push(item);
   }
 
-  card.appendChild(grid);
-  panel.appendChild(card);
+  gearItems.sort((a, b) => GEAR_ORDER.indexOf(a.Type) - GEAR_ORDER.indexOf(b.Type));
+  accItems.sort((a, b) => ACC_ORDER.indexOf(a.Type) - ACC_ORDER.indexOf(b.Type));
+
+  const renderGroup = (title, groupItems) => {
+    if (!groupItems.length) return;
+    const card = el('div', 'card');
+    card.appendChild(el('h3', 'card-title', `${title} (${groupItems.length}개)`));
+    const grid = el('div', 'grid-3');
+
+    for (const item of groupItems) {
+      const itemCard = el('div', 'item-card');
+      const iconBox = el('div', `icon-box grade-${item.Grade || ''}`);
+      if (item.Icon) {
+        const img = document.createElement('img');
+        img.src = item.Icon;
+        img.alt = item.Name;
+        iconBox.appendChild(img);
+      }
+      itemCard.appendChild(iconBox);
+
+      const body = el('div', 'item-body');
+      const typeRow = el('div', 'item-type');
+      typeRow.appendChild(document.createTextNode(`${item.Type} · ${item.Grade || ''}`));
+      if (NEW_SLOTS.has(item.Type)) {
+        const badge = el('span', 'badge blue', '신규');
+        badge.style.marginLeft = '6px';
+        badge.style.fontSize = '10px';
+        badge.style.padding = '1px 6px';
+        typeRow.appendChild(badge);
+      }
+      body.appendChild(typeRow);
+      body.appendChild(el('div', 'item-name', item.Name));
+
+      const slotSummary = extractSlotSummary(item.Tooltip);
+      if (slotSummary) {
+        body.appendChild(el('div', 'item-sub', slotSummary));
+      }
+      itemCard.appendChild(body);
+
+      const lines = extractTooltipLines(item.Tooltip);
+      bindTooltip(itemCard, item.Name, lines);
+      grid.appendChild(itemCard);
+    }
+
+    card.appendChild(grid);
+    panel.appendChild(card);
+  };
+
+  renderGroup('장비 (무기 · 방어구)', gearItems);
+  renderGroup('보구 · 장신구', [...accItems, ...otherItems]);
 }
 
 function renderEngraving() {
@@ -686,7 +749,7 @@ function renderSkills() {
           img.src = t.Icon;
           chip.appendChild(img);
         }
-        chip.appendChild(document.createTextNode(`${t.Name} Lv.${t.Level}`));
+        chip.appendChild(document.createTextNode(t.Name));
         bindTooltip(chip, t.Name, [t.Tooltip || '']);
         wrap.appendChild(chip);
       }
@@ -858,6 +921,9 @@ function renderColosseums() {
 function renderRaw() {
   const panel = document.getElementById('panel-raw');
   panel.innerHTML = '';
+  if (!window.authState?.isAdmin) {
+    return;
+  }
 
   const statusCard = el('div', 'card');
   statusCard.appendChild(el('h3', 'card-title', `API 응답 상태 (source: ${state.armorySource || '-'})`));
@@ -922,6 +988,8 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   loadCharacter(input.value);
 });
+
+window.onRawAuthChanged = () => renderRaw();
 
 checkHealth();
 loadCharacter('실험용거너쥐');

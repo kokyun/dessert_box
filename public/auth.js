@@ -31,6 +31,18 @@ function applyAdminUI() {
   const genUpdateBtn = document.getElementById('btn-generate-update');
   if (genUpdateBtn) genUpdateBtn.hidden = !isAdmin;
 
+  const rawTab = document.getElementById('tab-raw');
+  const rawPanel = document.getElementById('panel-raw');
+  if (rawTab) rawTab.hidden = !isAdmin;
+  if (rawPanel) rawPanel.hidden = !isAdmin;
+  if (!isAdmin && rawTab?.classList.contains('active')) {
+    const rosterTab = document.querySelector('.tab[data-tab="roster"]');
+    if (rosterTab) rosterTab.click();
+  }
+  if (typeof window.onRawAuthChanged === 'function') {
+    window.onRawAuthChanged(isAdmin);
+  }
+
   if (typeof window.onAuthChanged === 'function') {
     window.onAuthChanged(isAdmin);
   }
