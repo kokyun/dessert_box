@@ -688,17 +688,75 @@
           } catch {}
         }
 
-        // 3) 각인 효과 수집 (아드/원한/저받/예둔 등)
+        // 3) 각인 효과 수집 (스택형 각인 풀스택 처리: 아드레날린 등)
+        let adrenAtkPerStack = 0;
+        let adrenMaxStacks = 0;
         for (const ef of d.engravings?.Effects || []) {
-          collectFromText(ef.Description || '');
+          const desc = String(ef.Description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+          if (/아드레날린/.test(ef.Name)) {
+            const perM = desc.match(/공격력이\s*([\d,.]+)%/);
+            const maxM = desc.match(/최대\s*(\d+)\s*중첩/);
+            const critM = desc.match(/치명타\s*적중률이\s*추가로\s*([\d,.]+)%/);
+            if (perM) adrenAtkPerStack = parseFloat(perM[1]);
+            if (maxM) adrenMaxStacks = parseInt(maxM[1], 10);
+            if (perM && maxM) receipt.atkPct += adrenAtkPerStack * adrenMaxStacks;
+            if (critM) receipt.critRatePct += parseFloat(critM[1]);
+          } else {
+            collectFromText(ef.Description || '');
+          }
         }
+
+        // 3.5) 아크 패시브 Styles 수집 (20스택 풀스택 / 라이플 냉각 등)
+        let arkStyleDmgInc = 0;
+        let arkStyleCrit = 0;
+        let arkStyleCritDmg = 0;
+        let arkRose20StackBonus = 0;
+        let arkCooldownPerSec = 0;
+        const arkStyleNotes = [];
+
+        for (const sty of d.arkPassive?.Styles || []) {
+          if (!sty.IsLearned) continue;
+          try {
+            const tip = JSON.parse(sty.Tooltip || '{}');
+            const clean = String(tip.Element_002?.value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            if (/라이플\s*냉각/.test(sty.Name)) {
+              const cdM = clean.match(/([\d.]+)\s*초\s*감소/);
+              if (cdM) arkCooldownPerSec = parseFloat(cdM[1]);
+              arkStyleNotes.push(`라이플 냉각 (${arkCooldownPerSec}초/초 쿨감)`);
+            }
+            if (/일발필중/.test(sty.Name)) {
+              const m = clean.match(/최대\s*([\d,.]+)%\s*증가/);
+              if (m) arkRose20StackBonus = parseFloat(m[1]);
+              arkStyleNotes.push(`일발필중 20스택 (+${arkRose20StackBonus}%)`);
+              continue; // 로즈 블로섬(20스택) 전용 적주피로 별도 처리
+            }
+            for (const m of clean.matchAll(/적에게\s*주는\s*피해가?\s*([\d,.]+)%\s*증가/g)) {
+              arkStyleDmgInc += parseFloat(m[1]);
+            }
+            for (const m of clean.matchAll(/치명타\s*적중률이?\s*([\d,.]+)%\s*증가/g)) {
+              arkStyleCrit += parseFloat(m[1]);
+            }
+            for (const m of clean.matchAll(/치명타\s*피해가?\s*([\d,.]+)%\s*증가/g)) {
+              arkStyleCritDmg += parseFloat(m[1]);
+            }
+            for (const m of clean.matchAll(/라이플\s*스킬의\s*피해량이?\s*([\d,.]+)%\s*증가/g)) {
+              receipt.skillDmgPct += parseFloat(m[1]);
+            }
+            for (const m of clean.matchAll(/시전\s*속도가?\s*([\d,.]+)%\s*증가/g)) {
+              receipt.atkSpdPct += parseFloat(m[1]);
+            }
+          } catch {}
+        }
+        receipt.dmgIncPct += arkStyleDmgInc;
+        receipt.critRatePct += arkStyleCrit;
+        receipt.critDmgPct += arkStyleCritDmg;
 
         // 4) 아크 그리드 효과 수집
         for (const ef of d.arkGrid?.Effects || []) {
           collectFromText(ef.Tooltip || '');
         }
 
-        // 5) 스킬 보석(DamageGem) 공용 효과 수집
+        // 5) 스킬 보석(DamageGem/HasteGem) 공용 효과 수집
         for (const s of d.combatSkills || []) {
           for (const gem of [s.DamageGem, s.HasteGem]) {
             if (!gem?.Tooltip) continue;
@@ -755,11 +813,11 @@
         }
         split.appendChild(recBox);
 
-        // 우: 단일 스킬 예상 데미지 계산기
+        // 우: 단일 스킬 예상 데미지 계산기 (풀스택 · 치/특/기/신 파라미터 · 1분 DPS · 조건부 쿨감)
         const calcBox = bEl('div', 'calc-box');
-        calcBox.appendChild(bEl('div', 'receipt-title', '스킬 예상 데미지 계산기'));
+        calcBox.appendChild(bEl('div', 'receipt-title', '스킬 예상 데미지 & 1분 DPS 계산기'));
 
-        const skillCandidates = (Array.isArray(d.combatSkills) ? d.combatSkills : []).filter((s) => s.Level > 1 || s.DamageGem);
+        const skillCandidates = (Array.isArray(d.combatSkills) ? d.combatSkills : []).filter((s) => s.Level > 1 || s.DamageGem || s.HasteGem);
         const defaultSkill = skillCandidates.find((s) => s.DamageGem) || skillCandidates[0];
 
         const supPresets = {
@@ -770,20 +828,99 @@
         };
         let activeSupKey = 'mid';
 
+        // 아크 패시브 Stats 초기값 (치명/특화/기량/신속 포인트)
+        const getStatPt = (name) => {
+          const apSt = d.arkPassive?.Stats?.find((x) => x.Name === name);
+          if (apSt) return Number(apSt.Point || 0);
+          const pfSt = d.profiles?.Stats?.find((x) => x.Type === name);
+          return pfSt ? Math.round(parseNum(pfSt.Value) / 100) : 0;
+        };
+        const basePts = {
+          치명: getStatPt('치명'),
+          특화: getStatPt('특화'),
+          기량: getStatPt('기량'),
+          신속: getStatPt('신속'),
+        };
+        const statPts = { ...basePts };
+
         const sel = document.createElement('select');
         sel.className = 'control calc-select';
         for (const sk of skillCandidates) {
-          const opt = bEl('option', '', `${sk.Name} (Lv.${sk.Level}${sk.DamageGem ? ` · 피해 ${gemLvl(sk.DamageGem.Level)}` : ''})`);
+          const opt = bEl(
+            'option',
+            '',
+            `${sk.Name} (Lv.${sk.Level}${sk.DamageGem ? ` · 피해 ${gemLvl(sk.DamageGem.Level)}` : ''}${sk.HasteGem ? ` · 가속 ${gemLvl(sk.HasteGem.Level)}` : ''})`
+          );
           opt.value = sk.Name;
           if (sk === defaultSkill) opt.selected = true;
           sel.appendChild(opt);
         }
         calcBox.appendChild(sel);
 
+        // 치명 / 특화 / 기량 / 신속 파라미터 입력 바
+        const statBar = bEl('div', 'calc-param-grid');
+        const statSumBadge = bEl('span', 'badge gold', '');
+        const makePtInput = (label) => {
+          const wrap = bEl('label', 'calc-param-item');
+          wrap.appendChild(bEl('span', '', label));
+          const inp = document.createElement('input');
+          inp.type = 'number';
+          inp.min = '0';
+          inp.max = '40';
+          inp.step = '1';
+          inp.value = String(statPts[label]);
+          inp.addEventListener('input', () => {
+            statPts[label] = Math.max(0, Number(inp.value) || 0);
+            renderCalc();
+          });
+          wrap.appendChild(inp);
+          return wrap;
+        };
+        statBar.append(makePtInput('치명'), makePtInput('특화'), makePtInput('기량'), makePtInput('신속'));
+        calcBox.appendChild(statBar);
+
+        // 토글 & 조건부 쿨감 파라미터
+        const optBar = bEl('div', 'calc-opt-row');
+        const fullStackCb = document.createElement('input');
+        fullStackCb.type = 'checkbox';
+        fullStackCb.checked = true;
+        const fullStackLbl = bEl('label', 'clear-toggle');
+        fullStackLbl.append(fullStackCb, bEl('span', '', '풀스택 (아드6·20스택)'));
+
+        const arkCb = document.createElement('input');
+        arkCb.type = 'checkbox';
+        arkCb.checked = true;
+        const arkLbl = bEl('label', 'clear-toggle');
+        arkLbl.append(arkCb, bEl('span', '', '아크 패시브 적용'));
+
+        const flatCdWrap = bEl('label', 'calc-inline-num');
+        flatCdWrap.appendChild(bEl('span', '', '조건부 쿨감(초):'));
+        const flatCdInp = document.createElement('input');
+        flatCdInp.type = 'number';
+        flatCdInp.min = '0';
+        flatCdInp.max = '20';
+        flatCdInp.step = '0.5';
+        // 사냥의 시간(건슬 사시) 기본값: 로즈 사용 시 2초 쿨감
+        flatCdInp.value = d.arkPassive?.Title?.includes('사냥의 시간') ? '2' : '0';
+        flatCdWrap.appendChild(flatCdInp);
+
+        const perSecCdWrap = bEl('label', 'calc-inline-num');
+        perSecCdWrap.appendChild(bEl('span', '', '지속 쿨감(초/초):'));
+        const perSecCdInp = document.createElement('input');
+        perSecCdInp.type = 'number';
+        perSecCdInp.min = '0';
+        perSecCdInp.max = '2';
+        perSecCdInp.step = '0.05';
+        perSecCdInp.value = String(arkCooldownPerSec || 0);
+        perSecCdWrap.appendChild(perSecCdInp);
+
+        optBar.append(fullStackLbl, arkLbl, flatCdWrap, perSecCdWrap, statSumBadge);
+        calcBox.appendChild(optBar);
+
         const supRow = bEl('div', 'filter-pills');
-        supRow.style.marginTop = '8px';
+        supRow.style.marginTop = '4px';
         const supNote = bEl('p', 'message', '');
-        supNote.style.marginTop = '4px';
+        supNote.style.marginTop = '2px';
         const resultArea = bEl('div', 'calc-result');
 
         const parseSkillGemDmg = (skill) => {
@@ -799,6 +936,35 @@
           }
         };
 
+        const parseSkillGemCdr = (skill) => {
+          const tip = skill?.HasteGem?.Tooltip;
+          if (!tip) return 0;
+          try {
+            const parsed = JSON.parse(tip);
+            const eff = String(parsed.Element_007?.value?.Element_001 || '').replace(/<[^>]+>/g, ' ');
+            const m = eff.match(/재사용\s*대기시간\s*([\d,.]+)%\s*감소/);
+            return m ? parseFloat(m[1]) : 0;
+          } catch {
+            return 0;
+          }
+        };
+
+        const parseSkillTripodBonus = (skill) => {
+          let dmgPct = 0;
+          let critPct = 0;
+          let critDmgPct = 0;
+          let cdrPct = 0;
+          for (const t of skill?.Tripods || []) {
+            if (!t.IsSelected || !t.Tooltip) continue;
+            const clean = String(t.Tooltip).replace(/<[^>]+>/g, ' ');
+            for (const m of clean.matchAll(/피해[가량]*\s*([\d,.]+)%\s*증가/g)) dmgPct += parseFloat(m[1]);
+            for (const m of clean.matchAll(/치명타\s*적중률[이가]?\s*([\d,.]+)%\s*증가/g)) critPct += parseFloat(m[1]);
+            for (const m of clean.matchAll(/치명타\s*피해[가량]*\s*([\d,.]+)%\s*증가/g)) critDmgPct += parseFloat(m[1]);
+            for (const m of clean.matchAll(/재사용\s*대기시간[이]?\s*([\d,.]+)%\s*감소/g)) cdrPct += parseFloat(m[1]);
+          }
+          return { dmgPct, critPct, critDmgPct, cdrPct };
+        };
+
         const parseSkillBaseDmg = (skill) => {
           if (!skill?.Tooltip) return 0;
           const clean = String(skill.Tooltip).replace(/<[^>]+>/g, ' ').replace(/,/g, '');
@@ -806,9 +972,20 @@
           return m ? Number(m[1]) : 0;
         };
 
+        const parseSkillBaseCd = (skill) => {
+          if (!skill?.Tooltip) return 15;
+          const clean = String(skill.Tooltip).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+          const m = clean.match(/재사용\s*대기시간\s*([\d.]+)\s*초/);
+          return m ? Number(m[1]) : 15;
+        };
+
         const renderCalc = () => {
           const skill = skillCandidates.find((s) => s.Name === sel.value) || defaultSkill;
           const sup = supPresets[activeSupKey];
+          const useFullStack = fullStackCb.checked;
+          const useArk = arkCb.checked;
+          const totalPts = statPts.치명 + statPts.특화 + statPts.기량 + statPts.신속;
+          statSumBadge.textContent = `특성 합 ${totalPts}pt`;
           supNote.textContent = `서포터 버프 가정: ${sup.note}`;
           resultArea.innerHTML = '';
 
@@ -817,29 +994,70 @@
             return;
           }
 
-          // 공식 기반 계산
+          // 치명 / 특화 / 기량 / 신속 변화량 반영
+          const deltaCritVal = (statPts.치명 - basePts.치명) * 100;
+          const specScale = 1 + (statPts.특화 - basePts.특화) * 0.012; // 특화 1pt(100)당 약 +1.2% 참고 계수
+          const dexScale = 1 + statPts.기량 * 0.015; // 기량 1pt당 약 +1.5% 스킬 위력 참고 계수
+          const swiftVal = statPts.신속 * 100;
+          const swiftCdrPct = Math.min(40, swiftVal * 0.0215);
+
+          // 풀스택 미체크 시 아드레날린 공격력/치적 차감
+          const adjAtkPct = receipt.atkPct - (!useFullStack ? adrenAtkPerStack * adrenMaxStacks : 0);
+          const adjDmgIncPct = receipt.dmgIncPct - (!useArk ? arkStyleDmgInc : 0);
+          const roseStackMult = useArk && useFullStack && arkRose20StackBonus > 0 ? 1 + arkRose20StackBonus / 100 : 1;
+
+          const tripod = parseSkillTripodBonus(skill);
+          const gemDmgPct = parseSkillGemDmg(skill);
+          const gemCdrPct = parseSkillGemCdr(skill);
+
+          // 공식 기반 공격력 계산
           const pureAtk = profileAtk > 0 ? profileAtk : 50000;
           const baseAtk = pureAtk * (1 + receipt.baseAtkPct / 100) + receipt.baseAtkFlat;
-          const finalAtk = (baseAtk + receipt.atkFlat) * (1 + (receipt.atkPct + sup.atkBuff) / 100);
+          const finalAtk = (baseAtk + receipt.atkFlat) * (1 + (adjAtkPct + sup.atkBuff) / 100);
 
           const rawTooltipDmg = parseSkillBaseDmg(skill) || pureAtk * 6.5;
           const scaledByAtk = rawTooltipDmg * (finalAtk / Math.max(pureAtk, 1));
 
-          const gemDmgPct = parseSkillGemDmg(skill);
+          const tripodMult = 1 + tripod.dmgPct / 100;
           const gemMult = 1 + gemDmgPct / 100;
           const addMult = 1 + receipt.addDmgPct / 100;
           const evoMult = 1 + receipt.evoDmgPct / 100;
-          const dmgIncMult = 1 + receipt.dmgIncPct / 100;
-          const allBossMult = (1 + receipt.allDmgPct / 100) * (1 + receipt.bossDmgPct / 100) * (1 + receipt.skillPowerPct / 100) * (1 + receipt.skillDmgPct / 100);
+          const dmgIncMult = (1 + adjDmgIncPct / 100) * roseStackMult;
+          const allBossMult =
+            (1 + receipt.allDmgPct / 100) *
+            (1 + receipt.bossDmgPct / 100) *
+            (1 + receipt.skillPowerPct / 100) *
+            (1 + receipt.skillDmgPct / 100) *
+            specScale *
+            dexScale;
           const supMult = (1 + sup.stigma / 100) * (1 + sup.allyDmg / 100);
 
-          const nonCritDmg = scaledByAtk * gemMult * addMult * evoMult * dmgIncMult * allBossMult * supMult;
-          const critMult = 2 + receipt.critDmgPct / 100;
+          const nonCritDmg = scaledByAtk * tripodMult * gemMult * addMult * evoMult * dmgIncMult * allBossMult * supMult;
+          const adjCritDmgPct = receipt.critDmgPct + tripod.critDmgPct - (!useArk ? arkStyleCritDmg : 0);
+          const critMult = 2 + adjCritDmgPct / 100;
           const critDmg = nonCritDmg * critMult;
           const multiCritDmg = critDmg * 1.5;
 
-          const totalCritRate = receipt.critRatePct + receipt.critResReducePct;
+          const baseCritRate = receipt.critRatePct + receipt.critResReducePct + tripod.critPct + deltaCritVal * 0.03578;
+          const totalCritRate = Math.max(0, baseCritRate - (!useArk ? arkStyleCrit : 0) - (!useFullStack ? 20 : 0));
+          const pCrit = Math.min(1, totalCritRate / 100);
           const multiCritRate = Math.max(0, totalCritRate - 100);
+          const pMulti = Math.min(1, multiCritRate / 100);
+
+          // 유효 쿨타임 & 1분 DPS (전부 적중 가정)
+          const rawCd = parseSkillBaseCd(skill);
+          const pctCdrMult = (1 - swiftCdrPct / 100) * (1 - gemCdrPct / 100) * (1 - tripod.cdrPct / 100);
+          const flatCd = Math.max(0, Number(flatCdInp.value) || 0);
+          const perSecCd = Math.max(0, Number(perSecCdInp.value) || 0);
+          const afterPctCd = Math.max(1, rawCd * pctCdrMult - flatCd);
+          const effectiveCd = Math.max(1, afterPctCd / (1 + perSecCd));
+          const castsPerMin = 60 / effectiveCd;
+
+          const expectedHitDmg =
+            (1 - pCrit) * nonCritDmg +
+            pCrit * (1 - pMulti) * critDmg +
+            pCrit * pMulti * multiCritDmg;
+          const dps1Min = (expectedHitDmg * castsPerMin) / 60;
 
           const fmt = (n) => Math.round(n).toLocaleString('ko-KR');
           const fmtKorDmg = (n) => {
@@ -860,6 +1078,8 @@
             ['일반 데미지', fmtKorDmg(nonCritDmg), ''],
             ['치명타 데미지', fmtKorDmg(critDmg), 'crit'],
             ['다중(치치명타) 데미지', fmtKorDmg(multiCritDmg), 'multi'],
+            ['1분 DPS (전부 적중)', fmtKorDmg(dps1Min), 'dps'],
+            ['유효 쿨타임 / 1분 횟수', `${effectiveCd.toFixed(1)}초 / ${castsPerMin.toFixed(1)}회`, ''],
           ];
           const kGrid = bEl('div', 'calc-kpi-grid');
           for (const [k, v, cls] of cards) {
@@ -872,9 +1092,11 @@
 
           const breakdown = bEl('div', 'calc-breakdown');
           [
-            `최종 공격력: ${fmt(finalAtk)} (기준 ${fmt(pureAtk)} × 기본공증 ${(1 + receipt.baseAtkPct / 100).toFixed(2)} × 공증 ${(1 + (receipt.atkPct + sup.atkBuff) / 100).toFixed(2)})`,
-            `피해 배율: 보석 ×${gemMult.toFixed(2)} · 추피 ×${addMult.toFixed(2)} · 진피 ×${evoMult.toFixed(2)} · 적주피 ×${dmgIncMult.toFixed(2)}`,
-            `기타/서폿 배율: 기타 ×${allBossMult.toFixed(2)} · 서폿 ×${supMult.toFixed(2)} · 치피 ×${critMult.toFixed(2)}`,
+            `최종 공격력: ${fmt(finalAtk)} (기준 ${fmt(pureAtk)} × 기본공증 ${(1 + receipt.baseAtkPct / 100).toFixed(2)} × 공증 ${(1 + (adjAtkPct + sup.atkBuff) / 100).toFixed(2)})`,
+            `피해 배율: 트포 ×${tripodMult.toFixed(2)} · 보석 ×${gemMult.toFixed(2)} · 추피 ×${addMult.toFixed(2)} · 진피 ×${evoMult.toFixed(2)} · 적주피 ×${dmgIncMult.toFixed(2)}`,
+            `특성/서폿: 특화 ×${specScale.toFixed(2)} · 기량 ×${dexScale.toFixed(2)} · 서폿 ×${supMult.toFixed(2)} · 치피 ×${critMult.toFixed(2)}`,
+            `쿨타임: 기본 ${rawCd}s → 신속-${swiftCdrPct.toFixed(1)}% · 가속보석-${gemCdrPct.toFixed(1)}% · 트포-${tripod.cdrPct.toFixed(1)}% · 조건부-${flatCd}s · 지속-${perSecCd}s/s = ${effectiveCd.toFixed(2)}s`,
+            ...(arkStyleNotes.length ? [`아크 패시브 감지: ${arkStyleNotes.join(', ')}`] : []),
           ].forEach((line) => breakdown.appendChild(bEl('div', '', line)));
           resultArea.appendChild(breakdown);
         };
@@ -890,6 +1112,10 @@
           supRow.appendChild(btn);
         }
         sel.addEventListener('change', renderCalc);
+        fullStackCb.addEventListener('change', renderCalc);
+        arkCb.addEventListener('change', renderCalc);
+        flatCdInp.addEventListener('input', renderCalc);
+        perSecCdInp.addEventListener('input', renderCalc);
         calcBox.appendChild(supRow);
         calcBox.appendChild(supNote);
         calcBox.appendChild(resultArea);

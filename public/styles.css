@@ -2481,3 +2481,64 @@ th {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==================== 계산기 파라미터 & 1분 DPS 스타일 ==================== */
+.calc-param-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(60px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.calc-param-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.calc-param-item input {
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.calc-opt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+.calc-inline-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.calc-inline-num input {
+  width: 56px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.calc-kpi.dps {
+  border-color: rgba(76, 212, 149, 0.55);
+  background: rgba(76, 212, 149, 0.08);
+}
+
+.calc-kpi.dps .calc-kpi-val {
+  color: #4cd495;
+}
