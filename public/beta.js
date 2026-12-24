@@ -922,10 +922,74 @@
         receipt.critRatePct += arkStyleCrit;
         receipt.critDmgPct += arkStyleCritDmg;
 
-        // 4) 아크 그리드 효과 수집
+        // 4) 아크 그리드 효과 수집 (Effects + 질서/혼돈 해·달·별 코어 활성 포인트 & 운명!)
         for (const ef of d.arkGrid?.Effects || []) {
           collectFromText(ef.Tooltip || '');
         }
+        const allSkillNames = (d.combatSkills || []).map((s) => s.Name).filter(Boolean);
+        const arkGridPerSkill = new Map();
+        const arkGridSummary = [];
+        let arkGridCritHitDmgPct = 0;
+        let arkGridSkillDmgPct = 0;
+        let arkGridDmgIncPct = 0;
+        for (const sl of d.arkGrid?.Slots || []) {
+          const pt = Number(sl.Point || 0);
+          if (!pt || !sl.Tooltip) continue;
+          let body = '';
+          try {
+            const tip = JSON.parse(sl.Tooltip);
+            for (const v of Object.values(tip)) {
+              if (!v || v.type !== 'ItemPartBox') continue;
+              const h = String(v.value?.Element_000 || '').replace(/<[^>]+>/g, ' ').trim();
+              if (/코어\s*옵션/.test(h)) {
+                body = String(v.value?.Element_001 || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').trim();
+                break;
+              }
+            }
+          } catch {}
+          if (!body) continue;
+          const blocks = body.split(/(?=\[\d+P\])/);
+          const activeTexts = [];
+          for (const blk of blocks) {
+            const m = blk.match(/^\[(\d+)P\]\s*([\s\S]*)/);
+            if (m && Number(m[1]) <= pt) activeTexts.push(m[2].trim());
+          }
+          if (!activeTexts.length) continue;
+          arkGridSummary.push(`${sl.Name?.split(':')[0]?.trim() || sl.Name} ${pt}P`);
+          for (const txt of activeTexts) {
+            let handledSkill = false;
+            for (const sName of allSkillNames) {
+              if (!sName || sName.length < 2) continue;
+              const esc = sName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const re = new RegExp(`${esc}(?:의)?\\s*피해량이?\\s*([\\d,.]+)%\\s*(?:추가로\\s*)?증가`, 'g');
+              for (const sm of txt.matchAll(re)) {
+                arkGridPerSkill.set(sName, (arkGridPerSkill.get(sName) || 0) + parseFloat(sm[1]));
+                handledSkill = true;
+              }
+            }
+            if (handledSkill) continue;
+            for (const m of txt.matchAll(/공격력이\s*([\d,]+)\s*증가/g)) receipt.atkFlat += parseNum(m[1]);
+            for (const m of txt.matchAll(/추가로\s*([\d,]+)\s*증가/g)) receipt.atkFlat += parseNum(m[1]);
+            for (const m of txt.matchAll(/공격력이\s*([\d,.]+)%\s*증가/g)) receipt.atkPct += parseFloat(m[1]);
+            for (const m of txt.matchAll(/치명타\s*시\s*적에게\s*주는\s*피해가?\s*([\d,.]+)%\s*(?:추가로\s*)?증가/g)) {
+              arkGridCritHitDmgPct += parseFloat(m[1]);
+            }
+            for (const m of txt.matchAll(/보스\s*이상\s*적에게\s*주는\s*피해가?\s*([\d,.]+)%\s*(?:추가로\s*)?증가/g)) {
+              receipt.bossDmgPct += parseFloat(m[1]);
+            }
+            const cleanGen = txt
+              .replace(/치명타\s*시\s*적에게\s*주는\s*피해가?\s*[\d,.]+%\s*(?:추가로\s*)?증가/g, '')
+              .replace(/보스\s*이상\s*적에게\s*주는\s*피해가?\s*[\d,.]+%\s*(?:추가로\s*)?증가/g, '');
+            for (const m of cleanGen.matchAll(/적에게\s*주는\s*피해가?\s*([\d,.]+)%\s*(?:추가로\s*)?증가/g)) {
+              arkGridDmgIncPct += parseFloat(m[1]);
+            }
+            for (const m of txt.matchAll(/([가-힣]+\s*스킬)의\s*피해량이?\s*([\d,.]+)%\s*증가/g)) {
+              arkGridSkillDmgPct += parseFloat(m[2]);
+            }
+          }
+        }
+        receipt.dmgIncPct += arkGridDmgIncPct;
+        receipt.skillDmgPct += arkGridSkillDmgPct;
 
         // 5) 스킬 보석(DamageGem/HasteGem) 공용 효과 수집
         for (const s of d.combatSkills || []) {
@@ -1277,10 +1341,13 @@
           const idMultSingle = identityCb.checked ? 1 + idPct / 100 : 1;
           const idMultAllDps = 1 + idPct / 100; // 전 스킬 1분 DPS는 항상 아덴 ON 기준
 
-          const nonCritDmg = scaledByAtk * tripodMult * gemMult * addMult * evoMult * dmgIncMult * allBossMult * supMult * idMultSingle;
+          const arkSkillBonus = arkGridPerSkill.get(skill.Name) || 0;
+          const arkSkillMult = 1 + arkSkillBonus / 100;
+          const critHitDmgMult = 1 + arkGridCritHitDmgPct / 100;
+          const nonCritDmg = scaledByAtk * tripodMult * gemMult * addMult * evoMult * dmgIncMult * arkSkillMult * allBossMult * supMult * idMultSingle;
           const adjCritDmgPct = receipt.critDmgPct + tripod.critDmgPct - (!useArk ? arkStyleCritDmg : 0);
           const critMult = 2 + adjCritDmgPct / 100;
-          const critDmg = nonCritDmg * critMult;
+          const critDmg = nonCritDmg * critMult * critHitDmgMult;
           const multiCritDmg = critDmg * 1.5;
 
           const baseCritRate = receipt.critRatePct + receipt.critResReducePct + tripod.critPct + deltaCritVal * 0.03578;
@@ -1318,10 +1385,11 @@
             const gMult = 1 + gDmgPct / 100;
             const dIncMult = (1 + adjDmgIncPct / 100) * roseMult;
 
-            const nc = scaled * tpMult * gMult * addMult * evoMult * dIncMult * allBossMult * supMult * idMultAllDps;
+            const arkSkMult = 1 + (arkGridPerSkill.get(targetSkill.Name) || 0) / 100;
+            const nc = scaled * tpMult * gMult * addMult * evoMult * dIncMult * arkSkMult * allBossMult * supMult * idMultAllDps;
             const cDmgPct = receipt.critDmgPct + tp.critDmgPct - (!useArk ? arkStyleCritDmg : 0);
             const cMult = 2 + cDmgPct / 100;
-            const cDmg = nc * cMult;
+            const cDmg = nc * cMult * critHitDmgMult;
             const mcDmg = cDmg * 1.5;
 
             const cRate = Math.max(0, receipt.critRatePct + receipt.critResReducePct + tp.critPct + deltaCritVal * 0.03578 - (!useArk ? arkStyleCrit : 0) - (!useFullStack ? 20 : 0));
@@ -1395,6 +1463,7 @@
             `특성/서폿/아덴: 특화 ×${specScale.toFixed(2)} · 기량 ×${dexScale.toFixed(2)} · 서폿 ×${supMult.toFixed(2)} · 아덴(단일 ${identityCb.checked ? 'ON' : 'OFF'}) ×${idMultSingle.toFixed(2)} / 전체DPS 항상 ×${idMultAllDps.toFixed(2)} · 치피 ×${critMult.toFixed(2)}`,
             `쿨타임: 기본 ${rawCd}s → 신속-${swiftCdrPct.toFixed(1)}% · 가속보석-${gemCdrPct.toFixed(1)}% · 트포-${tripod.cdrPct.toFixed(1)}% · 조건부-${flatCd}s · 지속-${perSecCd}s/s = ${effectiveCd.toFixed(2)}s`,
             ...(topShareText ? [`1분 전체 DPS 기여도 TOP 5 (각성기/초각성기 제외 ${allMetrics.length}개 스킬): ${topShareText}`] : []),
+            ...(arkGridSummary.length ? [`아크 그리드 활성(운명 포함): ${arkGridSummary.join(' · ')} (치명타 적주피 +${arkGridCritHitDmgPct.toFixed(2)}%${arkSkillBonus ? ` · 스킬전용 +${arkSkillBonus}%` : ''})`] : []),
             ...(arkStyleNotes.length ? [`아크 패시브 감지: ${arkStyleNotes.join(', ')}`] : []),
           ].forEach((line) => breakdown.appendChild(bEl('div', '', line)));
           resultArea.appendChild(breakdown);
