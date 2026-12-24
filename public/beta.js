@@ -446,29 +446,445 @@
         }
       }
 
-      // 7) 아바타
-      if (Array.isArray(d.avatars) && d.avatars.length) {
-        const card = bEl('section', 'card');
-        card.appendChild(bEl('h3', 'card-title', `아바타 (${d.avatars.length}개)`));
-        const grid = bEl('div', 'grid-3');
-        for (const av of d.avatars) {
-          const box = bEl('div', 'item-card');
-          const iconBox = bEl('div', `icon-box grade-${av.Grade || ''}`);
-          if (av.Icon) {
-            const img = document.createElement('img');
-            img.src = av.Icon;
-            iconBox.appendChild(img);
+      // 7) 아바타 (3단 쇼케이스: 좌측 목록 · 중앙 캐릭터 · 우측 염색 정보)
+      if (Array.isArray(d.avatars) || d.profiles?.CharacterImage) {
+        const avatarSlots = [
+          { label: '무기 아바타', match: (a) => a.Type === '무기 아바타' && !a.IsInner },
+          { label: '무기 덧입기 아바타', match: (a) => a.Type === '무기 아바타' && a.IsInner },
+          { label: '상의 아바타', match: (a) => a.Type === '상의 아바타' && !a.IsInner },
+          { label: '상의 덧입기 아바타', match: (a) => a.Type === '상의 아바타' && a.IsInner },
+          { label: '하의 아바타', match: (a) => a.Type === '하의 아바타' && !a.IsInner },
+          { label: '하의 덧입기 아바타', match: (a) => a.Type === '하의 아바타' && a.IsInner },
+          { label: '머리 아바타', match: (a) => a.Type === '머리 아바타' && !a.IsInner },
+          { label: '머리 덧입기 아바타', match: (a) => a.Type === '머리 아바타' && a.IsInner },
+          { label: '얼굴1 아바타', match: (a) => a.Type === '얼굴1 아바타' },
+          { label: '얼굴2 아바타', match: (a) => a.Type === '얼굴2 아바타' },
+          { label: '악기 아바타', match: (a) => a.Type === '악기 아바타' },
+          { label: '이동 효과 아바타', match: (a) => a.Type === '이동 효과' || a.Type === '이동 효과 아바타' },
+        ];
+
+        const avList = Array.isArray(d.avatars) ? d.avatars : [];
+        const matchedSet = new Set();
+        const resolved = avatarSlots.map((slot) => {
+          const found = avList.find((a) => !matchedSet.has(a) && slot.match(a));
+          if (found) matchedSet.add(found);
+          return { label: slot.label, item: found || null };
+        });
+
+        // 염색 정보 파싱
+        const parseDyes = (item) => {
+          if (!item?.Tooltip) return [];
+          const dyes = [];
+          try {
+            const tip = JSON.parse(item.Tooltip);
+            for (const v of Object.values(tip)) {
+              if (!v || v.type !== 'ItemPartBox') continue;
+              const h = String(v.value?.Element_000 || '');
+              const body = String(v.value?.Element_001 || '');
+              if (!/염색/.test(h) && !/부위/.test(body)) continue;
+              const hexMatches = [...body.matchAll(/#([0-9a-fA-F]{6})/g)].map((m) => `#${m[1].toUpperCase()}`);
+              const parts = body.split(/<br\s*\/?>/i);
+              parts.forEach((line, idx) => {
+                const hexM = line.match(/#([0-9a-fA-F]{6})/);
+                if (!hexM && !/부위/.test(line)) return;
+                const cleanLine = line.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                const sheenM = cleanLine.match(/(\d+%)/);
+                const partM = cleanLine.match(/(부위\s*\d+)/);
+                if (hexM) {
+                  dyes.push({
+                    part: partM ? partM[1].replace(/\s+/g, '') : `부위${idx + 1}`,
+                    hex: `#${hexM[1].toUpperCase()}`,
+                    sheen: sheenM ? sheenM[1] : '기본값',
+                  });
+                }
+              });
+              if (!dyes.length && hexMatches.length) {
+                hexMatches.forEach((hex, idx) => dyes.push({ part: `부위${idx + 1}`, hex, sheen: '기본값' }));
+              }
+            }
+          } catch {}
+          return dyes;
+        };
+
+        const dyedItems = avList
+          .map((item) => ({ item, dyes: parseDyes(item) }))
+          .filter((x) => x.dyes.length > 0);
+
+        const avCard = bEl('section', 'card beta-avatar-section');
+        avCard.appendChild(bEl('h3', 'card-title', `아바타 목록 (${avList.length}개)`));
+
+        const layout = bEl('div', 'avatar-showcase');
+
+        // 좌: 슬롯 리스트
+        const leftCol = bEl('div', 'avatar-slot-list');
+        for (const r of resolved) {
+          const row = bEl('div', `avatar-slot-row ${r.item ? '' : 'empty'}`);
+          if (r.item) {
+            const ib = bEl('div', `avatar-mini-icon grade-${r.item.Grade || ''}`);
+            if (r.item.Icon) {
+              const img = document.createElement('img');
+              img.src = r.item.Icon;
+              ib.appendChild(img);
+            }
+            row.appendChild(ib);
+            const info = bEl('div', 'avatar-slot-info');
+            info.appendChild(bEl('div', 'avatar-slot-type', r.label));
+            info.appendChild(bEl('div', `avatar-slot-name grade-text-${r.item.Grade || ''}`, r.item.Name));
+            row.appendChild(info);
+            attachTip(row, r.item.Name, r.item.Tooltip);
+          } else {
+            row.appendChild(bEl('div', 'avatar-mini-icon empty-icon', '-'));
+            const info = bEl('div', 'avatar-slot-info');
+            info.appendChild(bEl('div', 'avatar-slot-type', r.label));
+            info.appendChild(bEl('div', 'avatar-slot-name muted', '-'));
+            row.appendChild(info);
           }
-          box.appendChild(iconBox);
-          const body = bEl('div', 'item-body');
-          body.appendChild(bEl('div', 'item-type', `${av.Type} · ${av.IsInner ? '속옷/본체' : '외형'}${av.IsSet ? ' · 세트' : ''}`));
-          body.appendChild(bEl('div', 'item-name', av.Name));
-          box.appendChild(body);
-          attachTip(box, av.Name, av.Tooltip);
-          grid.appendChild(box);
+          leftCol.appendChild(row);
         }
-        card.appendChild(grid);
-        betaContent.appendChild(card);
+        layout.appendChild(leftCol);
+
+        // 중앙: 캐릭터 이미지
+        const centerCol = bEl('div', 'avatar-center-stage');
+        if (d.profiles?.CharacterImage) {
+          const img = document.createElement('img');
+          img.src = d.profiles.CharacterImage;
+          img.alt = d.profiles.CharacterName || '캐릭터';
+          img.className = 'avatar-full-img';
+          centerCol.appendChild(img);
+        } else {
+          centerCol.appendChild(bEl('span', 'portrait-placeholder', '캐릭터 이미지 없음'));
+        }
+        layout.appendChild(centerCol);
+
+        // 우: 염색 정보
+        const rightCol = bEl('div', 'avatar-dye-panel');
+        rightCol.appendChild(bEl('div', 'avatar-dye-title', `🎨 염색 정보 (${dyedItems.length}개)`));
+        if (!dyedItems.length) {
+          rightCol.appendChild(bEl('div', 'avatar-dye-empty', '염색된 아바타가 없습니다.'));
+        } else {
+          for (const entry of dyedItems) {
+            const box = bEl('div', 'dye-item-card');
+            const head = bEl('div', 'dye-item-head');
+            if (entry.item.Icon) {
+              const ib = bEl('div', `avatar-mini-icon grade-${entry.item.Grade || ''}`);
+              const img = document.createElement('img');
+              img.src = entry.item.Icon;
+              ib.appendChild(img);
+              head.appendChild(ib);
+            }
+            const hInfo = bEl('div', 'avatar-slot-info');
+            const tLine = bEl('div', 'avatar-slot-type');
+            tLine.appendChild(document.createTextNode(entry.item.Type + ' '));
+            if (entry.item.IsInner) tLine.appendChild(bEl('span', 'badge', '덧입기'));
+            hInfo.appendChild(tLine);
+            hInfo.appendChild(bEl('div', `avatar-slot-name grade-text-${entry.item.Grade || ''}`, entry.item.Name));
+            head.appendChild(hInfo);
+            box.appendChild(head);
+
+            for (const dye of entry.dyes) {
+              const dr = bEl('div', 'dye-part-row');
+              dr.appendChild(bEl('span', 'dye-part-name', dye.part));
+              const sw = bEl('span', 'dye-swatch');
+              sw.style.background = dye.hex;
+              dr.appendChild(sw);
+              const hexBtn = bEl('button', 'dye-hex-btn', dye.hex);
+              hexBtn.type = 'button';
+              hexBtn.title = '클릭하여 색상 코드 복사';
+              hexBtn.addEventListener('click', () => {
+                navigator.clipboard?.writeText(dye.hex);
+                hexBtn.textContent = '복사됨!';
+                setTimeout(() => (hexBtn.textContent = dye.hex), 900);
+              });
+              dr.appendChild(hexBtn);
+              dr.appendChild(bEl('span', 'dye-sheen', dye.sheen));
+              box.appendChild(dr);
+            }
+            rightCol.appendChild(box);
+          }
+        }
+        layout.appendChild(rightCol);
+
+        avCard.appendChild(layout);
+        betaContent.appendChild(avCard);
+      }
+
+      // 7.5) 【효과 영수증】 + 단일 스킬 예상 데미지 계산기 (조건부 하/중/상 서포터)
+      if (d.profiles || d.equipment || d.engravings || d.arkGrid || d.combatSkills) {
+        const receipt = {
+          baseAtkFlat: 0,
+          baseAtkPct: 0,
+          atkFlat: 0,
+          atkPct: 0,
+          atkAmp: 0,
+          mainStat: 0,
+          addDmgPct: 0,
+          evoDmgPct: 0,
+          dmgIncPct: 0,
+          bossDmgPct: 0,
+          allDmgPct: 0,
+          skillDmgPct: 0,
+          skillPowerPct: 0,
+          critRatePct: 0,
+          critDmgPct: 0,
+          critResReducePct: 0,
+          cdrPct: 0,
+          atkSpdPct: 0,
+          moveSpdPct: 0,
+          hpFlat: 0,
+          manaFlat: 0,
+          stigmaPct: 0,
+          allyAtkPct: 0,
+          allyDmgPct: 0,
+        };
+
+        const addMatch = (text, regex, key) => {
+          for (const m of text.matchAll(regex)) {
+            const val = parseFloat(String(m[1]).replace(/,/g, ''));
+            if (Number.isFinite(val)) receipt[key] += val;
+          }
+        };
+
+        const collectFromText = (raw) => {
+          const clean = String(raw || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
+          addMatch(clean, /기본\s*공격력\s*\+?([\d,.]+)%/g, 'baseAtkPct');
+          addMatch(clean, /기본\s*공격력\s*\+([\d,]+)(?!\s*%)/g, 'baseAtkFlat');
+          addMatch(clean, /공격\s*증폭력\s*\+([\d,]+)/g, 'atkAmp');
+          addMatch(clean, /(?<!기본\s)공격력\s*\+?([\d,.]+)%/g, 'atkPct');
+          addMatch(clean, /(?<!기본\s)공격력\s*\+([\d,]+)(?!\s*%)/g, 'atkFlat');
+          addMatch(clean, /추가\s*피해\s*\+?([\d,.]+)%/g, 'addDmgPct');
+          addMatch(clean, /진화형\s*피해\s*\+?([\d,.]+)%/g, 'evoDmgPct');
+          addMatch(clean, /적에게\s*주는\s*피해가?\s*\+?([\d,.]+)%/g, 'dmgIncPct');
+          addMatch(clean, /모든\s*피해량\s*\+?([\d,.]+)%/g, 'allDmgPct');
+          addMatch(clean, /보스\s*피해\s*\+?([\d,.]+)%/g, 'bossDmgPct');
+          addMatch(clean, /스킬\s*피해\s*\+?([\d,.]+)%/g, 'skillDmgPct');
+          addMatch(clean, /스킬\s*위력\s*\+?([\d,.]+)%/g, 'skillPowerPct');
+          addMatch(clean, /치명타\s*적중률[이가]?\s*(?:추가로\s*)?\+?([\d,.]+)%/g, 'critRatePct');
+          addMatch(clean, /치명타\s*피해가?\s*\+?([\d,.]+)%/g, 'critDmgPct');
+          addMatch(clean, /치명타\s*저항률[이가]?\s*([\d,.]+)%\s*감소/g, 'critResReducePct');
+          addMatch(clean, /재사용\s*대기시간\s*([\d,.]+)%\s*감소/g, 'cdrPct');
+          addMatch(clean, /공격\s*속도[가]?\s*\+?([\d,.]+)%/g, 'atkSpdPct');
+          addMatch(clean, /이동\s*속도[가]?\s*\+?([\d,.]+)%/g, 'moveSpdPct');
+          addMatch(clean, /생명\s*활성력\s*\+([\d,]+)/g, 'hpFlat');
+          addMatch(clean, /최대\s*마나\s*\+?([\d,]+)/g, 'manaFlat');
+          addMatch(clean, /낙인력\s*\+?([\d,.]+)%/g, 'stigmaPct');
+          addMatch(clean, /아군\s*공격\s*강화\s*\+?([\d,.]+)%/g, 'allyAtkPct');
+          addMatch(clean, /아군\s*피해\s*강화\s*\+?([\d,.]+)%/g, 'allyDmgPct');
+        };
+
+        // 1) profiles.Stats에서 공격력/치명 추출
+        const profileAtk = parseNum(d.profiles?.Stats?.find((s) => s.Type === '공격력')?.Value || 0);
+        const profileCrit = parseNum(d.profiles?.Stats?.find((s) => s.Type === '치명')?.Value || 0);
+        if (profileCrit > 0) receipt.critRatePct += profileCrit * 0.03578;
+
+        // 2) 장비 / 장신구 툴팁 수집
+        for (const item of d.equipment || []) {
+          try {
+            const tip = JSON.parse(item.Tooltip || '{}');
+            for (const v of Object.values(tip)) {
+              if (!v) continue;
+              if (v.type === 'ItemPartBox' && v.value?.Element_001) collectFromText(v.value.Element_001);
+              else if (typeof v.value === 'string') collectFromText(v.value);
+            }
+          } catch {}
+        }
+
+        // 3) 각인 효과 수집 (아드/원한/저받/예둔 등)
+        for (const ef of d.engravings?.Effects || []) {
+          collectFromText(ef.Description || '');
+        }
+
+        // 4) 아크 그리드 효과 수집
+        for (const ef of d.arkGrid?.Effects || []) {
+          collectFromText(ef.Tooltip || '');
+        }
+
+        // 5) 스킬 보석(DamageGem) 공용 효과 수집
+        for (const s of d.combatSkills || []) {
+          for (const gem of [s.DamageGem, s.HasteGem]) {
+            if (!gem?.Tooltip) continue;
+            try {
+              const tip = JSON.parse(gem.Tooltip);
+              const shared = tip.Element_008?.value?.Element_001;
+              if (shared) collectFromText(shared);
+            } catch {}
+          }
+        }
+
+        const receiptCard = bEl('section', 'card');
+        receiptCard.appendChild(bEl('h3', 'card-title', '【효과 영수증】 & 단일 스킬 예상 데미지 계산기'));
+
+        const split = bEl('div', 'receipt-split');
+
+        // 좌: 영수증
+        const recBox = bEl('div', 'receipt-box');
+        recBox.appendChild(bEl('div', 'receipt-title', '【효과 영수증】'));
+        const rows = [
+          ['공격 증폭력', `+${Math.round(receipt.atkAmp).toLocaleString('ko-KR')}`, 'blue', receipt.atkAmp],
+          ['공격력 (+)', `+${Math.round(receipt.atkFlat).toLocaleString('ko-KR')}`, 'blue', receipt.atkFlat],
+          ['기본 공격력 (%)', `+${receipt.baseAtkPct.toFixed(2)}%`, 'blue', receipt.baseAtkPct],
+          ['기본 공격력 (+)', `+${Math.round(receipt.baseAtkFlat).toLocaleString('ko-KR')}`, 'blue', receipt.baseAtkFlat],
+          ['생명 활성력', `+${Math.round(receipt.hpFlat).toLocaleString('ko-KR')}`, 'blue', receipt.hpFlat],
+          ['스킬 위력', `${receipt.skillPowerPct.toFixed(2)}%`, 'blue', receipt.skillPowerPct],
+          ['스킬 피해', `${receipt.skillDmgPct.toFixed(2)}%`, 'blue', receipt.skillDmgPct],
+          ['공격 속도', `+${receipt.atkSpdPct.toFixed(2)}%`, 'blue', receipt.atkSpdPct],
+          ['이동 속도', `+${receipt.moveSpdPct.toFixed(2)}%`, 'blue', receipt.moveSpdPct],
+          ['재사용 대기시간 감소', `${receipt.cdrPct.toFixed(2)}%`, 'blue', receipt.cdrPct],
+          ['최대 마나', `+${Math.round(receipt.manaFlat)}`, 'blue', receipt.manaFlat],
+          ['공격력 (%)', `+${receipt.atkPct.toFixed(2)}%`, 'red', receipt.atkPct],
+          ['모든 피해량', `${receipt.allDmgPct.toFixed(2)}%`, 'red', receipt.allDmgPct],
+          ['보스 피해', `${receipt.bossDmgPct.toFixed(2)}%`, 'red', receipt.bossDmgPct],
+          ['적에게 주는 피해', `${receipt.dmgIncPct.toFixed(2)}%`, 'red', receipt.dmgIncPct],
+          ['추가 피해', `${receipt.addDmgPct.toFixed(2)}%`, 'red', receipt.addDmgPct],
+          ['진화형 피해', `${receipt.evoDmgPct.toFixed(2)}%`, 'red', receipt.evoDmgPct],
+          ['치명타 저항률 감소', `${receipt.critResReducePct.toFixed(2)}%`, 'red', receipt.critResReducePct],
+          ['치명타 적중률', `${receipt.critRatePct.toFixed(2)}%`, 'red', receipt.critRatePct],
+          ...(receipt.critRatePct > 100
+            ? [['↳ 다중 치명타 발생 확률', `${(receipt.critRatePct - 100).toFixed(2)}%`, 'red', 1]]
+            : []),
+          ['치명타 피해', `${receipt.critDmgPct.toFixed(2)}%`, 'red', receipt.critDmgPct],
+          ['낙인력', `${receipt.stigmaPct.toFixed(2)}%`, 'green', receipt.stigmaPct],
+          ['아군 공격 강화', `${receipt.allyAtkPct.toFixed(2)}%`, 'green', receipt.allyAtkPct],
+          ['아군 피해 강화', `${receipt.allyDmgPct.toFixed(2)}%`, 'green', receipt.allyDmgPct],
+        ].filter((r) => Math.abs(r[3]) > 0.001);
+
+        for (const [k, v, cls] of rows) {
+          const r = bEl('div', 'receipt-row');
+          r.appendChild(bEl('span', 'receipt-k', k));
+          r.appendChild(bEl('strong', `receipt-v ${cls}`, v));
+          recBox.appendChild(r);
+        }
+        split.appendChild(recBox);
+
+        // 우: 단일 스킬 예상 데미지 계산기
+        const calcBox = bEl('div', 'calc-box');
+        calcBox.appendChild(bEl('div', 'receipt-title', '스킬 예상 데미지 계산기'));
+
+        const skillCandidates = (Array.isArray(d.combatSkills) ? d.combatSkills : []).filter((s) => s.Level > 1 || s.DamageGem);
+        const defaultSkill = skillCandidates.find((s) => s.DamageGem) || skillCandidates[0];
+
+        const supPresets = {
+          none: { label: '노버프', atkBuff: 0, stigma: 0, allyDmg: 0, note: '솔플 / 버프 없음' },
+          low: { label: '하 서폿', atkBuff: 20, stigma: 8, allyDmg: 6, note: '공증 +20% · 낙인 +8% · 아피강 +6%' },
+          mid: { label: '중 서폿', atkBuff: 32, stigma: 10, allyDmg: 12, note: '공증 +32% · 낙인 +10% · 아피강 +12%' },
+          high: { label: '상 서폿', atkBuff: 45, stigma: 12, allyDmg: 18, note: '공증 +45% · 낙인 +12% · 아피강 +18%' },
+        };
+        let activeSupKey = 'mid';
+
+        const sel = document.createElement('select');
+        sel.className = 'control calc-select';
+        for (const sk of skillCandidates) {
+          const opt = bEl('option', '', `${sk.Name} (Lv.${sk.Level}${sk.DamageGem ? ` · 피해 ${gemLvl(sk.DamageGem.Level)}` : ''})`);
+          opt.value = sk.Name;
+          if (sk === defaultSkill) opt.selected = true;
+          sel.appendChild(opt);
+        }
+        calcBox.appendChild(sel);
+
+        const supRow = bEl('div', 'filter-pills');
+        supRow.style.marginTop = '8px';
+        const supNote = bEl('p', 'message', '');
+        supNote.style.marginTop = '4px';
+        const resultArea = bEl('div', 'calc-result');
+
+        const parseSkillGemDmg = (skill) => {
+          const tip = skill?.DamageGem?.Tooltip;
+          if (!tip) return 0;
+          try {
+            const parsed = JSON.parse(tip);
+            const eff = String(parsed.Element_006?.value?.Element_001 || '').replace(/<[^>]+>/g, ' ');
+            const m = eff.match(/피해량\s*([\d,.]+)%/);
+            return m ? parseFloat(m[1]) : 0;
+          } catch {
+            return 0;
+          }
+        };
+
+        const parseSkillBaseDmg = (skill) => {
+          if (!skill?.Tooltip) return 0;
+          const clean = String(skill.Tooltip).replace(/<[^>]+>/g, ' ').replace(/,/g, '');
+          const m = clean.match(/(\d{4,})\s*의\s*피해를/);
+          return m ? Number(m[1]) : 0;
+        };
+
+        const renderCalc = () => {
+          const skill = skillCandidates.find((s) => s.Name === sel.value) || defaultSkill;
+          const sup = supPresets[activeSupKey];
+          supNote.textContent = `서포터 버프 가정: ${sup.note}`;
+          resultArea.innerHTML = '';
+
+          if (!skill) {
+            resultArea.appendChild(bEl('div', 'message', '선택할 수 있는 전투 스킬이 없습니다.'));
+            return;
+          }
+
+          // 공식 기반 계산
+          const pureAtk = profileAtk > 0 ? profileAtk : 50000;
+          const baseAtk = pureAtk * (1 + receipt.baseAtkPct / 100) + receipt.baseAtkFlat;
+          const finalAtk = (baseAtk + receipt.atkFlat) * (1 + (receipt.atkPct + sup.atkBuff) / 100);
+
+          const rawTooltipDmg = parseSkillBaseDmg(skill) || pureAtk * 6.5;
+          const scaledByAtk = rawTooltipDmg * (finalAtk / Math.max(pureAtk, 1));
+
+          const gemDmgPct = parseSkillGemDmg(skill);
+          const gemMult = 1 + gemDmgPct / 100;
+          const addMult = 1 + receipt.addDmgPct / 100;
+          const evoMult = 1 + receipt.evoDmgPct / 100;
+          const dmgIncMult = 1 + receipt.dmgIncPct / 100;
+          const allBossMult = (1 + receipt.allDmgPct / 100) * (1 + receipt.bossDmgPct / 100) * (1 + receipt.skillPowerPct / 100) * (1 + receipt.skillDmgPct / 100);
+          const supMult = (1 + sup.stigma / 100) * (1 + sup.allyDmg / 100);
+
+          const nonCritDmg = scaledByAtk * gemMult * addMult * evoMult * dmgIncMult * allBossMult * supMult;
+          const critMult = 2 + receipt.critDmgPct / 100;
+          const critDmg = nonCritDmg * critMult;
+          const multiCritDmg = critDmg * 1.5;
+
+          const totalCritRate = receipt.critRatePct + receipt.critResReducePct;
+          const multiCritRate = Math.max(0, totalCritRate - 100);
+
+          const fmt = (n) => Math.round(n).toLocaleString('ko-KR');
+          const cards = [
+            ['치명타 확률', `${Math.min(100, totalCritRate).toFixed(1)}%${multiCritRate > 0 ? ` (다중 ${multiCritRate.toFixed(1)}%)` : ''}`, 'gold'],
+            ['일반 데미지', fmt(nonCritDmg), ''],
+            ['치명타 데미지', fmt(critDmg), 'crit'],
+            ['다중(치치명타) 데미지', fmt(multiCritDmg), 'multi'],
+          ];
+          const kGrid = bEl('div', 'calc-kpi-grid');
+          for (const [k, v, cls] of cards) {
+            const box = bEl('div', `calc-kpi ${cls}`);
+            box.appendChild(bEl('span', 'beta-kv-k', k));
+            box.appendChild(bEl('strong', 'calc-kpi-val', v));
+            kGrid.appendChild(box);
+          }
+          resultArea.appendChild(kGrid);
+
+          const breakdown = bEl('div', 'calc-breakdown');
+          [
+            `최종 공격력: ${fmt(finalAtk)} (기준 ${fmt(pureAtk)} × 기본공증 ${(1 + receipt.baseAtkPct / 100).toFixed(2)} × 공증 ${(1 + (receipt.atkPct + sup.atkBuff) / 100).toFixed(2)})`,
+            `피해 배율: 보석 ×${gemMult.toFixed(2)} · 추피 ×${addMult.toFixed(2)} · 진피 ×${evoMult.toFixed(2)} · 적주피 ×${dmgIncMult.toFixed(2)}`,
+            `기타/서폿 배율: 기타 ×${allBossMult.toFixed(2)} · 서폿 ×${supMult.toFixed(2)} · 치피 ×${critMult.toFixed(2)}`,
+          ].forEach((line) => breakdown.appendChild(bEl('div', '', line)));
+          resultArea.appendChild(breakdown);
+        };
+
+        for (const [key, info] of Object.entries(supPresets)) {
+          const btn = bEl('button', `pill ${key === activeSupKey ? 'active' : ''}`, info.label);
+          btn.type = 'button';
+          btn.addEventListener('click', () => {
+            activeSupKey = key;
+            supRow.querySelectorAll('.pill').forEach((b) => b.classList.toggle('active', b === btn));
+            renderCalc();
+          });
+          supRow.appendChild(btn);
+        }
+        sel.addEventListener('change', renderCalc);
+        calcBox.appendChild(supRow);
+        calcBox.appendChild(supNote);
+        calcBox.appendChild(resultArea);
+        renderCalc();
+
+        split.appendChild(calcBox);
+        receiptCard.appendChild(split);
+        betaContent.appendChild(receiptCard);
       }
 
       // 8) 수집형 포인트

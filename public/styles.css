@@ -2209,3 +2209,275 @@ th {
   overflow: hidden;
   line-height: 1.35;
 }
+
+/* ==================== 아바타 3단 쇼케이스 ==================== */
+.avatar-showcase {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(240px, 1.15fr) minmax(230px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.avatar-slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.avatar-slot-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  cursor: help;
+}
+
+.avatar-slot-row.empty {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.avatar-mini-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1.5px solid var(--border);
+  background: #0d1118;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar-mini-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-mini-icon.empty-icon {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.avatar-slot-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.avatar-slot-type {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.avatar-slot-name {
+  font-size: 12px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avatar-slot-name.muted {
+  color: var(--muted);
+}
+
+.grade-text-전설 { color: #f9ae00; }
+.grade-text-영웅 { color: #ce43fc; }
+.grade-text-희귀 { color: #00b0fa; }
+.grade-text-유물 { color: #fa5d00; }
+.grade-text-고대 { color: #e3c79b; }
+
+.avatar-center-stage {
+  background: radial-gradient(circle at 50% 45%, rgba(60, 72, 100, 0.25), rgba(10, 13, 20, 0.9));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-height: 460px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 8px;
+}
+
+.avatar-full-img {
+  max-width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+}
+
+.avatar-dye-panel {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.avatar-dye-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.avatar-dye-empty {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dye-item-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dye-item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dye-part-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.dye-part-name {
+  width: 38px;
+  color: var(--muted);
+}
+
+.dye-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+
+.dye-hex-btn {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.dye-sheen {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ==================== 효과 영수증 & 스킬 데미지 계산기 ==================== */
+.receipt-split {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.9fr) minmax(300px, 1.1fr);
+  gap: 14px;
+}
+
+.receipt-box,
+.calc-box {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.receipt-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+
+.receipt-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  padding: 3px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
+}
+
+.receipt-k {
+  color: var(--text);
+}
+
+.receipt-v.blue { color: #7db4ff; }
+.receipt-v.red { color: #ff7c7c; }
+.receipt-v.green { color: #4cd495; }
+
+.calc-select {
+  width: 100%;
+  padding: 9px 10px;
+  font-size: 13px;
+}
+
+.calc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.calc-kpi {
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.calc-kpi.gold { border-color: rgba(240, 194, 107, 0.5); }
+.calc-kpi.crit { border-color: rgba(255, 140, 66, 0.55); }
+.calc-kpi.multi { border-color: rgba(242, 74, 114, 0.6); }
+
+.calc-kpi-val {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.calc-kpi.gold .calc-kpi-val { color: #ffd97d; }
+.calc-kpi.crit .calc-kpi-val { color: #ffaa63; }
+.calc-kpi.multi .calc-kpi-val { color: #ff6b8b; }
+
+.calc-breakdown {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: #0d1118;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.45;
+}
+
+@media (max-width: 900px) {
+  .avatar-showcase,
+  .receipt-split {
+    grid-template-columns: 1fr;
+  }
+}
