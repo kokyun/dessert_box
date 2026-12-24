@@ -183,6 +183,36 @@
       const okParts = Object.entries(meta).filter(([, m]) => m.status === 'ok').map(([k]) => k);
       betaMsg.textContent = `원정대 ${(rJson.siblings || []).length}명 · 응답된 API 섹션 ${okParts.length}개 (${okParts.join(', ')})`;
 
+      // 0) 원정대 (대표 캐릭 + 전체 원정대 캐릭터 선택 탭)
+      const siblingsList = Array.isArray(rJson.siblings)
+        ? [...rJson.siblings].sort((a, b) => parseNum(b.ItemAvgLevel) - parseNum(a.ItemAvgLevel))
+        : [];
+      if (siblingsList.length) {
+        const rosterCard = bEl('section', 'card');
+        tagSection(rosterCard, 'roster', `원정대 (${siblingsList.length})`);
+        rosterCard.appendChild(bEl('h3', 'card-title', `원정대 캐릭터 (${siblingsList.length}명) · 클릭 시 해당 캐릭터 조회`));
+        const rGrid = bEl('div', 'roster-grid');
+        for (const c of siblingsList) {
+          const isCurrent = c.CharacterName === target;
+          const card = bEl('div', `char-card ${isCurrent ? 'selected' : ''}`);
+          const top = bEl('div', 'char-card-top');
+          top.appendChild(bEl('div', 'char-name', `${isCurrent ? '★ ' : ''}${c.CharacterName}`));
+          top.appendChild(bEl('div', 'char-ilvl', c.ItemAvgLevel));
+          card.appendChild(top);
+          const metaRow = bEl('div', 'char-meta');
+          metaRow.appendChild(makeClassBadge(c.CharacterClassName, 16));
+          metaRow.appendChild(bEl('span', '', `${c.ServerName} · Lv.${c.CharacterLevel}`));
+          card.appendChild(metaRow);
+          card.addEventListener('click', () => {
+            activeBetaSubtab = 'profile';
+            loadBetaRoster(c.CharacterName);
+          });
+          rGrid.appendChild(card);
+        }
+        rosterCard.appendChild(rGrid);
+        betaContent.appendChild(rosterCard);
+      }
+
       // 1) 프로필
       if (d.profiles) {
         const p = d.profiles;
@@ -465,6 +495,94 @@
 
       // 6) 스킬 + DamageGem / HasteGem 통합
       if (Array.isArray(d.combatSkills) && d.combatSkills.length) {
+        const skillTypeLabel = (st) => {
+          if (st === 1) return '초각성 스킬';
+          if (st === 100) return '각성기';
+          if (st === 101) return '초각성기';
+          if (st === 102) return '특수';
+          return '';
+        };
+
+        const renderSkillSection = (title, list) => {
+          if (!list.length) return;
+          const sCard = bEl('section', 'card');
+          tagSection(sCard, 'skills', '스킬');
+          sCard.appendChild(bEl('h3', 'card-title', `${title} (${list.length}개)`));
+          const sGrid = bEl('div', 'grid-2');
+          for (const s of list) {
+            const box = bEl('div', 'item-card');
+            box.style.alignItems = 'flex-start';
+            const iconBox = bEl('div', 'icon-box');
+            if (s.Icon) {
+              const img = document.createElement('img');
+              img.src = s.Icon;
+              iconBox.appendChild(img);
+            }
+            iconBox.appendChild(bEl('span', 'icon-badge', `Lv.${s.Level}`));
+            box.appendChild(iconBox);
+            const body = bEl('div', 'item-body');
+            const nameLine = bEl('div', 'item-name');
+            nameLine.appendChild(document.createTextNode(s.Name + ' '));
+            const stLbl = skillTypeLabel(s.SkillType);
+            if (stLbl) nameLine.appendChild(bEl('span', 'badge gold', stLbl));
+            body.appendChild(nameLine);
+            if (s.Type) body.appendChild(bEl('div', 'item-type', s.Type));
+
+            const tripods = (s.Tripods || []).filter((t) => t.IsSelected);
+            if (tripods.length) {
+              const tWrap = bEl('div', 'skill-tripods');
+              for (const t of tripods) {
+                const chip = bEl('span', 'tripod-chip');
+                if (t.Icon) {
+                  const ti = document.createElement('img');
+                  ti.src = t.Icon;
+                  chip.appendChild(ti);
+                }
+                chip.appendChild(document.createTextNode(t.Name));
+                attachTip(chip, t.Name, t.Tooltip);
+                tWrap.appendChild(chip);
+              }
+              body.appendChild(tWrap);
+            }
+
+            const sGems = [];
+            if (s.DamageGem) sGems.push({ label: '피해', cls: 'gem-damage', gem: s.DamageGem });
+            if (s.HasteGem) sGems.push({ label: '가속', cls: 'gem-haste', gem: s.HasteGem });
+            if (sGems.length) {
+              const gWrap = bEl('div', 'skill-tripods');
+              for (const sg of sGems) {
+                const chip = bEl('span', `tripod-chip ${sg.cls}`);
+                if (sg.gem.Icon) {
+                  const gi = document.createElement('img');
+                  gi.src = sg.gem.Icon;
+                  chip.appendChild(gi);
+                }
+                chip.appendChild(document.createTextNode(`${sg.label} ${gemLvl(sg.gem.Level)}`));
+                attachTip(chip, `${sg.label} · ${sg.gem.Name}`, sg.gem.Tooltip);
+                gWrap.appendChild(chip);
+              }
+              body.appendChild(gWrap);
+            }
+            box.appendChild(body);
+            attachTip(box, s.Name, s.Tooltip);
+            sGrid.appendChild(box);
+          }
+          sCard.appendChild(sGrid);
+          betaContent.appendChild(sCard);
+        };
+
+        const normalActive = d.combatSkills.filter(
+          (s) => s.SkillType === 0 && (s.Level > 1 || s.DamageGem || s.HasteGem || (s.Tripods || []).some((t) => t.IsSelected))
+        );
+        const hyperSkills = d.combatSkills.filter((s) => s.SkillType === 1);
+        const awakenings = d.combatSkills.filter((s) => s.SkillType === 100 || s.SkillType === 101);
+        const specialSkills = d.combatSkills.filter((s) => s.SkillType === 102);
+
+        renderSkillSection('전투 스킬', normalActive);
+        renderSkillSection('초각성 스킬', hyperSkills);
+        renderSkillSection('각성기 · 초각성기', awakenings);
+        renderSkillSection('특수 스킬', specialSkills);
+
         const gems = [];
         for (const s of d.combatSkills) {
           if (s.DamageGem) gems.push({ slot: '피해', cls: 'gem-damage', skill: s.Name, gem: s.DamageGem });
@@ -871,7 +989,23 @@
         const calcBox = bEl('div', 'calc-box');
         calcBox.appendChild(bEl('div', 'receipt-title', '스킬 예상 데미지 & 1분 DPS 계산기'));
 
-        const skillCandidates = (Array.isArray(d.combatSkills) ? d.combatSkills : []).filter((s) => s.Level > 1 || s.DamageGem || s.HasteGem);
+        const skillTypeTag = (st) => {
+          if (st === 1) return '[초각성] ';
+          if (st === 100) return '[각성기] ';
+          if (st === 101) return '[초각성기] ';
+          if (st === 102) return '[특수] ';
+          return '';
+        };
+        const skillCandidates = (Array.isArray(d.combatSkills) ? d.combatSkills : []).filter(
+          (s) =>
+            s.Level > 1 ||
+            s.DamageGem ||
+            s.HasteGem ||
+            s.SkillType === 1 ||
+            s.SkillType === 100 ||
+            s.SkillType === 101 ||
+            s.SkillType === 102
+        );
         const defaultSkill = skillCandidates.find((s) => s.DamageGem) || skillCandidates[0];
 
         const supPresets = {
@@ -903,7 +1037,7 @@
           const opt = bEl(
             'option',
             '',
-            `${sk.Name} (Lv.${sk.Level}${sk.DamageGem ? ` · 피해 ${gemLvl(sk.DamageGem.Level)}` : ''}${sk.HasteGem ? ` · 가속 ${gemLvl(sk.HasteGem.Level)}` : ''})`
+            `${skillTypeTag(sk.SkillType)}${sk.Name} (Lv.${sk.Level}${sk.DamageGem ? ` · 피해 ${gemLvl(sk.DamageGem.Level)}` : ''}${sk.HasteGem ? ` · 가속 ${gemLvl(sk.HasteGem.Level)}` : ''})`
           );
           opt.value = sk.Name;
           if (sk === defaultSkill) opt.selected = true;
