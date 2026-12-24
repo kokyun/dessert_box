@@ -1021,14 +1021,42 @@
 
         const parseSkillBaseDmg = (skill) => {
           if (!skill?.Tooltip) return 0;
-          const clean = String(skill.Tooltip).replace(/<[^>]+>/g, ' ').replace(/,/g, '');
-          const m = clean.match(/(\d{4,})\s*의\s*피해를/);
-          return m ? Number(m[1]) : 0;
+          let body = '';
+          try {
+            const tip = JSON.parse(skill.Tooltip);
+            for (const v of Object.values(tip)) {
+              if (!v) continue;
+              if (v.type === 'SingleTextBox' || v.type === 'MultiTextBox' || v.type === 'TooltipGroup') {
+                const str = typeof v.value === 'string' ? v.value : JSON.stringify(v.value || '');
+                const clean = str.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                if (/[\d,]{4,}\s*의\s*(?:추가\s*)?피해/.test(clean)) {
+                  body = clean;
+                  break; // 현재 레벨 본문 박스만 사용
+                }
+              }
+            }
+          } catch {
+            body = String(skill.Tooltip).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+          }
+          if (!body) return 0;
+          const perfectMatch = body.match(/퍼펙트\s*존\s*성공\s*시\s*([\d,]{4,})\s*의\s*(?:추가\s*)?피해/);
+          if (perfectMatch) return parseNum(perfectMatch[1]);
+          let total = 0;
+          const rest = body.replace(/(\d+)\s*회[^.]{0,20}?각각\s*([\d,]{4,})\s*의\s*(?:추가\s*)?피해/g, (_, cnt, dmg) => {
+            total += Number(cnt) * parseNum(dmg);
+            return ' ';
+          });
+          for (const m of rest.matchAll(/([\d,]{4,})\s*의\s*(?:추가\s*)?피해/g)) {
+            total += parseNum(m[1]);
+          }
+          return total;
         };
 
         const parseSkillBaseCd = (skill) => {
           if (!skill?.Tooltip) return 15;
           const clean = String(skill.Tooltip).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+          const mmss = clean.match(/재사용\s*대기시간\s*(\d+)\s*분\s*([\d.]+)?\s*초?/);
+          if (mmss) return Number(mmss[1]) * 60 + Number(mmss[2] || 0);
           const m = clean.match(/재사용\s*대기시간\s*([\d.]+)\s*초/);
           return m ? Number(m[1]) : 15;
         };
@@ -1055,10 +1083,11 @@
           const swiftVal = statPts.신속 * 100;
           const swiftCdrPct = Math.min(40, swiftVal * 0.0215);
 
-          // 풀스택 미체크 시 아드레날린 공격력/치적 차감
+          // 풀스택 미체크 시 아드레날린 공격력/치적 차감, 일발필중 20스택은 로즈 블로섬 스킬에만 적용!
+          const isRoseSkill = /로즈\s*블로섬/.test(skill.Name || '');
           const adjAtkPct = receipt.atkPct - (!useFullStack ? adrenAtkPerStack * adrenMaxStacks : 0);
           const adjDmgIncPct = receipt.dmgIncPct - (!useArk ? arkStyleDmgInc : 0);
-          const roseStackMult = useArk && useFullStack && arkRose20StackBonus > 0 ? 1 + arkRose20StackBonus / 100 : 1;
+          const roseStackMult = useArk && useFullStack && isRoseSkill && arkRose20StackBonus > 0 ? 1 + arkRose20StackBonus / 100 : 1;
 
           const tripod = parseSkillTripodBonus(skill);
           const gemDmgPct = parseSkillGemDmg(skill);
