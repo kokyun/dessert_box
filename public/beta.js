@@ -1276,6 +1276,54 @@
             pCrit * pMulti * multiCritDmg;
           const dps1Min = (expectedHitDmg * castsPerMin) / 60;
 
+          const computeSkillMetrics = (targetSkill) => {
+            const isRose = /로즈\s*블로섬/.test(targetSkill.Name || '');
+            const tp = parseSkillTripodBonus(targetSkill);
+            const gDmgPct = parseSkillGemDmg(targetSkill);
+            const gCdrPct = parseSkillGemCdr(targetSkill);
+            const rawDmg = parseSkillBaseDmg(targetSkill);
+            const baseDmg = rawDmg > 0 ? rawDmg : 0;
+
+            const roseMult = useArk && useFullStack && isRose && arkRose20StackBonus > 0 ? 1 + arkRose20StackBonus / 100 : 1;
+            const scaled = baseDmg * (finalAtk / Math.max(pureAtk, 1));
+            const tpMult = 1 + tp.dmgPct / 100;
+            const gMult = 1 + gDmgPct / 100;
+            const dIncMult = (1 + adjDmgIncPct / 100) * roseMult;
+
+            const nc = scaled * tpMult * gMult * addMult * evoMult * dIncMult * allBossMult * supMult;
+            const cDmgPct = receipt.critDmgPct + tp.critDmgPct - (!useArk ? arkStyleCritDmg : 0);
+            const cMult = 2 + cDmgPct / 100;
+            const cDmg = nc * cMult;
+            const mcDmg = cDmg * 1.5;
+
+            const cRate = Math.max(0, receipt.critRatePct + receipt.critResReducePct + tp.critPct + deltaCritVal * 0.03578 - (!useArk ? arkStyleCrit : 0) - (!useFullStack ? 20 : 0));
+            const pC = Math.min(1, cRate / 100);
+            const mRate = Math.max(0, cRate - 100);
+            const pM = Math.min(1, mRate / 100);
+
+            const rCd = parseSkillBaseCd(targetSkill);
+            const pCdrMult = (1 - swiftCdrPct / 100) * (1 - gCdrPct / 100) * (1 - tp.cdrPct / 100);
+            const aPctCd = Math.max(1, rCd * pCdrMult - flatCd);
+            const effCd = Math.max(1, aPctCd / (1 + perSecCd));
+            const casts = 60 / effCd;
+            const expHit = (1 - pC) * nc + pC * (1 - pM) * cDmg + pC * pM * mcDmg;
+            const dps = (expHit * casts) / 60;
+            const total1Min = expHit * casts;
+            return { skill: targetSkill, dps, total1Min, effCd, casts, nc, cDmg, mcDmg, cRate, mRate, expHit };
+          };
+
+          // 전체 스킬 다 박힌다는 가정하에 1분 전체 DPS 계산
+          const allMetrics = skillCandidates
+            .map((sk) => computeSkillMetrics(sk))
+            .filter((m) => m.dps > 0)
+            .sort((a, b) => b.dps - a.dps);
+          const totalAllDps = allMetrics.reduce((sum, m) => sum + m.dps, 0);
+          const totalAll1Min = allMetrics.reduce((sum, m) => sum + m.total1Min, 0);
+          const topShareText = allMetrics
+            .slice(0, 5)
+            .map((m) => `${m.skill.Name} ${totalAllDps > 0 ? ((m.dps / totalAllDps) * 100).toFixed(0) : 0}%`)
+            .join(' · ');
+
           const fmt = (n) => Math.round(n).toLocaleString('ko-KR');
           const fmtKorDmg = (n) => {
             const v = Math.max(0, Math.round(n));
@@ -1295,8 +1343,10 @@
             ['일반 데미지', fmtKorDmg(nonCritDmg), ''],
             ['치명타 데미지', fmtKorDmg(critDmg), 'crit'],
             ['다중(치치명타) 데미지', fmtKorDmg(multiCritDmg), 'multi'],
-            ['1분 DPS (전부 적중)', fmtKorDmg(dps1Min), 'dps'],
+            ['선택 스킬 1분 DPS', fmtKorDmg(dps1Min), 'dps'],
             ['유효 쿨타임 / 1분 횟수', `${effectiveCd.toFixed(1)}초 / ${castsPerMin.toFixed(1)}회`, ''],
+            ['전 스킬 1분 전체 DPS', fmtKorDmg(totalAllDps), 'dps'],
+            ['전 스킬 1분 총 누적 딜', fmtKorDmg(totalAll1Min), 'gold'],
           ];
           const kGrid = bEl('div', 'calc-kpi-grid');
           for (const [k, v, cls] of cards) {
@@ -1313,6 +1363,7 @@
             `피해 배율: 트포 ×${tripodMult.toFixed(2)} · 보석 ×${gemMult.toFixed(2)} · 추피 ×${addMult.toFixed(2)} · 진피 ×${evoMult.toFixed(2)} · 적주피 ×${dmgIncMult.toFixed(2)}`,
             `특성/서폿: 특화 ×${specScale.toFixed(2)} · 기량 ×${dexScale.toFixed(2)} · 서폿 ×${supMult.toFixed(2)} · 치피 ×${critMult.toFixed(2)}`,
             `쿨타임: 기본 ${rawCd}s → 신속-${swiftCdrPct.toFixed(1)}% · 가속보석-${gemCdrPct.toFixed(1)}% · 트포-${tripod.cdrPct.toFixed(1)}% · 조건부-${flatCd}s · 지속-${perSecCd}s/s = ${effectiveCd.toFixed(2)}s`,
+            ...(topShareText ? [`1분 전체 DPS 기여도 TOP 5 (${allMetrics.length}개 스킬): ${topShareText}`] : []),
             ...(arkStyleNotes.length ? [`아크 패시브 감지: ${arkStyleNotes.join(', ')}`] : []),
           ].forEach((line) => breakdown.appendChild(bEl('div', '', line)));
           resultArea.appendChild(breakdown);
