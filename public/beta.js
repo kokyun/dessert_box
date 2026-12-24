@@ -1001,9 +1001,7 @@
             s.Level > 1 ||
             s.DamageGem ||
             s.HasteGem ||
-            s.SkillType === 1 ||
-            s.SkillType === 100 ||
-            s.SkillType === 101 ||
+            (s.Tripods || []).some((t) => t.IsSelected) ||
             s.SkillType === 102
         );
         const defaultSkill = skillCandidates.find((s) => s.DamageGem) || skillCandidates[0];
