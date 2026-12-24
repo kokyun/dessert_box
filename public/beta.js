@@ -842,11 +842,24 @@
           const multiCritRate = Math.max(0, totalCritRate - 100);
 
           const fmt = (n) => Math.round(n).toLocaleString('ko-KR');
+          const fmtKorDmg = (n) => {
+            const v = Math.max(0, Math.round(n));
+            const eok = Math.floor(v / 100000000);
+            const man = Math.floor((v % 100000000) / 10000);
+            const cheon = Math.floor((v % 10000) / 1000);
+            const rest = v % 1000;
+            const parts = [];
+            if (eok > 0) parts.push(`${eok.toLocaleString('ko-KR')}억`);
+            if (man > 0) parts.push(`${man.toLocaleString('ko-KR')}만`);
+            if (cheon > 0) parts.push(`${cheon}천`);
+            if (!parts.length) return `${rest}`;
+            return parts.join(' ');
+          };
           const cards = [
             ['치명타 확률', `${Math.min(100, totalCritRate).toFixed(1)}%${multiCritRate > 0 ? ` (다중 ${multiCritRate.toFixed(1)}%)` : ''}`, 'gold'],
-            ['일반 데미지', fmt(nonCritDmg), ''],
-            ['치명타 데미지', fmt(critDmg), 'crit'],
-            ['다중(치치명타) 데미지', fmt(multiCritDmg), 'multi'],
+            ['일반 데미지', fmtKorDmg(nonCritDmg), ''],
+            ['치명타 데미지', fmtKorDmg(critDmg), 'crit'],
+            ['다중(치치명타) 데미지', fmtKorDmg(multiCritDmg), 'multi'],
           ];
           const kGrid = bEl('div', 'calc-kpi-grid');
           for (const [k, v, cls] of cards) {
