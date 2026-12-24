@@ -2066,3 +2066,102 @@ th {
   color: var(--muted);
   line-height: 1.5;
 }
+
+/* ==================== 베타 강조 (전투력/템레벨 + 직업 마크) ==================== */
+.beta-profile-right {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.beta-profile-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.beta-char-name {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.beta-class-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+
+.beta-class-emblem {
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+.beta-power-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.beta-power-card {
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--border-strong);
+}
+
+.beta-power-card.ilvl {
+  background: linear-gradient(135deg, rgba(240, 194, 107, 0.18), rgba(240, 194, 107, 0.05));
+  border-color: rgba(240, 194, 107, 0.55);
+}
+
+.beta-power-card.cp {
+  background: linear-gradient(135deg, rgba(92, 225, 230, 0.18), rgba(106, 166, 255, 0.06));
+  border-color: rgba(92, 225, 230, 0.55);
+}
+
+.beta-power-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.beta-power-value {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.beta-power-card.ilvl .beta-power-value {
+  color: #ffd97d;
+}
+
+.beta-power-card.cp .beta-power-value {
+  color: #7ee8ff;
+}
+
+.beta-ilvl-hl {
+  font-weight: 800;
+  font-size: 14px;
+  color: #ffd97d;
+  white-space: nowrap;
+}
+
+.beta-cp-hl {
+  font-weight: 800;
+  font-size: 14px;
+  color: #7ee8ff;
+  white-space: nowrap;
+}
+
+.beta-cp-hl.muted {
+  color: var(--muted);
+  font-weight: 500;
+}

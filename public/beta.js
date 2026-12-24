@@ -1,5 +1,55 @@
 // ==================== 관리자 전용 베타 메뉴: 원정대(베타) & 레이드(베타) ====================
 (function () {
+  const EMBLEM_BASE = 'https://cdn-lostark.game.onstove.com/2018/obt/assets/images/common/thumb/emblem_';
+  const CLASS_EMBLEMS = {
+    워로드: 'warlord',
+    버서커: 'berserker',
+    디스트로이어: 'destroyer',
+    홀리나이트: 'holyknight',
+    슬레이어: 'berserker_female',
+    발키리: 'holyknight_female',
+    가디언나이트: 'dragon_knight',
+    배틀마스터: 'battle_master',
+    인파이터: 'infighter',
+    기공사: 'force_master',
+    창술사: 'lance_master',
+    스트라이커: 'battle_master_male',
+    브레이커: 'infighter_male',
+    데빌헌터: 'devil_hunter',
+    블래스터: 'blaster',
+    호크아이: 'hawk_eye',
+    스카우터: 'scouter',
+    건슬링어: 'devil_hunter_female',
+    바드: 'bard',
+    서머너: 'summoner',
+    아르카나: 'arcana',
+    소서리스: 'elemental_master',
+    차원술사: 'dimension_master',
+    블레이드: 'blade',
+    데모닉: 'demonic',
+    리퍼: 'reaper',
+    소울이터: 'soul_eater',
+    도화가: 'yinyangshi',
+    기상술사: 'weather_artist',
+    환수사: 'alchemist',
+  };
+
+  function makeClassBadge(className, size = 18) {
+    const wrap = bEl('span', 'beta-class-wrap');
+    const slug = CLASS_EMBLEMS[className];
+    if (slug) {
+      const img = document.createElement('img');
+      img.src = `${EMBLEM_BASE}${slug}.png`;
+      img.alt = className || '';
+      img.className = 'beta-class-emblem';
+      img.style.width = `${size}px`;
+      img.style.height = `${size}px`;
+      wrap.appendChild(img);
+    }
+    wrap.appendChild(document.createTextNode(className || '-'));
+    return wrap;
+  }
+
   function bEl(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -100,11 +150,27 @@
           img.className = 'beta-portrait';
           top.appendChild(img);
         }
+        const right = bEl('div', 'beta-profile-right');
+        const headLine = bEl('div', 'beta-profile-headline');
+        headLine.appendChild(bEl('strong', 'beta-char-name', p.CharacterName || '-'));
+        const clsPill = bEl('span', 'badge blue beta-class-pill');
+        clsPill.appendChild(makeClassBadge(p.CharacterClassName, 16));
+        headLine.appendChild(clsPill);
+        if (p.ServerName) headLine.appendChild(bEl('span', 'badge', p.ServerName));
+        right.appendChild(headLine);
+
+        // 아이템 레벨 & 전투력 강조 카드
+        const powerStrip = bEl('div', 'beta-power-strip');
+        const ilvlCard = bEl('div', 'beta-power-card ilvl');
+        ilvlCard.appendChild(bEl('span', 'beta-power-label', '아이템 레벨'));
+        ilvlCard.appendChild(bEl('strong', 'beta-power-value', p.ItemAvgLevel || '-'));
+        const cpCard = bEl('div', 'beta-power-card cp');
+        cpCard.appendChild(bEl('span', 'beta-power-label', '전투력'));
+        cpCard.appendChild(bEl('strong', 'beta-power-value', p.CombatPower || '미수신'));
+        powerStrip.append(ilvlCard, cpCard);
+        right.appendChild(powerStrip);
+
         const kv = makeKvGrid([
-          ['캐릭터명', p.CharacterName],
-          ['서버 / 직업', `${p.ServerName} · ${p.CharacterClassName}`],
-          ['아이템 레벨', p.ItemAvgLevel],
-          ['전투력', p.CombatPower],
           ['전투 레벨', p.CharacterLevel],
           ['원정대 레벨', p.ExpeditionLevel],
           ['명예 포인트', p.HonorPoint],
@@ -115,7 +181,8 @@
           ['장식(Symbol)', p.Decorations?.Symbol],
           ['엠블럼(Emblems)', Array.isArray(p.Decorations?.Emblems) ? p.Decorations.Emblems.join(', ') : p.Decorations?.Emblems],
         ]);
-        if (kv) top.appendChild(kv);
+        if (kv) right.appendChild(kv);
+        top.appendChild(right);
         card.appendChild(top);
 
         if (Array.isArray(p.Stats) && p.Stats.length) {
@@ -485,10 +552,12 @@
         else tdNick.textContent = c.nickname;
         tr.appendChild(tdNick);
         tr.appendChild(bEl('td', '', c.character_name));
-        tr.appendChild(bEl('td', '', c.character_class_name));
+        const tdCls = bEl('td');
+        tdCls.appendChild(makeClassBadge(c.character_class_name, 18));
+        tr.appendChild(tdCls);
         tr.appendChild(bEl('td', '', c.role === '서포터' ? '서폿' : '딜'));
-        tr.appendChild(bEl('td', '', c.item_avg_level));
-        tr.appendChild(bEl('td', '', c.combat_power || '미수신'));
+        tr.appendChild(bEl('td', 'beta-ilvl-hl', c.item_avg_level));
+        tr.appendChild(bEl('td', `beta-cp-hl ${c.combat_power ? '' : 'muted'}`, c.combat_power || '미수신'));
         tr.appendChild(bEl('td', '', `${runsMap.get(c.character_name) || 0}/2`));
         const best = RAID_CHECKS.find((chk) => qualifies(c, chk));
         tr.appendChild(bEl('td', '', best ? best.label : '컷 미달'));
