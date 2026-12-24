@@ -1175,6 +1175,8 @@
           if (!body) return 0;
           const perfectMatch = body.match(/퍼펙트\s*존\s*성공\s*시\s*([\d,]{4,})\s*의\s*(?:추가\s*)?피해/);
           if (perfectMatch) return parseNum(perfectMatch[1]);
+          const maxTotalMatch = body.match(/(?:총|최대)\s*([\d,]{4,})\s*의\s*(?:추가\s*)?피해/);
+          if (maxTotalMatch) return parseNum(maxTotalMatch[1]);
           let total = 0;
           const rest = body.replace(/(\d+)\s*회[^.]{0,20}?각각\s*([\d,]{4,})\s*의\s*(?:추가\s*)?피해/g, (_, cnt, dmg) => {
             total += Number(cnt) * parseNum(dmg);
@@ -1210,10 +1212,10 @@
             return;
           }
 
-          // 치명 / 특화 / 기량 / 신속 변화량 반영
+          // 치명 / 특화 / 기량 / 신속 변화량 반영 (기본 포인트일 때는 1.00 유지 — 인게임 툴팁 중복 반영 방지)
           const deltaCritVal = (statPts.치명 - basePts.치명) * 100;
-          const specScale = 1 + (statPts.특화 - basePts.특화) * 0.012; // 특화 1pt(100)당 약 +1.2% 참고 계수
-          const dexScale = 1 + statPts.기량 * 0.015; // 기량 1pt당 약 +1.5% 스킬 위력 참고 계수
+          const specScale = 1 + (statPts.특화 - basePts.특화) * 0.012;
+          const dexScale = 1 + (statPts.기량 - basePts.기량) * 0.015;
           const swiftVal = statPts.신속 * 100;
           const swiftCdrPct = Math.min(40, swiftVal * 0.0215);
 
@@ -1312,8 +1314,11 @@
             return { skill: targetSkill, dps, total1Min, effCd, casts, nc, cDmg, mcDmg, cRate, mRate, expHit };
           };
 
-          // 전체 스킬 다 박힌다는 가정하에 1분 전체 DPS 계산
-          const allMetrics = skillCandidates
+          // 전체 스킬(일반 활성 + 초각성 스킬 + 특수 스킬) 1분 전체 DPS — 각성기/초각성기는 중복 장착 불가·장쿨이므로 제외
+          const rotationSkills = skillCandidates.filter(
+            (sk) => sk.SkillType !== 100 && sk.SkillType !== 101 && (sk.Level > 1 || sk.DamageGem || sk.HasteGem || sk.SkillType === 102)
+          );
+          const allMetrics = rotationSkills
             .map((sk) => computeSkillMetrics(sk))
             .filter((m) => m.dps > 0)
             .sort((a, b) => b.dps - a.dps);
@@ -1363,7 +1368,7 @@
             `피해 배율: 트포 ×${tripodMult.toFixed(2)} · 보석 ×${gemMult.toFixed(2)} · 추피 ×${addMult.toFixed(2)} · 진피 ×${evoMult.toFixed(2)} · 적주피 ×${dmgIncMult.toFixed(2)}`,
             `특성/서폿: 특화 ×${specScale.toFixed(2)} · 기량 ×${dexScale.toFixed(2)} · 서폿 ×${supMult.toFixed(2)} · 치피 ×${critMult.toFixed(2)}`,
             `쿨타임: 기본 ${rawCd}s → 신속-${swiftCdrPct.toFixed(1)}% · 가속보석-${gemCdrPct.toFixed(1)}% · 트포-${tripod.cdrPct.toFixed(1)}% · 조건부-${flatCd}s · 지속-${perSecCd}s/s = ${effectiveCd.toFixed(2)}s`,
-            ...(topShareText ? [`1분 전체 DPS 기여도 TOP 5 (${allMetrics.length}개 스킬): ${topShareText}`] : []),
+            ...(topShareText ? [`1분 전체 DPS 기여도 TOP 5 (각성기/초각성기 제외 ${allMetrics.length}개 스킬): ${topShareText}`] : []),
             ...(arkStyleNotes.length ? [`아크 패시브 감지: ${arkStyleNotes.join(', ')}`] : []),
           ].forEach((line) => breakdown.appendChild(bEl('div', '', line)));
           resultArea.appendChild(breakdown);
