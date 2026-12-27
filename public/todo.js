@@ -99,6 +99,16 @@
             await saveTodo('__ROSTER__', t.key, cb.checked);
           });
           row.append(cb, tEl('span', 'todo-item-label', t.label));
+          if (t.guide) {
+            const help = tEl('span', 'todo-help-badge', '?');
+            help.setAttribute('data-guide', t.guide);
+            help.title = t.guide;
+            help.addEventListener('click', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            });
+            row.appendChild(help);
+          }
           if (t.tag) row.appendChild(tEl('span', 'todo-tag', t.tag));
           wrap.appendChild(row);
         }
@@ -161,20 +171,6 @@
           pipRow.appendChild(pip);
         }
         advWrap.appendChild(pipRow);
-
-        // 길드 출석 · 기부
-        const gRow = tEl('label', `todo-check-item ${c.guildDaily.is_done ? 'done' : ''}`);
-        gRow.style.marginTop = '6px';
-        const gCb = document.createElement('input');
-        gCb.type = 'checkbox';
-        gCb.checked = Boolean(c.guildDaily.is_done);
-        gCb.addEventListener('change', async () => {
-          c.guildDaily.is_done = gCb.checked;
-          gRow.classList.toggle('done', gCb.checked);
-          await saveTodo(c.character_name, c.guildDaily.key, gCb.checked);
-        });
-        gRow.append(gCb, tEl('span', '', c.guildDaily.label));
-        advWrap.appendChild(gRow);
         card.appendChild(advWrap);
 
         // 주간 콘텐츠: 가디언 프론티어 + 이번주 배정 레이드 (2회)

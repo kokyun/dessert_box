@@ -4,16 +4,41 @@ import { getLostArkWeekKey } from '../../lib/week.js';
 
 // 2026-12-23 로스트아크 2부 '신들의 전쟁' 업데이트 기준 일일 / 주간 숙제
 export const ROSTER_DAILY_TASKS = [
-  { key: 'winter_daily', label: '[이벤트] 눈사람 일일 퀘스트 3개', tag: '~3/17' },
-  { key: 'roulette_30m', label: '모험가 알림판 · 30분 접속 룰렛 (1P)', tag: '~1/20' },
-  { key: 'roulette_mission', label: '모험가 알림판 · 일일 미션 룰렛 (2P)', tag: '의뢰 3회 등' },
+  {
+    key: 'winter_daily',
+    label: '페이토 눈꽃 축제 · 일일 퀘스트',
+    tag: '~3/17',
+    guide:
+      '기간: 2026.12.23 ~ 2027.03.17 점검 전\n안내: [이벤트] 눈사람이 전하는 겨울 (원정대 1회)\n위치: 카다룸 제도 / 세이크리아 라사모아 / 해상 낙원 페이토 / 페르마타 / 페스티아 눈사람 NPC\n내용: 일일 퀘스트 완료 시 눈꽃 토큰 획득 → 이벤트 상점에서 마력핵·성장 재료 교환',
+  },
+  {
+    key: 'roulette_30m',
+    label: '겨울 눈꽃 페스타 룰렛 · 30분 접속 (1P)',
+    tag: '~1/20',
+    guide:
+      '기간: 2026.12.23 ~ 2027.01.20 점검 전 (수령 ~1/27)\n경로: 게임 내 [모험가 알림판] 이벤트 배너\n내용: 게임 플레이 30분 달성 시 1P 획득 (1P = 룰렛 1회, 하루 최대 3P)\n보상: 상품함 수령 + 누적 횟수 보너스 룰렛',
+  },
+  {
+    key: 'roulette_mission',
+    label: '겨울 눈꽃 페스타 룰렛 · 일일 미션 (2P)',
+    tag: '~1/20',
+    guide:
+      '기간: 2026.12.23 ~ 2027.01.20 점검 전 (수령 ~1/27)\n택 1 달성 시 2P 획득:\n• 모험가 의뢰 3회 완료 (아크 부스터 포함)\n• 월드 보스 클리어\n• 모험섬 보상 획득\n• 그림자 레이드 / 어비스 던전 1관문+ 돌파 (동료 모드 포함)',
+  },
+  { key: 'guild_daily', label: '길드 출석 · 기부', tag: '원정대' },
   { key: 'companion_dispatch', label: '동료 원정대 파견 정산 · 출발 (Alt+-)', tag: '상시' },
   { key: 'lifeskill', label: '생활의 기운 / 영지 파견', tag: '상시' },
 ];
 
 export const ROSTER_WEEKLY_TASKS = [
   { key: 'world_boss', label: '월드 보스 (세이크리아)', tag: '화·금·일 · 주1회' },
-  { key: 'golden_compass', label: '황금 나침반 보상 수령', tag: '수요일 이후 필수' },
+  {
+    key: 'golden_compass',
+    label: '황금 나침반 보상 수령',
+    tag: '수요일 이후 필수',
+    guide:
+      '지난주 누적 XP 보상을 수요일 초기화 이후 반드시 선택·수령 (미수령 시 소멸).\n수량은 지난주 마지막 접속 종료 시 착용 장비의 보상 전투력 기준!',
+  },
   { key: 'adventure_island', label: '모험섬 보상', tag: '주간' },
 ];
 
@@ -23,7 +48,6 @@ export const CHAR_DAILY_TASKS = [
   { key: 'adv_3', label: '3' },
   { key: 'adv_4', label: '4' },
   { key: 'adv_5', label: '5' },
-  { key: 'guild_daily', label: '길드 출석 · 기부' },
 ];
 
 export const CHAR_WEEKLY_TASKS = [
@@ -115,12 +139,6 @@ export async function onRequestGet({ env, request }) {
       is_done: Boolean(doneMap.get(`${dayKey}::${c.character_name}::adv_${n}`)),
     }));
 
-    const guildDaily = {
-      key: 'guild_daily',
-      label: '길드 출석 · 기부',
-      is_done: Boolean(doneMap.get(`${dayKey}::${c.character_name}::guild_daily`)),
-    };
-
     const weeklyTasks = CHAR_WEEKLY_TASKS.map((t) => ({
       ...t,
       scope: 'weekly',
@@ -136,7 +154,6 @@ export async function onRequestGet({ env, request }) {
       is_gold_top6: idx < 6,
       assignedRaids,
       advRequests,
-      guildDaily,
       weeklyTasks,
     };
   });
