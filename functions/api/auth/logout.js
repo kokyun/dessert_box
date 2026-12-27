@@ -1,8 +1,11 @@
-import { clearAdminCookie } from '../../../lib/auth.js';
+import { clearAdminCookie, clearSessionCookie, deleteUserSession } from '../../../lib/auth.js';
 
-export async function onRequestPost() {
-  return Response.json(
-    { ok: true, isAdmin: false },
-    { headers: { 'Set-Cookie': clearAdminCookie() } }
-  );
+export async function onRequestPost({ env, request }) {
+  try {
+    await deleteUserSession(env?.DB, request);
+  } catch {}
+  const headers = new Headers();
+  headers.append('Set-Cookie', clearAdminCookie());
+  headers.append('Set-Cookie', clearSessionCookie());
+  return Response.json({ ok: true, isAdmin: false, user: null }, { headers });
 }

@@ -23,12 +23,19 @@
 
         <div class="nav-links" role="tablist">
           <button class="nav-link active" data-view="party" role="tab">이번주 레이드 · 파티</button>
+          <button id="nav-todo" class="nav-link" data-view="todo" role="tab" hidden>오늘 할일</button>
           <button id="nav-raid-beta" class="nav-link" data-view="raid-beta" role="tab">캐릭터별 상황</button>
           <button class="nav-link" data-view="updates" role="tab">업데이트 내용</button>
           <button id="nav-roster-beta" class="nav-link" data-view="roster-beta" role="tab">원정대 조회</button>
         </div>
 
         <div class="topbar-right">
+          <button id="open-login-btn" class="btn-secondary" type="button" style="padding:5px 10px;font-size:12px;">로그인</button>
+          <button id="open-register-btn" class="btn-primary" type="button" style="padding:5px 10px;font-size:12px;">회원가입</button>
+          <span id="user-pill" class="status-pill gold-pill" hidden>
+            <span id="user-pill-name">회원</span>
+            <button id="user-logout-btn" class="admin-logout-btn" type="button">로그아웃</button>
+          </span>
           <span id="admin-pill" class="status-pill admin-pill" hidden>
             관리자
             <button id="logout-btn" class="admin-logout-btn" type="button">로그아웃</button>
@@ -108,6 +115,20 @@
 
           <div id="parties-list" class="parties-stack"></div>
         </section>
+      </section>
+
+      <!-- ==================== VIEW: 오늘 할일 (회원 전용) ==================== -->
+      <section id="view-todo" class="view-section">
+        <section class="card">
+          <div class="card-title">
+            <span>오늘 할일 · 내 원정대 체크리스트</span>
+            <div class="title-actions">
+              <button id="todo-sync-btn" class="btn-primary" type="button">↻ 내 원정대 최신화 (파티 실시간 반영)</button>
+            </div>
+          </div>
+          <p id="todo-msg" class="message">일일 숙제는 매일 오전 06:00 KST에 초기화되며, 배정된 이번주 레이드 클리어 체크와 연동됩니다.</p>
+        </section>
+        <div id="todo-content"></div>
       </section>
 
       <!-- ==================== VIEW 3: 업데이트 내용 (AI 밸런스 게시판) ==================== -->
@@ -296,6 +317,53 @@
       </div>
     </div>
 
+    <!-- 회원 로그인 / 회원가입 모달 (기간 한정 없는 자동로그인) -->
+    <div id="user-auth-modal" class="modal-backdrop" hidden>
+      <div class="modal-card login-modal-card">
+        <div class="modal-head">
+          <h3 id="user-auth-title">회원 로그인 (자동로그인 유지)</h3>
+          <button id="user-auth-close" class="icon-btn" type="button">×</button>
+        </div>
+        <div class="filter-pills" style="margin-bottom:12px;">
+          <button id="user-tab-login" class="pill active" type="button">로그인</button>
+          <button id="user-tab-register" class="pill" type="button">회원가입</button>
+        </div>
+        <form id="user-login-form" class="login-form">
+          <label>
+            <span>아이디</span>
+            <input id="u-login-id" type="text" autocomplete="username" required />
+          </label>
+          <label>
+            <span>비밀번호</span>
+            <input id="u-login-pw" type="password" autocomplete="current-password" required />
+          </label>
+          <p class="message" style="margin:0;font-size:12px;">※ 로그인 시 로그아웃 전까지 자동로그인(기간 한정 없음)이 유지됩니다.</p>
+          <p id="user-login-error" class="login-error"></p>
+          <button id="user-login-submit" type="submit" class="btn-primary">로그인</button>
+        </form>
+        <form id="user-register-form" class="login-form" hidden>
+          <label>
+            <span>아이디 (2~32자)</span>
+            <input id="reg-id" type="text" autocomplete="username" required />
+          </label>
+          <label>
+            <span>비밀번호 (4자 이상)</span>
+            <input id="reg-pw" type="password" autocomplete="new-password" required />
+          </label>
+          <label>
+            <span>본인 원정대 대표 캐릭터명</span>
+            <input id="reg-char" type="text" placeholder="예: 실험용거너쥐" required />
+          </label>
+          <label>
+            <span>표시 별명 (선택)</span>
+            <input id="reg-nick" type="text" placeholder="비워두면 기존 별명 또는 캐릭터명 사용" />
+          </label>
+          <p id="user-register-error" class="login-error"></p>
+          <button id="user-register-submit" type="submit" class="btn-primary">가입 및 원정대 등록</button>
+        </form>
+      </div>
+    </div>
+
     <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 
     <script src="/auth.js"></script>
@@ -303,5 +371,6 @@
     <script src="/party.js"></script>
     <script src="/ai.js"></script>
     <script src="/beta.js"></script>
+    <script src="/todo.js"></script>
   </body>
 </html>

@@ -1,9 +1,10 @@
-// ==================== 관리자 인증 (홈 로고 15회 클릭 트리거) ====================
+// ==================== 회원 인증 (무제한 자동로그인) + 관리자 숨김 로그인(로고 15회 클릭) ====================
 const REQUIRED_CLICKS = 15;
 const RESET_IDLE_MS = 5000;
 
 window.authState = {
   isAdmin: false,
+  user: null,
 };
 
 let logoClickCount = 0;
@@ -11,10 +12,27 @@ let logoClickTimer = null;
 
 function applyAdminUI() {
   const isAdmin = Boolean(window.authState.isAdmin);
+  const user = window.authState.user;
   document.body.classList.toggle('is-admin', isAdmin);
+  document.body.classList.toggle('is-member', Boolean(user));
 
   const adminPill = document.getElementById('admin-pill');
   if (adminPill) adminPill.hidden = !isAdmin;
+
+  const userPill = document.getElementById('user-pill');
+  const userPillName = document.getElementById('user-pill-name');
+  if (userPill) userPill.hidden = !user;
+  if (userPillName && user) {
+    userPillName.textContent = user.member_nickname || user.username;
+  }
+
+  const openLoginBtn = document.getElementById('open-login-btn');
+  const openRegisterBtn = document.getElementById('open-register-btn');
+  if (openLoginBtn) openLoginBtn.hidden = Boolean(user);
+  if (openRegisterBtn) openRegisterBtn.hidden = Boolean(user);
+
+  const navTodo = document.getElementById('nav-todo');
+  if (navTodo) navTodo.hidden = !user;
 
   const toggleAddMember = document.getElementById('toggle-add-member');
   if (toggleAddMember) toggleAddMember.hidden = !isAdmin;
@@ -42,7 +60,6 @@ function applyAdminUI() {
   if (typeof window.onRawAuthChanged === 'function') {
     window.onRawAuthChanged(isAdmin);
   }
-
   if (typeof window.onAuthChanged === 'function') {
     window.onAuthChanged(isAdmin);
   }
@@ -54,15 +71,22 @@ async function checkAuth() {
     if (res.ok) {
       const data = await res.json();
       window.authState.isAdmin = Boolean(data.isAdmin);
+      window.authState.user = data.user || null;
     } else {
       window.authState.isAdmin = false;
+      window.authState.user = null;
     }
   } catch {
     window.authState.isAdmin = false;
+    window.authState.user = null;
   }
   applyAdminUI();
+  if (window.authState.user && document.getElementById('view-todo')?.classList.contains('active')) {
+    window.renderTodosView?.();
+  }
 }
 
+// 관리자 숨김 로그인 모달 (로고 15회 클릭)
 function openLoginModal() {
   const modal = document.getElementById('login-modal');
   const errEl = document.getElementById('login-error');
@@ -79,6 +103,39 @@ function openLoginModal() {
 function closeLoginModal() {
   const modal = document.getElementById('login-modal');
   if (modal) modal.hidden = true;
+}
+
+// 일반 회원 로그인 / 회원가입 모달
+window.openUserAuthModal = function (mode = 'login') {
+  const modal = document.getElementById('user-auth-modal');
+  if (!modal) return;
+  switchUserAuthMode(mode);
+  modal.hidden = false;
+  setTimeout(() => {
+    const inp = mode === 'register' ? document.getElementById('reg-id') : document.getElementById('u-login-id');
+    inp?.focus();
+  }, 50);
+};
+
+function closeUserAuthModal() {
+  const modal = document.getElementById('user-auth-modal');
+  if (modal) modal.hidden = true;
+}
+
+function switchUserAuthMode(mode) {
+  const isReg = mode === 'register';
+  document.getElementById('user-tab-login')?.classList.toggle('active', !isReg);
+  document.getElementById('user-tab-register')?.classList.toggle('active', isReg);
+  const loginForm = document.getElementById('user-login-form');
+  const regForm = document.getElementById('user-register-form');
+  if (loginForm) loginForm.hidden = isReg;
+  if (regForm) regForm.hidden = !isReg;
+  const title = document.getElementById('user-auth-title');
+  if (title) title.textContent = isReg ? '회원가입 (원정대 연동)' : '회원 로그인 (자동로그인 유지)';
+  const lErr = document.getElementById('user-login-error');
+  const rErr = document.getElementById('user-register-error');
+  if (lErr) lErr.textContent = '';
+  if (rErr) rErr.textContent = '';
 }
 
 // 홈 로고 15번 클릭 (클릭 CSS 효과 없음)
@@ -103,6 +160,7 @@ const loginModal = document.getElementById('login-modal');
 const loginClose = document.getElementById('login-modal-close');
 const loginForm = document.getElementById('login-form');
 const logoutBtn = document.getElementById('logout-btn');
+const userLogoutBtn = document.getElementById('user-logout-btn');
 
 if (loginClose) loginClose.addEventListener('click', closeLoginModal);
 if (loginModal) {
@@ -133,9 +191,11 @@ if (loginForm) {
         errEl.textContent = data.error || '로그인에 실패했습니다.';
         return;
       }
-      window.authState.isAdmin = true;
+      window.authState.isAdmin = Boolean(data.isAdmin);
+      window.authState.user = data.user || null;
       applyAdminUI();
       closeLoginModal();
+      if (data.user && typeof window.openTodoView === 'function') window.openTodoView();
     } catch (err) {
       errEl.textContent = `오류: ${err.message}`;
     } finally {
@@ -144,15 +204,104 @@ if (loginForm) {
   });
 }
 
-if (logoutBtn) {
-  logoutBtn.addEventListener('click', async () => {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-    } finally {
-      window.authState.isAdmin = false;
-      applyAdminUI();
+async function doLogout() {
+  try {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+  } finally {
+    window.authState.isAdmin = false;
+    window.authState.user = null;
+    applyAdminUI();
+    if (document.getElementById('view-todo')?.classList.contains('active')) {
+      document.querySelector('.nav-link[data-view="party"]')?.click();
     }
+  }
+}
+
+if (logoutBtn) logoutBtn.addEventListener('click', doLogout);
+if (userLogoutBtn) userLogoutBtn.addEventListener('click', doLogout);
+
+// 회원 로그인/회원가입 버튼 & 모달 이벤트
+document.getElementById('open-login-btn')?.addEventListener('click', () => window.openUserAuthModal('login'));
+document.getElementById('open-register-btn')?.addEventListener('click', () => window.openUserAuthModal('register'));
+document.getElementById('user-auth-close')?.addEventListener('click', closeUserAuthModal);
+document.getElementById('user-tab-login')?.addEventListener('click', () => switchUserAuthMode('login'));
+document.getElementById('user-tab-register')?.addEventListener('click', () => switchUserAuthMode('register'));
+const userAuthModal = document.getElementById('user-auth-modal');
+if (userAuthModal) {
+  userAuthModal.addEventListener('click', (e) => {
+    if (e.target === userAuthModal) closeUserAuthModal();
   });
 }
+
+document.getElementById('user-login-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('u-login-id').value.trim();
+  const password = document.getElementById('u-login-pw').value;
+  const errEl = document.getElementById('user-login-error');
+  const btn = document.getElementById('user-login-submit');
+  errEl.textContent = '';
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ id, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      errEl.textContent = data.error || '로그인에 실패했습니다.';
+      return;
+    }
+    window.authState.isAdmin = Boolean(data.isAdmin);
+    window.authState.user = data.user || null;
+    applyAdminUI();
+    closeUserAuthModal();
+    if (data.user && typeof window.openTodoView === 'function') {
+      window.openTodoView();
+    }
+  } catch (err) {
+    errEl.textContent = `오류: ${err.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('user-register-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const username = document.getElementById('reg-id').value.trim();
+  const password = document.getElementById('reg-pw').value;
+  const characterName = document.getElementById('reg-char').value.trim();
+  const nickname = document.getElementById('reg-nick').value.trim();
+  const errEl = document.getElementById('user-register-error');
+  const btn = document.getElementById('user-register-submit');
+  errEl.textContent = '';
+  btn.disabled = true;
+  btn.textContent = '원정대 연동 중...';
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ username, password, characterName, nickname }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      errEl.textContent = data.error || '회원가입에 실패했습니다.';
+      return;
+    }
+    window.authState.isAdmin = false;
+    window.authState.user = data.user;
+    applyAdminUI();
+    closeUserAuthModal();
+    if (typeof loadPartyData === 'function') await loadPartyData();
+    if (typeof window.openTodoView === 'function') window.openTodoView();
+  } catch (err) {
+    errEl.textContent = `오류: ${err.message}`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '가입 및 원정대 등록';
+  }
+});
 
 checkAuth();
