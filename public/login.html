@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>간식창고 · 로그인</title>
+    <link rel="icon" type="image/png" href="/assets/favicon.png" />
+    <link rel="apple-touch-icon" href="/assets/favicon.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="auth-page-body">
+    <div class="bg-glow"></div>
+
+    <main class="auth-page-wrap">
+      <section class="auth-page-card">
+        <div class="auth-brand">
+          <img src="/assets/logo.png?v=3" alt="간식창고 로고" class="auth-brand-logo" />
+          <h1>간식창고</h1>
+          <p class="subtitle">우리 파티 레이드 매칭 &amp; 원정대</p>
+        </div>
+
+        <h2 class="auth-page-title">로그인</h2>
+
+        <form id="page-login-form" class="login-form">
+          <label>
+            <span>아이디</span>
+            <input id="page-login-id" type="text" autocomplete="username" placeholder="아이디 입력" required autofocus />
+          </label>
+          <label>
+            <span>비밀번호</span>
+            <input id="page-login-pw" type="password" autocomplete="current-password" placeholder="비밀번호 입력" required />
+          </label>
+          <p class="auth-note">※ 로그인 시 로그아웃 전까지 자동로그인(기간 한정 없음)이 유지됩니다.</p>
+          <p id="page-login-error" class="login-error"></p>
+          <button id="page-login-submit" type="submit" class="btn-primary auth-submit-btn">로그인</button>
+        </form>
+
+        <div class="auth-switch-row">
+          <span>아직 계정이 없으신가요?</span>
+          <a href="/register.html" class="auth-switch-link">회원가입</a>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (async function () {
+        try {
+          const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.user || data.isAdmin) {
+              window.location.replace('/');
+              return;
+            }
+          }
+        } catch {}
+
+        const form = document.getElementById('page-login-form');
+        const errEl = document.getElementById('page-login-error');
+        const btn = document.getElementById('page-login-submit');
+
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const id = document.getElementById('page-login-id').value.trim();
+          const password = document.getElementById('page-login-pw').value;
+          errEl.textContent = '';
+          btn.disabled = true;
+          btn.textContent = '로그인 중...';
+          try {
+            const res = await fetch('/api/auth/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({ id, password }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              errEl.textContent = data.error || '로그인에 실패했습니다.';
+              return;
+            }
+            window.location.replace('/');
+          } catch (err) {
+            errEl.textContent = '오류: ' + err.message;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = '로그인';
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

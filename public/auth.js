@@ -80,6 +80,14 @@ async function checkAuth() {
     window.authState.isAdmin = false;
     window.authState.user = null;
   }
+
+  // 사이트 접근 시 무조건 로그인 필요 → 미로그인 시 전용 로그인 페이지(/login.html)로 리다이렉트
+  if (!window.authState.user && !window.authState.isAdmin) {
+    window.location.replace('/login.html');
+    return;
+  }
+
+  document.body.classList.remove('auth-pending');
   applyAdminUI();
   if (window.authState.user && document.getElementById('view-todo')?.classList.contains('active')) {
     window.renderTodosView?.();
@@ -210,19 +218,20 @@ async function doLogout() {
   } finally {
     window.authState.isAdmin = false;
     window.authState.user = null;
-    applyAdminUI();
-    if (document.getElementById('view-todo')?.classList.contains('active')) {
-      document.querySelector('.nav-link[data-view="party"]')?.click();
-    }
+    window.location.replace('/login.html');
   }
 }
 
 if (logoutBtn) logoutBtn.addEventListener('click', doLogout);
 if (userLogoutBtn) userLogoutBtn.addEventListener('click', doLogout);
 
-// 회원 로그인/회원가입 버튼 & 모달 이벤트
-document.getElementById('open-login-btn')?.addEventListener('click', () => window.openUserAuthModal('login'));
-document.getElementById('open-register-btn')?.addEventListener('click', () => window.openUserAuthModal('register'));
+// 상단 로그인/회원가입 버튼은 전용 페이지로 이동
+document.getElementById('open-login-btn')?.addEventListener('click', () => {
+  window.location.href = '/login.html';
+});
+document.getElementById('open-register-btn')?.addEventListener('click', () => {
+  window.location.href = '/register.html';
+});
 document.getElementById('user-auth-close')?.addEventListener('click', closeUserAuthModal);
 document.getElementById('user-tab-login')?.addEventListener('click', () => switchUserAuthMode('login'));
 document.getElementById('user-tab-register')?.addEventListener('click', () => switchUserAuthMode('register'));

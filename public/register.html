@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>간식창고 · 회원가입</title>
+    <link rel="icon" type="image/png" href="/assets/favicon.png" />
+    <link rel="apple-touch-icon" href="/assets/favicon.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="auth-page-body">
+    <div class="bg-glow"></div>
+
+    <main class="auth-page-wrap">
+      <section class="auth-page-card">
+        <div class="auth-brand">
+          <img src="/assets/logo.png?v=3" alt="간식창고 로고" class="auth-brand-logo" />
+          <h1>간식창고</h1>
+          <p class="subtitle">원정대 연동 회원가입</p>
+        </div>
+
+        <h2 class="auth-page-title">회원가입</h2>
+
+        <form id="page-register-form" class="login-form">
+          <label>
+            <span>아이디 (2~32자)</span>
+            <input id="page-reg-id" type="text" autocomplete="username" placeholder="사용할 아이디" required autofocus />
+          </label>
+          <label>
+            <span>비밀번호 (4자 이상)</span>
+            <input id="page-reg-pw" type="password" autocomplete="new-password" placeholder="비밀번호 입력" required />
+          </label>
+          <label>
+            <span>본인 원정대 대표 캐릭터명</span>
+            <input id="page-reg-char" type="text" placeholder="예: 실험용거너쥐" required />
+          </label>
+          <label>
+            <span>표시 별명 (선택)</span>
+            <input id="page-reg-nick" type="text" placeholder="비워두면 기존 별명 또는 캐릭터명 사용" />
+          </label>
+          <p class="auth-note">※ 가입 즉시 본인 원정대가 연동되고 자동로그인이 유지됩니다.</p>
+          <p id="page-reg-error" class="login-error"></p>
+          <button id="page-reg-submit" type="submit" class="btn-primary auth-submit-btn">가입 및 원정대 등록</button>
+        </form>
+
+        <div class="auth-switch-row">
+          <span>이미 계정이 있으신가요?</span>
+          <a href="/login.html" class="auth-switch-link">로그인으로 돌아가기</a>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (async function () {
+        try {
+          const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.user || data.isAdmin) {
+              window.location.replace('/');
+              return;
+            }
+          }
+        } catch {}
+
+        const form = document.getElementById('page-register-form');
+        const errEl = document.getElementById('page-reg-error');
+        const btn = document.getElementById('page-reg-submit');
+
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const username = document.getElementById('page-reg-id').value.trim();
+          const password = document.getElementById('page-reg-pw').value;
+          const characterName = document.getElementById('page-reg-char').value.trim();
+          const nickname = document.getElementById('page-reg-nick').value.trim();
+          errEl.textContent = '';
+          btn.disabled = true;
+          btn.textContent = '원정대 연동 중...';
+          try {
+            const res = await fetch('/api/auth/register', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({ username, password, characterName, nickname }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              errEl.textContent = data.error || '회원가입에 실패했습니다.';
+              return;
+            }
+            window.location.replace('/');
+          } catch (err) {
+            errEl.textContent = '오류: ' + err.message;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = '가입 및 원정대 등록';
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
