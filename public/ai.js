@@ -36,6 +36,29 @@ async function renderAiPartyResponse(data) {
   aiPartyResult.appendChild(replyEl);
 
   const list = Array.isArray(data.partiesToCreate) ? data.partiesToCreate : [];
+  if (Array.isArray(data.logs) && data.logs.length) {
+    const details = document.createElement('details');
+    details.style.margin = '8px 0';
+    details.open = list.length === 0;
+    const sum = aEl('summary', '', `자동 편성 진단 로그 (${data.logs.length}줄)`);
+    sum.style.cursor = 'pointer';
+    sum.style.fontWeight = '700';
+    sum.style.fontSize = '12.5px';
+    sum.style.color = '#f5c56b';
+    details.appendChild(sum);
+    const pre = aEl('pre', '', data.logs.join('\n'));
+    pre.style.margin = '6px 0 0';
+    pre.style.padding = '10px 12px';
+    pre.style.borderRadius = '8px';
+    pre.style.background = 'rgba(0,0,0,0.35)';
+    pre.style.border = '1px solid rgba(255,255,255,0.1)';
+    pre.style.fontSize = '12px';
+    pre.style.lineHeight = '1.5';
+    pre.style.whiteSpace = 'pre-wrap';
+    pre.style.overflowX = 'auto';
+    details.appendChild(pre);
+    aiPartyResult.appendChild(details);
+  }
   if (list.length) {
     for (const p of list) {
       const box = aEl('div', 'ai-preview-party');

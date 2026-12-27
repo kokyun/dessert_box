@@ -67,7 +67,7 @@ async function handlePartyAutoAll(db, body) {
   const inactiveNicknames = members.filter((m) => m.is_active === false).map((m) => m.nickname);
   const fromBody = Array.isArray(body.excludeNicknames) ? body.excludeNicknames : [];
   const excludeNicknames = [...new Set([...inactiveNicknames, ...fromBody])];
-  const { partiesToCreate, notes } = generateAllPossibleParties(members, parties, { excludeNicknames });
+  const { partiesToCreate, notes, logs } = generateAllPossibleParties(members, parties, { excludeNicknames });
   const excludeText = excludeNicknames.length ? `\n제외된 원정대: ${excludeNicknames.join(', ')}` : '';
   const reply = partiesToCreate.length
     ? `기존 ${parties.length}개 파티와 겹치지 않게 가능한 모든 풀파티 ${partiesToCreate.length}개를 편성했습니다.${excludeText}\n(Lv/전투력 컷 · 1원정대 6캐릭 · 캐릭당 주 2회 · 같은 던전 불가 · 동일 원정대 배제 · 딜3/서폿1 · 스커-워로드 시너지 적용)`
@@ -79,6 +79,7 @@ async function handlePartyAutoAll(db, body) {
     reply,
     partiesToCreate,
     notes,
+    logs,
   });
 }
 
