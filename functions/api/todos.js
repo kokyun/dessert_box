@@ -1,6 +1,6 @@
 import { getCurrentUser } from '../../lib/auth.js';
 import { listMembersWithCharacters, listPartiesByWeek, requireDb } from '../../lib/store.js';
-import { getWeekKey } from '../../lib/week.js';
+import { getLostArkWeekKey } from '../../lib/week.js';
 
 export const DAILY_TASKS = [
   { key: 'chaos', label: '쿠르잔 전선 / 카던' },
@@ -30,7 +30,7 @@ export async function onRequestGet({ env, request }) {
   }
 
   const dayKey = getKstDayKey();
-  const weekKey = getWeekKey();
+  const weekKey = getLostArkWeekKey();
   const members = await listMembersWithCharacters(db);
   const member = members.find((m) => m.id === user.member_id) || null;
   const parties = await listPartiesByWeek(db, weekKey);
