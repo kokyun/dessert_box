@@ -2695,3 +2695,79 @@ body.auth-page-body {
 .auth-switch-link:hover {
   text-decoration: underline;
 }
+
+/* ==================== 회원가입 원정대 검색 모달 ==================== */
+.reg-roster-picker {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.reg-roster-display {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reg-roster-display.selected {
+  border-color: rgba(245, 197, 107, 0.55);
+  color: var(--gold, #f5c56b);
+  font-weight: 700;
+}
+.reg-roster-modal-card {
+  width: min(560px, 94vw);
+}
+.reg-roster-results {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.reg-pick-top-btn {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.reg-roster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.reg-roster-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.reg-roster-item:hover {
+  border-color: rgba(245, 197, 107, 0.5);
+  background: rgba(245, 197, 107, 0.08);
+}
+.reg-roster-item-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.reg-roster-item-left span {
+  font-size: 12px;
+}

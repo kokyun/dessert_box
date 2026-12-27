@@ -30,10 +30,16 @@
             <span>비밀번호 (4자 이상)</span>
             <input id="page-reg-pw" type="password" autocomplete="new-password" placeholder="비밀번호 입력" required />
           </label>
+
           <label>
-            <span>본인 원정대 대표 캐릭터명</span>
-            <input id="page-reg-char" type="text" placeholder="예: 실험용거너쥐" required />
+            <span>본인 원정대 선택</span>
+            <div class="reg-roster-picker">
+              <input id="page-reg-char" type="hidden" required />
+              <div id="page-reg-char-display" class="reg-roster-display muted">원정대를 검색해 선택하세요</div>
+              <button id="open-roster-modal-btn" type="button" class="btn-secondary">원정대 검색</button>
+            </div>
           </label>
+
           <label>
             <span>표시 별명 (선택)</span>
             <input id="page-reg-nick" type="text" placeholder="비워두면 기존 별명 또는 캐릭터명 사용" />
@@ -49,6 +55,27 @@
         </div>
       </section>
     </main>
+
+    <!-- 원정대 검색 · 선택 모달 -->
+    <div id="reg-roster-modal" class="modal-backdrop" hidden>
+      <div class="modal-card reg-roster-modal-card">
+        <div class="modal-head">
+          <h3>원정대 검색 및 선택</h3>
+          <button id="reg-roster-close" class="icon-btn" type="button">×</button>
+        </div>
+        <form id="reg-roster-search-form" class="search-form">
+          <input
+            id="reg-roster-search-input"
+            type="text"
+            placeholder="아무 캐릭터명 입력 (예: 실험용거너쥐)"
+            required
+          />
+          <button id="reg-roster-search-btn" type="submit">검색</button>
+        </form>
+        <p id="reg-roster-msg" class="message">캐릭터명을 입력해 원정대 목록을 불러온 뒤 대표 캐릭터를 선택하세요.</p>
+        <div id="reg-roster-results" class="reg-roster-results"></div>
+      </div>
+    </div>
 
     <script>
       (async function () {
@@ -66,14 +93,120 @@
         const form = document.getElementById('page-register-form');
         const errEl = document.getElementById('page-reg-error');
         const btn = document.getElementById('page-reg-submit');
+        const charHidden = document.getElementById('page-reg-char');
+        const charDisplay = document.getElementById('page-reg-char-display');
+
+        // 원정대 검색 모달
+        const modal = document.getElementById('reg-roster-modal');
+        const openBtn = document.getElementById('open-roster-modal-btn');
+        const closeBtn = document.getElementById('reg-roster-close');
+        const searchForm = document.getElementById('reg-roster-search-form');
+        const searchInput = document.getElementById('reg-roster-search-input');
+        const searchBtn = document.getElementById('reg-roster-search-btn');
+        const msgEl = document.getElementById('reg-roster-msg');
+        const resultsEl = document.getElementById('reg-roster-results');
+
+        const parseIlvl = (v) => parseFloat(String(v || '0').replace(/,/g, '')) || 0;
+
+        function openModal() {
+          modal.hidden = false;
+          setTimeout(() => searchInput.focus(), 50);
+        }
+        function closeModal() {
+          modal.hidden = true;
+        }
+
+        openBtn.addEventListener('click', openModal);
+        charDisplay.addEventListener('click', openModal);
+        closeBtn.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal();
+        });
+
+        function selectCharacter(charName, totalCount, ilvl, clsName) {
+          charHidden.value = charName;
+          charDisplay.textContent = `${charName} (${clsName} · Lv.${ilvl} / 총 ${totalCount}명)`;
+          charDisplay.classList.remove('muted');
+          charDisplay.classList.add('selected');
+          errEl.textContent = '';
+          closeModal();
+        }
+
+        searchForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const q = searchInput.value.trim();
+          if (!q) return;
+          resultsEl.innerHTML = '';
+          msgEl.textContent = `'${q}' 원정대 검색 중...`;
+          searchBtn.disabled = true;
+          try {
+            const res = await fetch('/api/roster/' + encodeURIComponent(q));
+            const data = await res.json();
+            if (!res.ok || !Array.isArray(data.siblings) || !data.siblings.length) {
+              msgEl.textContent = data.error || '원정대 정보를 찾을 수 없습니다.';
+              return;
+            }
+            const siblings = [...data.siblings].sort((a, b) => parseIlvl(b.ItemAvgLevel) - parseIlvl(a.ItemAvgLevel));
+            msgEl.textContent = `총 ${siblings.length}명 검색됨 — 대표 캐릭터로 사용할 항목을 클릭하세요.`;
+
+            const top = siblings[0];
+            const topBtn = document.createElement('button');
+            topBtn.type = 'button';
+            topBtn.className = 'btn-primary reg-pick-top-btn';
+            topBtn.textContent = `최고 레벨로 바로 선택: ${top.CharacterName} (${top.CharacterClassName} · Lv.${top.ItemAvgLevel})`;
+            topBtn.addEventListener('click', () =>
+              selectCharacter(top.CharacterName, siblings.length, top.ItemAvgLevel, top.CharacterClassName)
+            );
+            resultsEl.appendChild(topBtn);
+
+            const list = document.createElement('div');
+            list.className = 'reg-roster-list';
+            for (const c of siblings) {
+              const row = document.createElement('button');
+              row.type = 'button';
+              row.className = 'reg-roster-item';
+
+              const left = document.createElement('div');
+              left.className = 'reg-roster-item-left';
+              const nm = document.createElement('strong');
+              nm.textContent = c.CharacterName;
+              const sub = document.createElement('span');
+              sub.className = 'muted';
+              sub.textContent = `${c.CharacterClassName} · ${c.ServerName}`;
+              left.append(nm, sub);
+
+              const right = document.createElement('span');
+              right.className = 'badge gold';
+              right.textContent = `Lv.${c.ItemAvgLevel}`;
+
+              row.append(left, right);
+              row.addEventListener('click', () =>
+                selectCharacter(c.CharacterName, siblings.length, c.ItemAvgLevel, c.CharacterClassName)
+              );
+              list.appendChild(row);
+            }
+            resultsEl.appendChild(list);
+          } catch (err) {
+            msgEl.textContent = '검색 오류: ' + err.message;
+          } finally {
+            searchBtn.disabled = false;
+          }
+        });
 
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const username = document.getElementById('page-reg-id').value.trim();
           const password = document.getElementById('page-reg-pw').value;
-          const characterName = document.getElementById('page-reg-char').value.trim();
+          const characterName = charHidden.value.trim();
           const nickname = document.getElementById('page-reg-nick').value.trim();
           errEl.textContent = '';
+
+          if (!characterName) {
+            errEl.textContent = '먼저 [원정대 검색] 버튼으로 본인 원정대를 선택해 주세요.';
+            openModal();
+            return;
+          }
+
           btn.disabled = true;
           btn.textContent = '원정대 연동 중...';
           try {
