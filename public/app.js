@@ -1015,19 +1015,68 @@ function renderRaw() {
   panel.appendChild(jsonCard);
 }
 
-// 상위 내비게이션 전환 (이번주 레이드·파티 <-> 원정대 조회)
-function switchView(viewName) {
+// 상위 내비게이션 전환 + 브라우저 History API 라우터 (새로고침 시 현재 메뉴 유지)
+const VIEW_ROUTES = {
+  party: '/',
+  todo: '/todo',
+  'raid-beta': '/characters',
+  updates: '/updates',
+  'roster-beta': '/roster',
+};
+
+const ROUTE_TO_VIEW = Object.fromEntries(
+  Object.entries(VIEW_ROUTES).map(([view, path]) => [path, view])
+);
+
+function getViewFromPath(pathname) {
+  const clean = String(pathname || '/').replace(/\/+$/, '') || '/';
+  return ROUTE_TO_VIEW[clean] || 'party';
+}
+
+function switchView(viewName, opts = {}) {
+  const { push = true, replace = false } = opts;
   document.querySelectorAll('.nav-link').forEach((b) => {
     b.classList.toggle('active', b.dataset.view === viewName);
   });
   document.querySelectorAll('.view-section').forEach((s) => {
     s.classList.toggle('active', s.id === `view-${viewName}`);
   });
+  const targetPath = VIEW_ROUTES[viewName] || '/';
+  const currentPath = String(window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  if (push && currentPath !== targetPath) {
+    window.history.pushState({ view: viewName }, '', targetPath);
+  } else if (replace && currentPath !== targetPath) {
+    window.history.replaceState({ view: viewName }, '', targetPath);
+  }
 }
 
+window.switchView = switchView;
+
+let suppressRoutePush = false;
 document.querySelectorAll('.nav-link').forEach((btn) => {
-  btn.addEventListener('click', () => switchView(btn.dataset.view));
+  btn.addEventListener('click', () => {
+    switchView(btn.dataset.view, { push: !suppressRoutePush });
+  });
 });
+
+function syncRouteFromLocation() {
+  const targetView = getViewFromPath(window.location.pathname);
+  const btn = document.querySelector(`.nav-link[data-view="${targetView}"]`);
+  if (btn && targetView !== 'party') {
+    suppressRoutePush = true;
+    try {
+      btn.click();
+    } finally {
+      suppressRoutePush = false;
+    }
+  } else {
+    switchView(targetView, { push: false });
+  }
+}
+
+window.addEventListener('popstate', syncRouteFromLocation);
+// 모든 탭 스크립트(party/ai/beta/todo)의 click 리스너가 등록된 뒤 현재 경로 복원
+setTimeout(syncRouteFromLocation, 0);
 
 window.openRosterView = function (characterName) {
   switchView('roster');

@@ -2215,8 +2215,11 @@
 
   // 상단 내비 연동 및 외부 진입점 연결
   window.openRosterView = function (characterName) {
-    document.querySelectorAll('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === 'roster-beta'));
-    document.querySelectorAll('.view-section').forEach((s) => s.classList.toggle('active', s.id === 'view-roster-beta'));
+    if (typeof window.switchView === 'function') window.switchView('roster-beta');
+    else {
+      document.querySelectorAll('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === 'roster-beta'));
+      document.querySelectorAll('.view-section').forEach((s) => s.classList.toggle('active', s.id === 'view-roster-beta'));
+    }
     betaLoadedOnce = true;
     loadBetaRoster(characterName || betaInput.value || '실험용거너쥐');
   };

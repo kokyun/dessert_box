@@ -265,8 +265,11 @@
 
   window.renderTodosView = renderTodos;
   window.openTodoView = function () {
-    document.querySelectorAll('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === 'todo'));
-    document.querySelectorAll('.view-section').forEach((s) => s.classList.toggle('active', s.id === 'view-todo'));
+    if (typeof window.switchView === 'function') window.switchView('todo');
+    else {
+      document.querySelectorAll('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === 'todo'));
+      document.querySelectorAll('.view-section').forEach((s) => s.classList.toggle('active', s.id === 'view-todo'));
+    }
     renderTodos();
   };
 
