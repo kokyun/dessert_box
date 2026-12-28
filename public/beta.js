@@ -363,6 +363,32 @@
     const isCompactNow = () => betaCharDeck.classList.contains('is-compact');
     const getCardStepPx = () => (isCompactNow() ? 166 : 214);
 
+    // 각 카드와 캐러셀 정중앙 거리 기준으로 실시간 scale / opacity 보간
+    const updateCardDepth = (trackOffsetPx = 0, animate = false) => {
+      if (prefersReducedMotion()) return;
+      const cards = stage.querySelectorAll('.beta-deck-card');
+      const stepPx = getCardStepPx();
+      const maxScale = isCompactNow() ? 1.06 : 1.5;
+      const minScale = isCompactNow() ? 0.94 : 0.92;
+      const nCards = cards.length;
+      const centerSlot = Math.floor(nCards / 2);
+
+      cards.forEach((card, i) => {
+        const baseOffset = (i - centerSlot) * stepPx;
+        const distPx = Math.abs(baseOffset + trackOffsetPx);
+        const norm1 = Math.min(1, distPx / stepPx);
+        const norm2 = Math.min(1, distPx / (stepPx * 2));
+        const scale = Math.max(minScale, maxScale - (maxScale - 1.0) * norm1);
+        const opacity = 1 - 0.5 * norm2;
+        card.style.transition = animate
+          ? 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease'
+          : 'none';
+        card.style.transform = `scale(${scale.toFixed(3)})`;
+        card.style.opacity = opacity.toFixed(3);
+        card.style.zIndex = String(Math.round((1 - norm2) * 10));
+      });
+    };
+
     viewport.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       if (snapTimer) {
@@ -383,8 +409,9 @@
       dragDx = e.clientX - dragStartX;
       if (Math.abs(dragDx) > 8) movedDuringDrag = true;
       if (!prefersReducedMotion()) {
-        // 드래그 거리에 따라 트랙이 손/마우스를 실시간으로 따라옴
+        // 드래그 거리에 따라 트랙 이동 + 중앙에 가까워질수록 실시간 확대/선명화
         stage.style.transform = `translateX(${dragDx}px)`;
+        updateCardDepth(dragDx, false);
       }
     });
     const endDrag = (e) => {
@@ -407,21 +434,28 @@
         return;
       }
 
-      // 놓으면 가장 가까운 카드가 정중앙에 오도록 스냅 애니메이션
+      // 놓으면 가장 가까운 카드가 정중앙에 오도록 스냅 + 확대/축소 보간 애니메이션
       stage.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
       stage.style.transform = `translateX(${-delta * stepPx}px)`;
+      updateCardDepth(-delta * stepPx, true);
 
       if (delta !== 0) {
         snapTimer = setTimeout(() => {
           snapTimer = null;
           stepCharacter(delta);
-        }, 210);
+        }, 215);
       } else {
         snapTimer = setTimeout(() => {
           snapTimer = null;
           stage.style.transition = '';
           stage.style.transform = '';
-        }, 220);
+          stage.querySelectorAll('.beta-deck-card').forEach((card) => {
+            card.style.transition = '';
+            card.style.transform = '';
+            card.style.opacity = '';
+            card.style.zIndex = '';
+          });
+        }, 225);
       }
     };
     viewport.addEventListener('pointerup', endDrag);
