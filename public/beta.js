@@ -373,10 +373,16 @@
       const maxScale = isCompactNow() ? 1.06 : 1.5;
       const minScale = isCompactNow() ? 0.92 : 0.88;
 
+      let closestCard = null;
+      let minDist = Infinity;
       cards.forEach((card) => {
         const r = card.getBoundingClientRect();
         const cardCenter = r.left + r.width / 2;
         const distPx = Math.abs(cardCenter - vpCenter);
+        if (distPx < minDist) {
+          minDist = distPx;
+          closestCard = card;
+        }
         const norm1 = Math.min(1, distPx / stepPx);
         const norm2 = Math.min(1, distPx / (stepPx * 2));
         const scale = Math.max(minScale, maxScale - (maxScale - 1.0) * norm1);
@@ -389,6 +395,13 @@
         card.style.setProperty('transform', `scale(${scale.toFixed(3)})`, 'important');
         card.style.setProperty('opacity', opacity.toFixed(3), 'important');
         card.style.zIndex = String(Math.round((1 - norm2) * 10));
+      });
+      // 드래그 중 정중앙에 가장 가까운 카드로 금색 선택 테두리 실시간 이동
+      cards.forEach((card) => {
+        const on = card === closestCard;
+        card.classList.toggle('active', on);
+        if (on) card.setAttribute('aria-current', 'true');
+        else card.removeAttribute('aria-current');
       });
     };
 
@@ -468,8 +481,12 @@
       const maxScale = isCompactNow() ? 1.06 : 1.5;
       cards.forEach((card, i) => {
         const dist = Math.abs(i - targetIdx);
-        const sc = dist === 0 ? maxScale : dist === 1 ? 1 : 0.92;
-        const op = dist === 0 ? 1 : dist === 1 ? 0.7 : 0.5;
+        const isTarget = dist === 0;
+        const sc = isTarget ? maxScale : dist === 1 ? 1 : 0.92;
+        const op = isTarget ? 1 : dist === 1 ? 0.7 : 0.5;
+        card.classList.toggle('active', isTarget);
+        if (isTarget) card.setAttribute('aria-current', 'true');
+        else card.removeAttribute('aria-current');
         card.style.setProperty('transition', 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease', 'important');
         card.style.setProperty('transform', `scale(${sc})`, 'important');
         card.style.setProperty('opacity', String(op), 'important');
