@@ -52,9 +52,9 @@ export const CHAR_DAILY_TASKS = [
 
 export const CHAR_WEEKLY_TASKS = [
   { key: 'guardian_frontier', label: '가디언 프론티어 (동료 3인 · 최고 단계)' },
-  { key: 'raid_belga', label: '벨가' },
+  { key: 'raid_belga', label: '벨가르딘' },
   { key: 'raid_serka', label: '세르카' },
-  { key: 'raid_cathedral', label: '지평' },
+  { key: 'raid_cathedral', label: '지평의성당' },
 ];
 
 const ALL_DAILY_KEYS = new Set([
@@ -150,9 +150,9 @@ export async function onRequestGet({ env, request }) {
     };
 
     const fixedRaids = [
-      { key: 'raid_belga', label: '벨가' },
+      { key: 'raid_belga', label: '벨가르딘' },
       { key: 'raid_serka', label: '세르카' },
-      { key: 'raid_cathedral', label: '지평' },
+      { key: 'raid_cathedral', label: '지평의성당' },
     ].map((r) => ({
       ...r,
       is_done: Boolean(doneMap.get(`${weekScopeKey}::${c.character_name}::${r.key}`)),

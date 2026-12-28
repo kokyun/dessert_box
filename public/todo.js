@@ -183,7 +183,7 @@
       const table = tEl('table', 'todo-board-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      ['캐릭터', '모험가 의뢰', '가디언 프론티어', '이번주 레이드 (벨가 · 세르카 · 지평)'].forEach((h) => hr.appendChild(tEl('th', '', h)));
+      ['캐릭터', '모험가 의뢰', '가디언 프론티어', '이번주 레이드 (벨가르딘 · 세르카 · 지평의성당)'].forEach((h) => hr.appendChild(tEl('th', '', h)));
       thead.appendChild(hr);
       table.appendChild(thead);
 
@@ -207,6 +207,10 @@
         img.alt = label;
         img.loading = 'lazy';
         imgWrap.appendChild(img);
+
+        const cornerCb = tEl('span', 'todo-thumb-checkbox', '');
+        cornerCb.setAttribute('aria-hidden', 'true');
+        imgWrap.appendChild(cornerCb);
 
         const checkOverlay = tEl('span', 'todo-thumb-check', '✓');
         checkOverlay.setAttribute('aria-hidden', 'true');
