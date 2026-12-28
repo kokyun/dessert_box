@@ -71,12 +71,16 @@
   }
 
   async function saveTodo(characterName, taskKey, isDone) {
-    await fetch('/api/todos', {
+    const res = await fetch('/api/todos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
       body: JSON.stringify({ character_name: characterName, task_key: taskKey, is_done: isDone }),
     });
+    // 레이드 체크 변경 시 파티·동료레이드 후보 풀도 즉시 동기화
+    if (res.ok && String(taskKey || '').startsWith('raid_')) {
+      if (typeof window.loadPartyData === 'function') window.loadPartyData();
+    }
   }
 
   async function renderTodos() {

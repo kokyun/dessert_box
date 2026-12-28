@@ -195,6 +195,7 @@ function evaluateCandidates({
   let excludedSixCapCount = 0;
   let excludedTwoRunCount = 0;
   let excludedSameRaidCount = 0;
+  let excludedTodoClearedCount = 0;
   let underCutCount = 0;
 
   const candidates = [];
@@ -229,8 +230,12 @@ function evaluateCandidates({
       const failSixCap = !alreadyCountedInRoster && rosterUsedChars >= MAX_CHARS_PER_ROSTER;
       const failTwoRuns = runs >= MAX_RUNS_PER_CHAR;
 
-      if (alreadyInSameRaid || alreadyClearedInTodo) {
+      if (alreadyInSameRaid) {
         excludedSameRaidCount += 1;
+        continue;
+      }
+      if (alreadyClearedInTodo) {
+        excludedTodoClearedCount += 1;
         continue;
       }
       if (failTwoRuns) {
@@ -310,6 +315,7 @@ function evaluateCandidates({
     excludedSixCapCount,
     excludedTwoRunCount,
     excludedSameRaidCount,
+    excludedTodoClearedCount,
     underCutCount,
     minIlvl,
     minCp,
@@ -1393,7 +1399,8 @@ function openSlotModal(party, teamNo, replaceSlot = null) {
   partyState.activeSlotTeam = teamNo;
   partyState.activeReplaceSlotId = replaceSlot ? replaceSlot.id : null;
   partyState.activeReplaceSlotName = replaceSlot ? replaceSlot.character_name : '';
-  const modalMeta = getRaidMeta(party.raid_name, party.difficulty);
+  const isCompModal = Number(party.max_size) === 1;
+  const modalMeta = getRaidMeta(party.raid_name, party.difficulty, isCompModal ? 'companion' : 'party');
   const cutSuffix = modalMeta?.diff
     ? ` (Lv.${modalMeta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${modalMeta.diff.cp.toLocaleString('ko-KR')})`
     : '';
@@ -1448,6 +1455,13 @@ function renderSlotPickerList() {
     wrap.appendChild(pEl('div', 'rule-banner warning', '⚠ 서포터 우선 배치됨 — 딜러셋 확인바람!'));
   } else if (evalRes.onlySupport) {
     wrap.appendChild(pEl('div', 'rule-banner info', '✓ 딜러 3명 완료 — 서포터만 표시 중'));
+  }
+  const exParts = [];
+  if (evalRes.excludedSameRaidCount > 0) exParts.push(`기존 레이드 편성 ${evalRes.excludedSameRaidCount}명`);
+  if (evalRes.excludedTodoClearedCount > 0) exParts.push(`오늘 할일 완료 ${evalRes.excludedTodoClearedCount}명`);
+  if (evalRes.excludedTwoRunCount > 0) exParts.push(`주 2회 제한 ${evalRes.excludedTwoRunCount}명`);
+  if (exParts.length) {
+    wrap.appendChild(pEl('div', 'rule-banner info', `제외됨: ${exParts.join(' · ')}`));
   }
 
   const filtered = evalRes.candidates.filter((c) => {
