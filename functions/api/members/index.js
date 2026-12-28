@@ -34,7 +34,7 @@ export async function onRequestGet({ env }) {
   if (!db) {
     return Response.json({ error: 'DB가 연결되지 않았습니다.', code: 'DB_NOT_BOUND' }, { status: 503 });
   }
-  const members = await listMembersWithCharacters(db, { excludeHidden: true });
+  const members = await listMembersWithCharacters(db, { excludeHidden: true, excludePrivate: true });
   return Response.json({ members });
 }
 

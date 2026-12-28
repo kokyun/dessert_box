@@ -123,7 +123,7 @@ async function refreshActiveMembersLive(env, db, members) {
 async function handlePartyAutoAll(env, db, body) {
   const weekKey = body.weekKey || getLostArkWeekKey();
   let [members, parties] = await Promise.all([
-    listMembersWithCharacters(db, { excludeHidden: true }),
+    listMembersWithCharacters(db, { excludeHidden: true, excludePrivate: true }),
     listPartiesByWeek(db, weekKey),
   ]);
 
@@ -131,7 +131,7 @@ async function handlePartyAutoAll(env, db, body) {
   const syncInfo = await refreshActiveMembersLive(env, db, members);
   if (syncInfo.updatedCount > 0) {
     [members, parties] = await Promise.all([
-      listMembersWithCharacters(db, { excludeHidden: true }),
+      listMembersWithCharacters(db, { excludeHidden: true, excludePrivate: true }),
       listPartiesByWeek(db, weekKey),
     ]);
   }
@@ -164,7 +164,7 @@ async function handlePartyChat(env, db, body) {
 
   const weekKey = body.weekKey || getLostArkWeekKey();
   const [members, parties] = await Promise.all([
-    listMembersWithCharacters(db, { excludeHidden: true }),
+    listMembersWithCharacters(db, { excludeHidden: true, excludePrivate: true }),
     listPartiesByWeek(db, weekKey),
   ]);
 
@@ -262,7 +262,7 @@ async function handleUpdateSummary(env, db) {
   const fullText = stripHtml(rawHtml);
 
   // 3) 우리 파티원(별명)별 상위 6개 캐릭터/직업 추출
-  const members = await listMembersWithCharacters(db, { excludeHidden: true });
+  const members = await listMembersWithCharacters(db, { excludeHidden: true, excludePrivate: true });
   const memberTop6 = members.map((m) => {
     const topChars = (m.characters || [])
       .sort((a, b) => parseItemLevel(b.item_avg_level) - parseItemLevel(a.item_avg_level))
