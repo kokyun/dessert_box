@@ -4862,8 +4862,8 @@ body.auth-page-body {
 
 .polaroid-stack {
   position: relative;
-  max-width: min(82vw, 760px);
-  width: 100%;
+  width: 85vw;
+  max-width: 85vw;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4898,9 +4898,9 @@ body.auth-page-body {
   position: relative;
   z-index: 3;
   pointer-events: auto;
-  max-width: min(82vw, 760px);
   width: 100%;
-  padding: 18px 18px 24px;
+  max-width: 100%;
+  padding: 20px 20px 26px;
   border-radius: 4px;
   background: linear-gradient(180deg, #fffdf8 0%, #f7f2e7 100%);
   box-shadow:
@@ -4964,7 +4964,7 @@ body.auth-page-body {
 
 .polaroid-photo-wrap {
   width: 100%;
-  max-height: 62vh;
+  max-height: 70vh;
   background: #141820;
   overflow: hidden;
   display: flex;
@@ -4976,7 +4976,7 @@ body.auth-page-body {
 
 .polaroid-photo {
   max-width: 100%;
-  max-height: 62vh;
+  max-height: 70vh;
   width: auto;
   height: auto;
   display: block;
