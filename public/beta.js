@@ -258,24 +258,26 @@
         powerStrip.append(ilvlCard, cpCard);
         right.appendChild(powerStrip);
 
-        const kv = makeKvGrid([
-          ['전투 레벨', p.CharacterLevel],
-          ['원정대 레벨', p.ExpeditionLevel],
-          ['명예 포인트', p.HonorPoint],
-          ['칭호', p.Title],
-          ['길드', p.GuildName ? `${p.GuildName}${p.GuildMemberGrade ? ` (${p.GuildMemberGrade})` : ''}` : null],
-          ['영지', p.TownName ? `${p.TownName} (Lv.${p.TownLevel})` : null],
-          ['스킬 포인트', p.TotalSkillPoint ? `${p.UsingSkillPoint ?? 0} / ${p.TotalSkillPoint}` : null],
-          ['장식(Symbol)', p.Decorations?.Symbol],
-          ['엠블럼(Emblems)', Array.isArray(p.Decorations?.Emblems) ? p.Decorations.Emblems.join(', ') : p.Decorations?.Emblems],
-        ]);
-        if (kv) right.appendChild(kv);
-        top.appendChild(right);
-        card.appendChild(top);
+        // 전투 레벨 ~ 스킬 포인트 등 부가 정보는 한 줄 컴팩트 칩으로 축소
+        const metaChips = [
+          p.CharacterLevel ? `전투 Lv.${p.CharacterLevel}` : null,
+          p.ExpeditionLevel ? `원정대 Lv.${p.ExpeditionLevel}` : null,
+          p.TotalSkillPoint ? `스킬 ${p.UsingSkillPoint ?? 0}/${p.TotalSkillPoint}` : null,
+          p.Title ? p.Title : null,
+          p.GuildName ? `길드 ${p.GuildName}` : null,
+          p.TownName ? `영지 ${p.TownName}${p.TownLevel ? ` Lv.${p.TownLevel}` : ''}` : null,
+        ].filter(Boolean);
+        if (metaChips.length) {
+          const compactRow = bEl('div', 'beta-compact-meta');
+          for (const txt of metaChips) {
+            compactRow.appendChild(bEl('span', 'beta-compact-chip', txt));
+          }
+          right.appendChild(compactRow);
+        }
 
         if (Array.isArray(p.Stats) && p.Stats.length) {
           const row = bEl('div', 'filter-pills');
-          row.style.marginTop = '12px';
+          row.style.marginTop = '4px';
           for (const st of p.Stats) {
             const chip = bEl('span', 'badge gold', `${st.Type}: ${st.Value}`);
             if (Array.isArray(st.Tooltip) && st.Tooltip.length && typeof bindTooltip === 'function') {
@@ -283,16 +285,19 @@
             }
             row.appendChild(chip);
           }
-          card.appendChild(row);
+          right.appendChild(row);
         }
         if (Array.isArray(p.Tendencies) && p.Tendencies.length) {
           const row = bEl('div', 'filter-pills');
-          row.style.marginTop = '8px';
+          row.style.marginTop = '2px';
           for (const t of p.Tendencies) {
             row.appendChild(bEl('span', 'badge blue', `${t.Type}: ${t.Point}/${t.MaxPoint}`));
           }
-          card.appendChild(row);
+          right.appendChild(row);
         }
+
+        top.appendChild(right);
+        card.appendChild(top);
         betaContent.appendChild(card);
       }
 
