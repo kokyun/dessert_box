@@ -1,5 +1,5 @@
 import { calculateSkillDamage, fmtKorDmg } from '../../lib/damage_calc.js';
-import { listPartiesByWeek, requireDb } from '../../lib/store.js';
+import { listPartiesByWeek, requireDb, syncPartyClearToTodos } from '../../lib/store.js';
 import { getLostArkWeekKey } from '../../lib/week.js';
 import { onRequestPost as guideSearchPost } from './guide-search.js';
 
@@ -255,6 +255,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
         });
       }
       await db.prepare('UPDATE parties SET is_cleared = 1 WHERE id = ?').bind(current.id).run();
+      await syncPartyClearToTodos(db, current.id, true);
       const after = (await listPartiesByWeek(db, weekKey)).filter((p) => Number(p.max_size) !== 1);
       return Response.json({
         type: 4,
@@ -664,6 +665,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
       let banner = '';
       if (target && !target.is_cleared) {
         await db.prepare('UPDATE parties SET is_cleared = 1 WHERE id = ?').bind(target.id).run();
+        await syncPartyClearToTodos(db, target.id, true);
         banner = `✅ **[${target.difficulty}] ${target.raid_name} · ${target.title}** 클리어 처리 완료!`;
       }
       const after = (await listPartiesByWeek(db, weekKey)).filter((p) => Number(p.max_size) !== 1);

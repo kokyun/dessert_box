@@ -1,4 +1,4 @@
-import { requireDb } from '../../../lib/store.js';
+import { requireDb, syncPartyClearToTodos } from '../../../lib/store.js';
 
 export async function onRequestPatch({ env, params, request }) {
   const db = requireDb(env);
@@ -54,6 +54,9 @@ export async function onRequestPatch({ env, params, request }) {
 
   binds.push(id);
   await db.prepare(`UPDATE parties SET ${sets.join(', ')} WHERE id = ?`).bind(...binds).run();
+  if (body.is_cleared !== undefined) {
+    await syncPartyClearToTodos(db, id, Boolean(body.is_cleared));
+  }
   return Response.json({ ok: true });
 }
 

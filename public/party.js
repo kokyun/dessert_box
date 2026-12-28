@@ -216,11 +216,20 @@ function evaluateCandidates({
       const runs = usage.charRuns.get(charName) || 0;
       const raidsDone = usage.charRaids.get(charName) || new Set();
       const alreadyInSameRaid = currentRaidKey && raidsDone.has(currentRaidKey);
+      const todoRaidKey = /벨가/.test(String(raidName || ''))
+        ? 'raid_belga'
+        : /세르카/.test(String(raidName || ''))
+        ? 'raid_serka'
+        : /지평|성당/.test(String(raidName || ''))
+        ? 'raid_cathedral'
+        : null;
+      const alreadyClearedInTodo =
+        todoRaidKey && Array.isArray(c.cleared_raids) && c.cleared_raids.includes(todoRaidKey);
       const alreadyCountedInRoster = rSet.has(charName);
       const failSixCap = !alreadyCountedInRoster && rosterUsedChars >= MAX_CHARS_PER_ROSTER;
       const failTwoRuns = runs >= MAX_RUNS_PER_CHAR;
 
-      if (alreadyInSameRaid) {
+      if (alreadyInSameRaid || alreadyClearedInTodo) {
         excludedSameRaidCount += 1;
         continue;
       }
