@@ -3568,3 +3568,23 @@ body.auth-page-body {
 .beta-deck-card {
   will-change: transform, opacity;
 }
+
+/* ==================== 전체 캐릭터 무한 원형 캐러셀 배치 ==================== */
+.beta-deck-center-track.is-infinite {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 170px;
+}
+.beta-char-deck.is-compact .beta-deck-center-track.is-infinite {
+  height: 56px;
+}
+.beta-deck-card.is-abs {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: 0 !important;
+}
+.beta-deck-card.is-abs.is-center {
+  margin: 0 !important;
+}
