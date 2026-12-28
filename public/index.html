@@ -182,8 +182,9 @@
           <div class="card-title">
             <span>놀이터 · AI 공략 검색</span>
           </div>
-          <form id="guide-search-form" class="search-form guide-search-form">
-            <div class="guide-search-input-wrap">
+          <div class="guide-search-shell" id="guide-search-shell">
+            <form id="guide-search-form" class="guide-search-bar">
+              <span class="guide-search-lead-icon" aria-hidden="true">🔍</span>
               <input
                 id="guide-search-input"
                 type="text"
@@ -191,10 +192,10 @@
                 placeholder="예: 1700 가디언프론티어 공략점, 세르카 마스터 패턴, 권왕 세팅"
                 required
               />
-              <div id="guide-search-history" class="guide-history-dropdown" hidden></div>
-            </div>
-            <button id="guide-search-btn" type="submit">검색 · AI 요약</button>
-          </form>
+              <button id="guide-search-btn" class="guide-search-submit" type="submit">✨ AI 검색</button>
+            </form>
+            <div id="guide-search-history" class="guide-history-panel" hidden></div>
+          </div>
           <div class="filter-pills" style="margin-top:8px;">
             <button type="button" class="pill guide-quick-q" data-q="1700 가디언프론티어 공략점">1700 가디언프론티어</button>
             <button type="button" class="pill guide-quick-q" data-q="세르카 마스터 핵심 공략">세르카 마스터</button>

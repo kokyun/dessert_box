@@ -305,23 +305,46 @@
     renderHistory();
   }
 
+  const shellEl = document.getElementById('guide-search-shell');
+
+  function makeClockSvg() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.classList.add('guide-history-svg');
+    const p1 = document.createElementNS(ns, 'path');
+    p1.setAttribute('d', 'M3 12a9 9 0 1 0 3-6.7L3 8');
+    const p2 = document.createElementNS(ns, 'path');
+    p2.setAttribute('d', 'M3 3v5h5');
+    const p3 = document.createElementNS(ns, 'path');
+    p3.setAttribute('d', 'M12 7v5l3 2');
+    svg.append(p1, p2, p3);
+    return svg;
+  }
+
   function openHistory() {
     if (!historyEl) return;
     const items = loadHistory();
     if (!items.length) {
-      historyEl.hidden = true;
-      input?.classList.remove('history-open');
+      closeHistory();
       return;
     }
     renderHistory();
     historyEl.hidden = false;
-    input?.classList.add('history-open');
+    shellEl?.classList.add('history-open');
   }
 
   function closeHistory() {
     if (!historyEl) return;
     historyEl.hidden = true;
-    input?.classList.remove('history-open');
+    shellEl?.classList.remove('history-open');
   }
 
   function renderHistory() {
@@ -333,23 +356,13 @@
       return;
     }
 
-    const head = sEl('div', 'guide-history-head');
-    head.appendChild(sEl('span', 'guide-history-label', '최근 검색어'));
-    const clearBtn = sEl('button', 'guide-history-clear', '전체 삭제');
-    clearBtn.type = 'button';
-    clearBtn.addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      clearHistory();
-    });
-    head.appendChild(clearBtn);
-
     const list = sEl('div', 'guide-history-list');
     for (const q of items) {
       const row = sEl('div', 'guide-history-row');
       const qBtn = sEl('button', 'guide-history-q');
       qBtn.type = 'button';
       qBtn.title = `'${q}' 다시 검색`;
-      qBtn.append(sEl('span', 'guide-history-icon', '↺'), sEl('span', 'guide-history-text', q));
+      qBtn.append(makeClockSvg(), sEl('span', 'guide-history-text', q));
       qBtn.addEventListener('mousedown', (e) => {
         e.preventDefault();
         closeHistory();
@@ -370,7 +383,16 @@
       list.appendChild(row);
     }
 
-    historyEl.append(head, list);
+    const foot = sEl('div', 'guide-history-foot');
+    const clearBtn = sEl('button', 'guide-history-clear', '전체 삭제');
+    clearBtn.type = 'button';
+    clearBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      clearHistory();
+    });
+    foot.appendChild(clearBtn);
+
+    historyEl.append(list, foot);
   }
 
   if (input) {
@@ -381,7 +403,7 @@
     });
   }
   document.addEventListener('click', (e) => {
-    if (!e.target.closest?.('.guide-search-input-wrap')) closeHistory();
+    if (!e.target.closest?.('.guide-search-shell')) closeHistory();
   });
 
   function sEl(tag, cls, text) {
