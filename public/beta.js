@@ -2826,10 +2826,7 @@
     if (!target || !profileMount) return;
     mountBetaInto(profileMount);
     if (activeBetaSubtab === 'receipt') activeBetaSubtab = 'profile';
-    if (currentLoadedChar === target && betaContent.children.length) {
-      applyBetaSubtabs();
-      return;
-    }
+    // 내 정보 진입 시 항상 최신 원정대/전투정보실 정보 갱신 요청 (이전 화면은 유지한 채 비동기 갱신)
     loadBetaRoster(target);
   };
 
@@ -2838,10 +2835,6 @@
     if (!target || !dpsMount) return;
     mountBetaInto(dpsMount);
     activeBetaSubtab = 'receipt';
-    if (currentLoadedChar === target && betaContent.children.length) {
-      applyBetaSubtabs();
-      return;
-    }
     loadBetaRoster(target);
   };
 
