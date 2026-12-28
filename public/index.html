@@ -247,29 +247,9 @@
         <div id="album-grid" class="album-grid"></div>
       </section>
 
-      <!-- ==================== VIEW: 놀이터 > 폭풍건의 (건의 게시판) ==================== -->
+      <!-- ==================== VIEW: 놀이터 > 폭풍건의 (레거시 게시판: 목록 / 작성 / 상세) ==================== -->
       <section id="view-suggestions" class="view-section">
-        <section class="card">
-          <div class="card-title">
-            <span>놀이터 · 폭풍건의 🌪️</span>
-          </div>
-          <form id="suggest-form" class="suggest-form">
-            <input id="suggest-title" type="text" maxlength="120" placeholder="건의 제목을 입력하세요" required />
-            <textarea id="suggest-content" rows="3" maxlength="2000" placeholder="불편한 점이나 추가되었으면 하는 기능을 자유롭게 적어주세요!" required></textarea>
-            <div class="suggest-form-foot">
-              <button id="suggest-submit-btn" class="btn-primary" type="submit">건의 등록</button>
-            </div>
-          </form>
-          <div id="suggest-filters" class="filter-pills" style="margin-top:12px;">
-            <button type="button" class="pill active" data-status="전체">전체</button>
-            <button type="button" class="pill" data-status="접수">접수</button>
-            <button type="button" class="pill" data-status="검토중">검토중</button>
-            <button type="button" class="pill" data-status="반영완료">반영완료</button>
-            <button type="button" class="pill" data-status="미반영">미반영</button>
-          </div>
-          <p id="suggest-status" class="message">폭풍건의 게시판 불러오는 중...</p>
-        </section>
-        <div id="suggest-list"></div>
+        <div id="suggest-root"></div>
       </section>
 
       <!-- ==================== VIEW: 관리자 > 사용량 통계 (R1/D1/R2) ==================== -->

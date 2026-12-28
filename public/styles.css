@@ -5318,18 +5318,93 @@ body.auth-page-body {
   gap: 8px;
 }
 
-/* ==================== 놀이터 > 폭풍건의 (건의 게시판) ==================== */
+/* ==================== 놀이터 > 폭풍건의 (레거시 게시판: 목록 / 작성 / 상세) ==================== */
+.suggest-filter-bar {
+  margin-bottom: 10px;
+}
+
+.suggest-table-wrap {
+  margin-top: 8px;
+}
+
+.suggest-board-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.suggest-board-table th,
+.suggest-board-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.suggest-board-table th {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 700;
+  background: var(--bg-elev);
+}
+
+.suggest-board-table .col-no {
+  width: 60px;
+  text-align: center;
+}
+
+.suggest-board-table .col-status {
+  width: 96px;
+  text-align: center;
+}
+
+.suggest-board-table .col-author {
+  width: 120px;
+}
+
+.suggest-board-table .col-date {
+  width: 115px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.suggest-board-row {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.suggest-board-row:hover {
+  background: var(--gold-dim);
+}
+
+.suggest-row-title-link {
+  font-weight: 600;
+  color: var(--text);
+}
+
 .suggest-form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.suggest-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.suggest-field-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
 }
 
 .suggest-form input,
 .suggest-form textarea {
   width: 100%;
   box-sizing: border-box;
-  padding: 10px 12px;
+  padding: 11px 13px;
   border-radius: 10px;
   border: 1px solid var(--border-strong);
   background: var(--bg-elev);
@@ -5340,70 +5415,68 @@ body.auth-page-body {
 
 .suggest-form textarea {
   resize: vertical;
-  min-height: 76px;
+  min-height: 200px;
+  line-height: 1.6;
 }
 
 .suggest-form-foot {
   display: flex;
   justify-content: flex-end;
-}
-
-.suggest-board-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.suggest-item-card {
-  display: flex;
-  flex-direction: column;
   gap: 8px;
 }
 
-.suggest-item-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.suggest-detail-head {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
 }
 
 .suggest-title-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
-.suggest-item-title {
-  font-size: 15px;
+.suggest-detail-title {
+  margin: 0;
+  font-size: 19px;
   color: var(--text);
 }
 
-.suggest-item-meta {
+.suggest-detail-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  margin-top: 8px;
   font-size: 12px;
 }
 
-.suggest-item-body {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
+.suggest-detail-body {
+  padding: 22px 4px;
+  min-height: 180px;
+  font-size: 15px;
+  line-height: 1.75;
   color: var(--text);
   white-space: pre-line;
+}
+
+.suggest-detail-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
 
 .suggest-item-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
 }
 
 .suggest-btn-done.active {
