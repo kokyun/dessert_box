@@ -1090,6 +1090,10 @@ window.refreshAllData = function () {
 
 function switchView(viewName, opts = {}) {
   const { push = true, replace = false } = opts;
+  const isPrivateOnly = Boolean(window.authState?.user?.is_private && !window.authState?.isAdmin);
+  if (isPrivateOnly && ['party', 'raid-beta', 'roster-beta'].includes(viewName)) {
+    viewName = 'profile';
+  }
   document.querySelectorAll('.nav-link').forEach((b) => {
     b.classList.toggle('active', b.dataset.view === viewName);
   });

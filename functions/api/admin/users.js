@@ -5,7 +5,7 @@ async function loadUsersOverview(db) {
   const [usersRes, sessRes, subRes, hidRes] = await Promise.all([
     db
       .prepare(
-        `SELECT u.id, u.username, u.member_id, u.is_admin, u.created_at,
+        `SELECT u.id, u.username, u.member_id, u.is_admin, COALESCE(u.is_private, 0) AS is_private, u.created_at,
                 m.nickname AS member_nickname, m.main_character_name
          FROM users u
          LEFT JOIN members m ON m.id = u.member_id
@@ -56,6 +56,7 @@ async function loadUsersOverview(db) {
     return {
       ...u,
       is_admin: Boolean(u.is_admin),
+      is_private: Boolean(u.is_private),
       session_count: sess.session_count,
       last_login_at: sess.last_login_at,
       sub_accounts: subMap.get(u.id) || [],
@@ -151,6 +152,12 @@ export async function onRequestPost({ env, request }) {
 
   if (body.action === 'clear_hidden') {
     await db.prepare('DELETE FROM user_hidden_chars WHERE user_id = ?').bind(userId).run();
+    return Response.json({ ok: true, users: await loadUsersOverview(db) });
+  }
+
+  if (body.action === 'toggle_private') {
+    const val = body.is_private ? 1 : 0;
+    await db.prepare('UPDATE users SET is_private = ? WHERE id = ?').bind(val, userId).run();
     return Response.json({ ok: true, users: await loadUsersOverview(db) });
   }
 

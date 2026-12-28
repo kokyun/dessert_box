@@ -55,6 +55,7 @@
         left.appendChild(mEl('span', 'badge', u.main_character_name));
       }
       left.appendChild(mEl('span', `badge ${u.session_count > 0 ? 'green' : ''}`, `로그인 세션 ${u.session_count}개`));
+      left.appendChild(mEl('span', `badge ${u.is_private ? 'warn' : 'green'}`, u.is_private ? '프라이빗' : '퍼블릭'));
       head.appendChild(left);
       head.appendChild(mEl('span', 'muted admin-user-date', `가입: ${fmtKst(u.created_at)} · 최근 로그인: ${fmtKst(u.last_login_at)}`));
       card.appendChild(head);
@@ -90,6 +91,18 @@
         }
       });
 
+      const privBtn = mEl('button', 'btn-secondary', u.is_private ? '퍼블릭으로 전환' : '프라이빗으로 전환');
+      privBtn.type = 'button';
+      privBtn.addEventListener('click', async () => {
+        const nextVal = !u.is_private;
+        const msg = nextVal
+          ? `'${u.username}' 회원을 프라이빗(내 프로필·내 정보·놀이터만 허용)으로 전환할까요?`
+          : `'${u.username}' 회원을 퍼블릭(전체 메뉴 허용)으로 전환할까요?`;
+        if (!confirm(msg)) return;
+        const next = await postAction({ action: 'toggle_private', user_id: u.id, is_private: nextVal });
+        if (next) renderUsers(next);
+      });
+
       const revokeBtn = mEl('button', 'btn-secondary', '전체 로그아웃(세션 해제)');
       revokeBtn.type = 'button';
       revokeBtn.disabled = u.session_count === 0;
@@ -107,7 +120,7 @@
         if (next) renderUsers(next);
       });
 
-      authRow.append(pwInput, pwBtn, revokeBtn, delBtn);
+      authRow.append(pwInput, pwBtn, privBtn, revokeBtn, delBtn);
       secAuth.appendChild(authRow);
       card.appendChild(secAuth);
 
