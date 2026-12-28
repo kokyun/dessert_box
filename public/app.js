@@ -1018,10 +1018,11 @@ function renderRaw() {
 // 상위 내비게이션 전환 + 브라우저 History API 라우터 (새로고침 시 현재 메뉴 유지)
 const VIEW_ROUTES = {
   profile: '/',
-  party: '/parties',
   todo: '/todo',
-  'raid-beta': '/characters',
+  dps: '/dps',
   updates: '/updates',
+  party: '/parties',
+  'raid-beta': '/characters',
   'roster-beta': '/roster',
 };
 
@@ -1034,6 +1035,12 @@ function getViewFromPath(pathname) {
   return ROUTE_TO_VIEW[clean] || 'profile';
 }
 
+function syncNavGroupHighlight() {
+  document.querySelectorAll('.nav-group').forEach((grp) => {
+    grp.classList.toggle('has-active', Boolean(grp.querySelector('.nav-link.active')));
+  });
+}
+
 function switchView(viewName, opts = {}) {
   const { push = true, replace = false } = opts;
   document.querySelectorAll('.nav-link').forEach((b) => {
@@ -1042,6 +1049,8 @@ function switchView(viewName, opts = {}) {
   document.querySelectorAll('.view-section').forEach((s) => {
     s.classList.toggle('active', s.id === `view-${viewName}`);
   });
+  syncNavGroupHighlight();
+  document.querySelectorAll('.nav-group.open').forEach((g) => g.classList.remove('open'));
   const targetPath = VIEW_ROUTES[viewName] || '/';
   const currentPath = String(window.location.pathname || '/').replace(/\/+$/, '') || '/';
   if (push && currentPath !== targetPath) {
@@ -1052,6 +1061,20 @@ function switchView(viewName, opts = {}) {
 }
 
 window.switchView = switchView;
+
+// 드롭다운 그룹 버튼 클릭 토글 (모바일/터치 대응)
+document.querySelectorAll('.nav-group-btn').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const grp = btn.closest('.nav-group');
+    const willOpen = !grp.classList.contains('open');
+    document.querySelectorAll('.nav-group.open').forEach((g) => g.classList.remove('open'));
+    if (willOpen) grp.classList.add('open');
+  });
+});
+document.addEventListener('click', () => {
+  document.querySelectorAll('.nav-group.open').forEach((g) => g.classList.remove('open'));
+});
 
 let suppressRoutePush = false;
 document.querySelectorAll('.nav-link').forEach((btn) => {

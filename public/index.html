@@ -22,12 +22,24 @@
         </div>
 
         <div class="nav-links" role="tablist">
-          <button id="nav-profile" class="nav-link active" data-view="profile" role="tab">내 프로필</button>
-          <button class="nav-link" data-view="party" role="tab">이번주 레이드 · 파티</button>
-          <button id="nav-todo" class="nav-link" data-view="todo" role="tab" hidden>오늘 할일</button>
-          <button id="nav-raid-beta" class="nav-link" data-view="raid-beta" role="tab">캐릭터별 상황</button>
-          <button class="nav-link" data-view="updates" role="tab">업데이트 내용</button>
-          <button id="nav-roster-beta" class="nav-link" data-view="roster-beta" role="tab">원정대 조회</button>
+          <div class="nav-group has-active" data-group="me">
+            <button type="button" class="nav-group-btn">내 정보 ▾</button>
+            <div class="nav-dropdown" role="menu">
+              <button id="nav-profile" class="nav-link active" data-view="profile" role="tab">원정대</button>
+              <button id="nav-todo" class="nav-link" data-view="todo" role="tab" hidden>오늘 할일</button>
+              <button id="nav-dps" class="nav-link" data-view="dps" role="tab">DPS 계산기</button>
+              <button id="nav-updates" class="nav-link" data-view="updates" role="tab">업데이트 내용</button>
+            </div>
+          </div>
+
+          <div class="nav-group" data-group="raid">
+            <button type="button" class="nav-group-btn">레이드 ▾</button>
+            <div class="nav-dropdown" role="menu">
+              <button id="nav-party" class="nav-link" data-view="party" role="tab">파티</button>
+              <button id="nav-raid-beta" class="nav-link" data-view="raid-beta" role="tab">캐릭별 현황</button>
+              <button id="nav-roster-beta" class="nav-link" data-view="roster-beta" role="tab">원정대 조회</button>
+            </div>
+          </div>
         </div>
 
         <div class="topbar-right">
@@ -48,9 +60,14 @@
     </nav>
 
     <main class="container">
-      <!-- ==================== VIEW 0: 내 프로필 (내 원정대 전용 전투정보실) ==================== -->
+      <!-- ==================== VIEW 0: 내 정보 > 원정대 (내 원정대 전용 전투정보실) ==================== -->
       <section id="view-profile" class="view-section active">
         <div id="profile-roster-mount"></div>
+      </section>
+
+      <!-- ==================== VIEW: 내 정보 > DPS 계산기 ==================== -->
+      <section id="view-dps" class="view-section">
+        <div id="dps-mount"></div>
       </section>
 
       <!-- ==================== VIEW 1: 이번주 레이드 / 파티매칭 ==================== -->

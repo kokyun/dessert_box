@@ -2974,3 +2974,52 @@ body.auth-page-body {
   background: rgba(52, 211, 153, 0.16);
   color: #a7f3d0;
 }
+
+/* ==================== 2그룹 드롭다운 네비게이션 (내 정보 / 레이드) ==================== */
+.nav-group {
+  position: relative;
+}
+.nav-group-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.nav-group.has-active > .nav-group-btn {
+  border-color: rgba(245, 197, 107, 0.6);
+  background: rgba(245, 197, 107, 0.14);
+  color: var(--gold, #f5c56b);
+}
+.nav-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 158px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(15, 19, 30, 0.98);
+  border: 1px solid rgba(245, 197, 107, 0.35);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+  flex-direction: column;
+  gap: 3px;
+  z-index: 60;
+}
+.nav-group:hover > .nav-dropdown,
+.nav-group.open > .nav-dropdown {
+  display: flex;
+}
+.nav-dropdown .nav-link {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+}

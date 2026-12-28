@@ -94,6 +94,7 @@
   }
 
   const profileMount = document.getElementById('profile-roster-mount');
+  const dpsMount = document.getElementById('dps-mount');
   const rosterBetaMount = document.getElementById('roster-beta-mount');
   let currentLoadedChar = '';
 
@@ -2234,6 +2235,19 @@
     const target = String(characterName || '').trim();
     if (!target || !profileMount) return;
     mountBetaInto(profileMount);
+    if (activeBetaSubtab === 'receipt') activeBetaSubtab = 'profile';
+    if (currentLoadedChar === target && betaContent.children.length) {
+      applyBetaSubtabs();
+      return;
+    }
+    loadBetaRoster(target);
+  };
+
+  window.loadProfileDps = function (characterName) {
+    const target = String(characterName || '').trim();
+    if (!target || !dpsMount) return;
+    mountBetaInto(dpsMount);
+    activeBetaSubtab = 'receipt';
     if (currentLoadedChar === target && betaContent.children.length) {
       applyBetaSubtabs();
       return;

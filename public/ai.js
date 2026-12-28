@@ -238,51 +238,93 @@ function renderUpdatePosts(posts) {
     }
 
     if (Array.isArray(s.memberNotices) && s.memberNotices.length) {
-      for (const mn of s.memberNotices) {
-        const section = aEl('div', 'member-notice-section');
-        const mHead = aEl('div', 'member-notice-head');
-        if (typeof makeRosterTag === 'function') {
-          mHead.appendChild(makeRosterTag(mn.nickname || '-'));
-        } else {
-          mHead.appendChild(aEl('span', 'badge gold', mn.nickname || '-'));
-        }
-        if (mn.summary) {
-          mHead.appendChild(aEl('span', 'member-notice-summary', mn.summary));
-        }
-        section.appendChild(mHead);
+      const myNick = String(window.authState?.user?.member_nickname || '').trim().toLowerCase();
+      const hasMyNotice = Boolean(
+        myNick && s.memberNotices.some((x) => String(x.nickname || '').trim().toLowerCase() === myNick)
+      );
+      const sortedNotices = hasMyNotice
+        ? [...s.memberNotices].sort((a, b) => {
+            const aMine = String(a.nickname || '').trim().toLowerCase() === myNick ? 0 : 1;
+            const bMine = String(b.nickname || '').trim().toLowerCase() === myNick ? 0 : 1;
+            return aMine - bMine;
+          })
+        : s.memberNotices;
+      let onlyMine = hasMyNotice;
 
-        const grid = aEl('div', 'update-class-grid');
-        for (const cu of mn.characters || []) {
-          const box = aEl('div', `class-update-card verdict-${cu.verdict || ''}`);
-          const ch = aEl('div', 'class-update-head');
-          ch.appendChild(aEl('strong', '', `${cu.characterName || ''} · ${cu.className || '-'}`));
-          ch.appendChild(aEl('span', `badge ${verdictBadgeClass(cu.verdict)}`, cu.verdict || '변경'));
-          box.appendChild(ch);
-          if (cu.oneLiner) box.appendChild(aEl('div', 'class-oneliner', cu.oneLiner));
-          if (Array.isArray(cu.details) && cu.details.length) {
-            const dul = aEl('ul', 'class-details');
-            for (const d of cu.details) dul.appendChild(aEl('li', '', d));
-            box.appendChild(dul);
-          }
-          const invenUrl = s.invenUrls?.[cu.className];
-          if (cu.invenTip || invenUrl) {
-            const tipBox = aEl('div', 'inven-tip-line');
-            tipBox.appendChild(aEl('span', 'inven-tip-label', '인벤 3추'));
-            if (cu.invenTip) tipBox.appendChild(document.createTextNode(` ${cu.invenTip} `));
-            if (invenUrl) {
-              const link = aEl('a', 'inven-tip-link', '바로가기↗');
-              link.href = invenUrl;
-              link.target = '_blank';
-              link.rel = 'noopener noreferrer';
-              tipBox.appendChild(link);
-            }
-            box.appendChild(tipBox);
-          }
-          grid.appendChild(box);
+      const noticeWrap = aEl('div', 'member-notices-wrap');
+      const renderMemberNotices = () => {
+        noticeWrap.innerHTML = '';
+        if (hasMyNotice) {
+          const toggleRow = aEl('div', 'filter-pills');
+          toggleRow.style.marginBottom = '8px';
+          const mineBtn = aEl('button', `pill ${onlyMine ? 'active' : ''}`, `내 원정대 (${window.authState.user.member_nickname})`);
+          mineBtn.type = 'button';
+          mineBtn.addEventListener('click', () => {
+            onlyMine = true;
+            renderMemberNotices();
+          });
+          const allBtn = aEl('button', `pill ${!onlyMine ? 'active' : ''}`, `전체 회원 (${sortedNotices.length})`);
+          allBtn.type = 'button';
+          allBtn.addEventListener('click', () => {
+            onlyMine = false;
+            renderMemberNotices();
+          });
+          toggleRow.append(mineBtn, allBtn);
+          noticeWrap.appendChild(toggleRow);
         }
-        section.appendChild(grid);
-        card.appendChild(section);
-      }
+
+        const listToShow = onlyMine
+          ? sortedNotices.filter((x) => String(x.nickname || '').trim().toLowerCase() === myNick)
+          : sortedNotices;
+
+        for (const mn of listToShow) {
+          const section = aEl('div', 'member-notice-section');
+          const mHead = aEl('div', 'member-notice-head');
+          if (typeof makeRosterTag === 'function') {
+            mHead.appendChild(makeRosterTag(mn.nickname || '-'));
+          } else {
+            mHead.appendChild(aEl('span', 'badge gold', mn.nickname || '-'));
+          }
+          if (mn.summary) {
+            mHead.appendChild(aEl('span', 'member-notice-summary', mn.summary));
+          }
+          section.appendChild(mHead);
+
+          const grid = aEl('div', 'update-class-grid');
+          for (const cu of mn.characters || []) {
+            const box = aEl('div', `class-update-card verdict-${cu.verdict || ''}`);
+            const ch = aEl('div', 'class-update-head');
+            ch.appendChild(aEl('strong', '', `${cu.characterName || ''} · ${cu.className || '-'}`));
+            ch.appendChild(aEl('span', `badge ${verdictBadgeClass(cu.verdict)}`, cu.verdict || '변경'));
+            box.appendChild(ch);
+            if (cu.oneLiner) box.appendChild(aEl('div', 'class-oneliner', cu.oneLiner));
+            if (Array.isArray(cu.details) && cu.details.length) {
+              const dul = aEl('ul', 'class-details');
+              for (const d of cu.details) dul.appendChild(aEl('li', '', d));
+              box.appendChild(dul);
+            }
+            const invenUrl = s.invenUrls?.[cu.className];
+            if (cu.invenTip || invenUrl) {
+              const tipBox = aEl('div', 'inven-tip-line');
+              tipBox.appendChild(aEl('span', 'inven-tip-label', '인벤 3추'));
+              if (cu.invenTip) tipBox.appendChild(document.createTextNode(` ${cu.invenTip} `));
+              if (invenUrl) {
+                const link = aEl('a', 'inven-tip-link', '바로가기↗');
+                link.href = invenUrl;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                tipBox.appendChild(link);
+              }
+              box.appendChild(tipBox);
+            }
+            grid.appendChild(box);
+          }
+          section.appendChild(grid);
+          noticeWrap.appendChild(section);
+        }
+      };
+      renderMemberNotices();
+      card.appendChild(noticeWrap);
     } else if (Array.isArray(s.classUpdates) && s.classUpdates.length) {
       const grid = aEl('div', 'update-class-grid');
       for (const cu of s.classUpdates) {

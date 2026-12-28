@@ -92,6 +92,9 @@ async function checkAuth() {
   if (document.getElementById('view-profile')?.classList.contains('active')) {
     window.renderProfileView?.();
   }
+  if (document.getElementById('view-dps')?.classList.contains('active')) {
+    window.renderDpsView?.();
+  }
   if (window.authState.user && document.getElementById('view-todo')?.classList.contains('active')) {
     window.renderTodosView?.();
   }
