@@ -20,6 +20,9 @@
     <meta name="twitter:image" content="https://laorskt.pages.dev/assets/og-logo.png" />
     <link rel="icon" type="image/png" href="/assets/favicon.png" />
     <link rel="apple-touch-icon" href="/assets/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Nanum+Pen+Script&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body class="auth-pending">
@@ -60,6 +63,7 @@
             <div class="nav-dropdown" role="menu">
               <button id="nav-guides" class="nav-link" data-view="guides" role="tab">공략 유튜브</button>
               <button id="nav-guide-search" class="nav-link" data-view="guide-search" role="tab">공략 검색</button>
+              <button id="nav-album" class="nav-link" data-view="album" role="tab">공대앨범</button>
             </div>
           </div>
         </div>
@@ -220,6 +224,22 @@
           <p id="guide-search-status" class="message">궁금한 공략을 자연어로 입력하면 유튜브 영상 + 인벤 커뮤니티 글 + AI 요약을 한 번에 정리합니다.</p>
         </section>
         <div id="guide-search-results"></div>
+      </section>
+
+      <!-- ==================== VIEW: 놀이터 > 공대앨범 (Polaroid Gallery) ==================== -->
+      <section id="view-album" class="view-section">
+        <section class="card">
+          <div class="card-title">
+            <span>놀이터 · 공대앨범 📸</span>
+            <div class="title-actions">
+              <input id="album-upload-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+              <button id="album-upload-btn" class="btn-primary" type="button">+ 사진 올리기</button>
+              <button id="album-refresh-btn" class="btn-secondary" type="button">새로고침</button>
+            </div>
+          </div>
+          <p id="album-status" class="message">공대앨범을 불러오는 중...</p>
+        </section>
+        <div id="album-grid" class="album-grid"></div>
       </section>
 
       <!-- ==================== VIEW 3: 업데이트 내용 (AI 밸런스 게시판) ==================== -->
@@ -476,5 +496,6 @@
     <script src="/todo.js"></script>
     <script src="/profile.js"></script>
     <script src="/guides.js"></script>
+    <script src="/album.js"></script>
   </body>
 </html>

@@ -8,3 +8,9 @@ pages_build_output_dir = "public"
 binding = "DB"
 database_name = "laorskt-db"
 database_id = "28fc79ef-1960-4c44-b471-fae4dcaa4bd0"
+
+# Cloudflare R2 바인딩 (공대앨범 이미지 저장소)
+# 대시보드에서 R2 활성화 + 버킷 `laorskt-album` 생성 후 아래 주석을 해제하세요.
+# [[r2_buckets]]
+# binding = "ALBUM_BUCKET"
+# bucket_name = "laorskt-album"

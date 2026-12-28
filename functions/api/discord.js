@@ -323,6 +323,102 @@ export async function onRequestPost({ request, env }) {
       });
     }
 
+    // /p-upload (스크린샷/이미지 업로드 -> R2 + D1 공대앨범)
+    if (cmd === 'p-upload' || cmd === 'upload') {
+      if (!env?.ALBUM_BUCKET) {
+        return Response.json({
+          type: 4,
+          data: {
+            content: '⚠️ 서버에 Cloudflare R2 버킷(`ALBUM_BUCKET`)이 아직 연결되지 않았습니다. 관리자에게 R2 연결을 요청하세요.',
+          },
+        });
+      }
+
+      const opts = interaction.data?.options || [];
+      const optMap = Object.fromEntries(opts.map((o) => [o.name, o.value]));
+      const attachOpt = opts.find((o) => o.type === 11) || opts.find((o) => o.name === 'image');
+      const attId = attachOpt?.value;
+      const att = attId ? interaction.data?.resolved?.attachments?.[attId] : null;
+      if (!att?.url) {
+        return Response.json({
+          type: 4,
+          data: { content: '❌ 이미지 파일이 첨부되지 않았습니다. `/p-upload` 명령어에 스크린샷을 첨부해 주세요.' },
+        });
+      }
+
+      const contentType = String(att.content_type || 'image/png').toLowerCase();
+      const filename = String(att.filename || 'discord-photo.png').trim();
+      if (!contentType.startsWith('image/') && !/\.(png|jpe?g|webp|gif)$/i.test(filename)) {
+        return Response.json({
+          type: 4,
+          data: { content: '❌ 이미지 파일(png, jpg, webp, gif)만 업로드할 수 있습니다.' },
+        });
+      }
+      if (Number(att.size || 0) > 15 * 1024 * 1024) {
+        return Response.json({
+          type: 4,
+          data: { content: '❌ 이미지 크기는 15MB 이하만 업로드할 수 있습니다.' },
+        });
+      }
+
+      const uploaderName =
+        interaction.member?.nick ||
+        interaction.member?.user?.global_name ||
+        interaction.member?.user?.username ||
+        interaction.user?.global_name ||
+        interaction.user?.username ||
+        '디코유저';
+      const caption = String(optMap.caption || optMap.memo || '').trim().slice(0, 120);
+
+      try {
+        const imgRes = await fetch(att.url);
+        if (!imgRes.ok) {
+          return Response.json({ type: 4, data: { content: '❌ 디스코드에서 이미지를 내려받지 못했습니다.' } });
+        }
+        const bytes = await imgRes.arrayBuffer();
+        const extMatch = filename.match(/\.(png|jpe?g|webp|gif)$/i);
+        const ext = extMatch ? extMatch[1].toLowerCase() : 'png';
+        const r2Key = `album/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const finalCt = contentType.startsWith('image/') ? contentType : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+
+        await env.ALBUM_BUCKET.put(r2Key, bytes, { httpMetadata: { contentType: finalCt } });
+
+        const inserted = await db
+          .prepare(
+            'INSERT INTO album_photos (r2_key, content_type, filename, caption, uploader_name, source) VALUES (?, ?, ?, ?, ?, ?) RETURNING id'
+          )
+          .bind(r2Key, finalCt, filename, caption, uploaderName, 'discord')
+          .first();
+
+        const photoUrl = `${SITE_URL}/api/album/file/${inserted.id}`;
+        return Response.json({
+          type: 4,
+          data: {
+            embeds: [
+              {
+                title: '📸 공대앨범에 사진이 등록되었습니다!',
+                description: [
+                  `업로더: **${uploaderName}**`,
+                  caption ? `메모: ${caption}` : '',
+                  `\n🔗 [공대앨범 바로가기](${SITE_URL}/album)`,
+                ]
+                  .filter(Boolean)
+                  .join('\n'),
+                color: 0xf0c26b,
+                thumbnail: { url: photoUrl },
+                footer: { text: '간식창고 · 공대앨범' },
+              },
+            ],
+          },
+        });
+      } catch (err) {
+        return Response.json({
+          type: 4,
+          data: { content: `❌ 업로드 오류: ${err.message}` },
+        });
+      }
+    }
+
     return Response.json({
       type: 4,
       data: { content: `알 수 없는 명령어입니다: /${cmd}` },

@@ -1026,6 +1026,7 @@ const VIEW_ROUTES = {
   'roster-beta': '/roster',
   guides: '/guides',
   'guide-search': '/guide-search',
+  album: '/album',
 };
 
 const ROUTE_TO_VIEW = Object.fromEntries(
@@ -1109,6 +1110,8 @@ function switchView(viewName, opts = {}) {
     if (typeof window.renderBetaRaid === 'function') window.renderBetaRaid();
   } else if (viewName === 'todo') {
     if (typeof window.loadTodosView === 'function') window.loadTodosView();
+  } else if (viewName === 'album') {
+    if (typeof window.loadAlbumView === 'function') window.loadAlbumView();
   }
 }
 

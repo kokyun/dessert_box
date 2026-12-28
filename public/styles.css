@@ -4700,3 +4700,239 @@ body.auth-page-body {
 :root[data-theme='light'] .message {
   color: var(--muted);
 }
+
+/* ==================== 놀이터 > 공대앨범 & 폴라로이드 모달 ==================== */
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.album-thumb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.album-thumb-card:hover {
+  transform: translateY(-4px) rotate(-0.6deg);
+  border-color: var(--gold);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.32);
+}
+
+.album-thumb-img-wrap {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0b101b;
+}
+
+.album-thumb-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.album-thumb-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* 폴라로이드 라이트박스 모달 */
+.polaroid-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 64px;
+  background: rgba(8, 11, 18, 0.84);
+  backdrop-filter: blur(6px);
+}
+
+.polaroid-close {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 21, 34, 0.72);
+  color: #ffffff;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.polaroid-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.08);
+}
+
+.polaroid-arrow {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(15, 21, 34, 0.65);
+  color: #ffffff;
+  font-size: 32px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.polaroid-arrow.left {
+  left: 18px;
+}
+
+.polaroid-arrow.right {
+  right: 18px;
+}
+
+.polaroid-arrow:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateY(-50%) scale(1.08);
+}
+
+.polaroid-card {
+  position: relative;
+  max-width: min(82vw, 760px);
+  width: 100%;
+  padding: 18px 18px 24px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fffdf8 0%, #f7f2e7 100%);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.55),
+    0 4px 14px rgba(0, 0, 0, 0.28),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  transition: transform 0.22s ease;
+}
+
+.polaroid-photo-wrap {
+  width: 100%;
+  max-height: 62vh;
+  background: #141820;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.28);
+}
+
+.polaroid-photo {
+  max-width: 100%;
+  max-height: 62vh;
+  width: auto;
+  height: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.polaroid-chin {
+  position: relative;
+  min-height: 92px;
+  padding: 18px 12px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.polaroid-handwriting {
+  text-align: center;
+  font-family: 'Nanum Pen Script', 'Caveat', cursive;
+  color: #2c2824;
+  line-height: 1.15;
+  transform-origin: center center;
+  user-select: none;
+}
+
+.polaroid-hand-main {
+  font-size: 32px;
+  letter-spacing: 0.01em;
+}
+
+.polaroid-hand-sub {
+  font-size: 22px;
+  color: #575047;
+  margin-top: 2px;
+}
+
+.polaroid-download-btn {
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(44, 40, 36, 0.22);
+  background: rgba(255, 255, 255, 0.9);
+  color: #1f2937;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.polaroid-download-btn:hover {
+  background: #1f2937;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 640px) {
+  .polaroid-backdrop {
+    padding: 16px 12px;
+  }
+  .polaroid-card {
+    max-width: 96vw;
+    padding: 12px 12px 18px;
+  }
+  .polaroid-arrow {
+    width: 38px;
+    height: 38px;
+    font-size: 26px;
+  }
+  .polaroid-arrow.left {
+    left: 6px;
+  }
+  .polaroid-arrow.right {
+    right: 6px;
+  }
+  .polaroid-hand-main {
+    font-size: 26px;
+  }
+  .polaroid-hand-sub {
+    font-size: 19px;
+  }
+}
