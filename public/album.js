@@ -3,9 +3,8 @@
   const navAlbum = document.getElementById('nav-album');
   const albumStatus = document.getElementById('album-status');
   const albumGrid = document.getElementById('album-grid');
-  const albumRefreshBtn = document.getElementById('album-refresh-btn');
   const albumUploadInput = document.getElementById('album-upload-input');
-  const albumUploadBtn = document.getElementById('album-upload-btn');
+  let isUploading = false;
 
   let photos = [];
   let activeIndex = -1;
@@ -142,12 +141,18 @@
   function renderGrid() {
     if (!albumGrid) return;
     albumGrid.innerHTML = '';
-    if (!photos.length) {
-      albumGrid.appendChild(
-        aEl('div', 'empty-state', '아직 올라온 사진이 없습니다. 디스코드에서 /p-upload 로 스크린샷을 올려보세요!')
-      );
-      return;
-    }
+
+    // 첫 번째 카드: 썸네일 형태의 + 업로드 카드
+    const addCard = aEl('button', 'album-add-card');
+    addCard.type = 'button';
+    addCard.disabled = isUploading;
+    addCard.title = '사진 올리기';
+    addCard.appendChild(aEl('span', 'album-add-plus', isUploading ? '…' : '+'));
+    addCard.appendChild(aEl('span', 'album-add-label', isUploading ? '업로드 중...' : '사진 추가'));
+    addCard.addEventListener('click', () => {
+      if (!isUploading && albumUploadInput) albumUploadInput.click();
+    });
+    albumGrid.appendChild(addCard);
 
     photos.forEach((p, idx) => {
       const card = aEl('button', 'album-thumb-card');
@@ -178,24 +183,23 @@
       const data = await res.json();
       if (!res.ok) {
         if (albumStatus) albumStatus.textContent = data.error || '불러오기 실패';
+        renderGrid();
         return;
       }
       photos = Array.isArray(data.photos) ? data.photos : [];
       if (albumStatus) {
         albumStatus.textContent = data.hasR2
-          ? `총 ${photos.length}장의 사진 · 디스코드 /p-upload 또는 웹에서 바로 업로드 가능`
+          ? `총 ${photos.length}장의 사진 · 디스코드 /p-upload 또는 아래 + 카드로 업로드 가능`
           : '⚠️ Cloudflare R2 버킷(ALBUM_BUCKET) 연결이 필요합니다. 연결 즉시 업로드·조회가 동작합니다.';
       }
       renderGrid();
     } catch (err) {
       if (albumStatus) albumStatus.textContent = `오류: ${err.message}`;
+      renderGrid();
     }
   }
 
-  if (albumRefreshBtn) albumRefreshBtn.addEventListener('click', loadAlbum);
-
-  if (albumUploadBtn && albumUploadInput) {
-    albumUploadBtn.addEventListener('click', () => albumUploadInput.click());
+  if (albumUploadInput) {
     albumUploadInput.addEventListener('change', async () => {
       const file = albumUploadInput.files?.[0];
       if (!file) return;
@@ -203,9 +207,8 @@
       const fd = new FormData();
       fd.append('image', file);
       fd.append('caption', caption.trim());
-      albumUploadBtn.disabled = true;
-      const orig = albumUploadBtn.textContent;
-      albumUploadBtn.textContent = '업로드 중...';
+      isUploading = true;
+      renderGrid();
       try {
         const res = await fetch('/api/album', { method: 'POST', credentials: 'same-origin', body: fd });
         const data = await res.json();
@@ -217,9 +220,9 @@
       } catch (err) {
         alert(`업로드 오류: ${err.message}`);
       } finally {
-        albumUploadBtn.disabled = false;
-        albumUploadBtn.textContent = orig;
+        isUploading = false;
         albumUploadInput.value = '';
+        renderGrid();
       }
     });
   }

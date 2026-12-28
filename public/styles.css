@@ -4729,6 +4729,45 @@ body.auth-page-body {
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.32);
 }
 
+.album-add-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 200px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 2px dashed var(--border-strong);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.album-add-card:hover:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--gold-dim);
+}
+
+.album-add-card:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.album-add-plus {
+  font-size: 46px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.album-add-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .album-thumb-img-wrap {
   width: 100%;
   aspect-ratio: 4 / 3;
