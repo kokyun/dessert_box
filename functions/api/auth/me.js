@@ -16,6 +16,7 @@ export async function onRequestGet({ env, request }) {
         member_nickname: user.member_nickname,
         main_character_name: user.main_character_name,
         is_admin: user.is_admin,
+        is_private: Boolean(user.is_private),
       }
     : null;
   return Response.json({ isAdmin, user: safeUser }, { headers });
