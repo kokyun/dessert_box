@@ -2890,3 +2890,62 @@ body.auth-page-body {
   opacity: 1;
   transform: translateY(0);
 }
+
+/* ==================== 내 프로필 (원정대 요약 메인) ==================== */
+.profile-quick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.profile-char-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+.profile-char-card {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease, background 0.14s ease;
+}
+.profile-char-card:hover {
+  border-color: rgba(245, 197, 107, 0.55);
+  background: rgba(245, 197, 107, 0.07);
+  transform: translateY(-1px);
+}
+.profile-char-card.is-gold {
+  border-color: rgba(245, 197, 107, 0.3);
+}
+.profile-char-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.profile-char-name {
+  font-size: 15px;
+  font-weight: 800;
+}
+.profile-char-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.profile-meta-chip {
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.profile-meta-chip.raid {
+  background: rgba(245, 197, 107, 0.14);
+  color: #fde68a;
+}
+.profile-meta-chip.done {
+  background: rgba(52, 211, 153, 0.16);
+  color: #a7f3d0;
+}

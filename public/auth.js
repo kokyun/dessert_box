@@ -89,6 +89,9 @@ async function checkAuth() {
 
   document.body.classList.remove('auth-pending');
   applyAdminUI();
+  if (document.getElementById('view-profile')?.classList.contains('active')) {
+    window.renderProfileView?.();
+  }
   if (window.authState.user && document.getElementById('view-todo')?.classList.contains('active')) {
     window.renderTodosView?.();
   }

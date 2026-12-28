@@ -1017,7 +1017,8 @@ function renderRaw() {
 
 // 상위 내비게이션 전환 + 브라우저 History API 라우터 (새로고침 시 현재 메뉴 유지)
 const VIEW_ROUTES = {
-  party: '/',
+  profile: '/',
+  party: '/parties',
   todo: '/todo',
   'raid-beta': '/characters',
   updates: '/updates',
@@ -1030,7 +1031,7 @@ const ROUTE_TO_VIEW = Object.fromEntries(
 
 function getViewFromPath(pathname) {
   const clean = String(pathname || '/').replace(/\/+$/, '') || '/';
-  return ROUTE_TO_VIEW[clean] || 'party';
+  return ROUTE_TO_VIEW[clean] || 'profile';
 }
 
 function switchView(viewName, opts = {}) {
