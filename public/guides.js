@@ -266,6 +266,87 @@
   const btn = document.getElementById('guide-search-btn');
   const statusEl = document.getElementById('guide-search-status');
   const resultsEl = document.getElementById('guide-search-results');
+  const historyEl = document.getElementById('guide-search-history');
+  const HISTORY_KEY = 'laorskt_guide_search_history';
+  const HISTORY_MAX = 10;
+
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string' && x.trim()) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveHistory(list) {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
+    } catch {}
+  }
+
+  function addHistory(query) {
+    const q = String(query || '').trim();
+    if (!q) return;
+    const next = [q, ...loadHistory().filter((item) => item !== q)].slice(0, HISTORY_MAX);
+    saveHistory(next);
+    renderHistory();
+  }
+
+  function removeHistory(query) {
+    const next = loadHistory().filter((item) => item !== query);
+    saveHistory(next);
+    renderHistory();
+  }
+
+  function clearHistory() {
+    saveHistory([]);
+    renderHistory();
+  }
+
+  function renderHistory() {
+    if (!historyEl) return;
+    const items = loadHistory();
+    historyEl.innerHTML = '';
+    if (!items.length) {
+      historyEl.hidden = true;
+      return;
+    }
+    historyEl.hidden = false;
+
+    const head = sEl('div', 'guide-history-head');
+    head.appendChild(sEl('span', 'guide-history-label', '최근 검색'));
+    const clearBtn = sEl('button', 'guide-history-clear', '전체 삭제');
+    clearBtn.type = 'button';
+    clearBtn.addEventListener('click', clearHistory);
+    head.appendChild(clearBtn);
+
+    const list = sEl('div', 'guide-history-list');
+    for (const q of items) {
+      const chip = sEl('span', 'guide-history-chip');
+      const qBtn = sEl('button', 'guide-history-q', q);
+      qBtn.type = 'button';
+      qBtn.title = `'${q}' 다시 검색`;
+      qBtn.addEventListener('click', () => runSearch(q));
+
+      const rmBtn = sEl('button', 'guide-history-rm', '×');
+      rmBtn.type = 'button';
+      rmBtn.title = '검색 기록 삭제';
+      rmBtn.setAttribute('aria-label', `${q} 삭제`);
+      rmBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        removeHistory(q);
+      });
+
+      chip.append(qBtn, rmBtn);
+      list.appendChild(chip);
+    }
+
+    historyEl.append(head, list);
+  }
+
+  renderHistory();
 
   function sEl(tag, cls, text) {
     const node = document.createElement(tag);
@@ -278,6 +359,7 @@
     const q = String(query || '').trim();
     if (!q || !resultsEl) return;
     if (input) input.value = q;
+    addHistory(q);
     resultsEl.innerHTML = '';
     if (statusEl) statusEl.textContent = `'${q}' 유튜브 · 인벤 커뮤니티 검색 및 AI 요약 중...`;
     if (btn) btn.disabled = true;

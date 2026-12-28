@@ -4024,3 +4024,85 @@ body.auth-page-body {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* ==================== 공략 검색 최신 검색 내역 ==================== */
+.guide-history-bar {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.2);
+}
+
+.guide-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.guide-history-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.guide-history-clear {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.guide-history-clear:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.guide-history-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.guide-history-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 21, 34, 0.6);
+  overflow: hidden;
+}
+
+.guide-history-q {
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font-size: 12px;
+  padding: 4px 6px 4px 10px;
+  cursor: pointer;
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.guide-history-q:hover {
+  color: var(--gold);
+}
+
+.guide-history-rm {
+  background: transparent;
+  border: 0;
+  border-left: 1px solid rgba(148, 163, 184, 0.16);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  padding: 4px 8px 4px 6px;
+  cursor: pointer;
+}
+
+.guide-history-rm:hover {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.12);
+}
