@@ -111,7 +111,6 @@
   const betaStage = document.getElementById('beta-stage');
   const betaPrevBtn = document.getElementById('beta-prev-char');
   const betaNextBtn = document.getElementById('beta-next-char');
-  const betaNextPeek = document.getElementById('beta-next-peek');
 
   let currentLoadedChar = '';
   let currentRosterKey = '';
@@ -120,60 +119,6 @@
   let loadReqSeq = 0;
   let collectiblesOpen = false;
   let deckDrawerOpen = false;
-  let lastSwitchDir = 0; // -1: 이전(왼쪽), 1: 다음(오른쪽), 0: 직접/초기
-  let prevIlvlVal = null;
-  let prevCpVal = null;
-
-  const prefersReducedMotion = () =>
-    Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-
-  function animateRollNumber(el, fromVal, toVal, duration = 400) {
-    if (!el || !Number.isFinite(toVal)) return;
-    if (prefersReducedMotion() || fromVal === null || !Number.isFinite(fromVal) || Math.abs(fromVal - toVal) < 0.01) {
-      el.textContent = toVal.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      return;
-    }
-    const start = performance.now();
-    const tick = (now) => {
-      const p = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      const cur = fromVal + (toVal - fromVal) * eased;
-      el.textContent = cur.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      if (p < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
-
-  function updateNextPeek() {
-    if (!betaNextPeek) return;
-    if (currentDeckChars.length <= 1) {
-      betaNextPeek.hidden = true;
-      return;
-    }
-    const idx = currentDeckChars.findIndex((c) => c.CharacterName === currentLoadedChar);
-    const nextChar = currentDeckChars[(idx + 1 + currentDeckChars.length) % currentDeckChars.length];
-    if (!nextChar || nextChar.CharacterName === currentLoadedChar) {
-      betaNextPeek.hidden = true;
-      return;
-    }
-    betaNextPeek.innerHTML = '';
-    betaNextPeek.appendChild(bEl('span', 'beta-peek-label', '다음 ▸'));
-    betaNextPeek.appendChild(makeClassBadge(nextChar.CharacterClassName, 18));
-    betaNextPeek.appendChild(bEl('span', 'beta-peek-name', nextChar.CharacterName));
-    betaNextPeek.title = `${nextChar.CharacterName} (Lv.${nextChar.ItemAvgLevel})로 전환`;
-    betaNextPeek.hidden = false;
-  }
-
-  betaNextPeek?.addEventListener('click', () => stepCharacter(1));
-
-  // 원정대 띠 클릭 시 덱의 캐릭터가 함께 한 번 반짝임
-  betaRosterBand?.addEventListener('click', (e) => {
-    if (e.target.closest('button')) return;
-    if (prefersReducedMotion() || !betaCharDeck || betaCharDeck.hidden) return;
-    betaCharDeck.classList.remove('deck-pulse');
-    void betaCharDeck.offsetWidth;
-    betaCharDeck.classList.add('deck-pulse');
-  });
 
   const SHARED_BETA_NODES = [
     betaInlineMsg,
@@ -338,7 +283,6 @@
     const show = currentDeckChars.length > 1;
     if (betaPrevBtn) betaPrevBtn.hidden = !show;
     if (betaNextBtn) betaNextBtn.hidden = !show;
-    updateNextPeek();
   }
 
   function renderCharDeck(siblings, selectedName) {
@@ -367,9 +311,6 @@
       chip.append(nm, ilvl);
       chip.addEventListener('click', () => {
         if (c.CharacterName !== currentLoadedChar) {
-          const curIdx = currentDeckChars.findIndex((x) => x.CharacterName === currentLoadedChar);
-          const targetIdx = currentDeckChars.findIndex((x) => x.CharacterName === c.CharacterName);
-          lastSwitchDir = curIdx !== -1 && targetIdx > curIdx ? 1 : -1;
           loadBetaRoster(c.CharacterName);
         }
       });
@@ -405,7 +346,6 @@
     const nextIdx = (baseIdx + delta + currentDeckChars.length) % currentDeckChars.length;
     const nextChar = currentDeckChars[nextIdx]?.CharacterName;
     if (nextChar && nextChar !== currentLoadedChar) {
-      lastSwitchDir = delta >= 0 ? 1 : -1;
       loadBetaRoster(nextChar);
     }
   }
@@ -597,9 +537,6 @@
           img.src = p.CharacterImage;
           img.alt = p.CharacterName;
           img.className = 'beta-portrait';
-          if (sameRoster && lastSwitchDir !== 0 && !prefersReducedMotion()) {
-            img.classList.add(lastSwitchDir > 0 ? 'slide-from-right' : 'slide-from-left');
-          }
           top.appendChild(img);
         }
         const right = bEl('div', 'beta-profile-right');
@@ -611,26 +548,16 @@
         if (p.ServerName) headLine.appendChild(bEl('span', 'badge', p.ServerName));
         right.appendChild(headLine);
 
-        // 아이템 레벨 & 전투력 강조 카드 (전환 시 이전 값 → 새 값 숫자 롤링)
+        // 아이템 레벨 & 전투력 강조 카드
         const powerStrip = bEl('div', 'beta-power-strip');
         const ilvlCard = bEl('div', 'beta-power-card ilvl');
         ilvlCard.appendChild(bEl('span', 'beta-power-label', '아이템 레벨'));
-        const ilvlValEl = bEl('strong', 'beta-power-value', p.ItemAvgLevel || '-');
-        ilvlCard.appendChild(ilvlValEl);
+        ilvlCard.appendChild(bEl('strong', 'beta-power-value', p.ItemAvgLevel || '-'));
         const cpCard = bEl('div', 'beta-power-card cp');
         cpCard.appendChild(bEl('span', 'beta-power-label', '전투력'));
-        const cpValEl = bEl('strong', 'beta-power-value', p.CombatPower || '미수신');
-        cpCard.appendChild(cpValEl);
+        cpCard.appendChild(bEl('strong', 'beta-power-value', p.CombatPower || '미수신'));
         powerStrip.append(ilvlCard, cpCard);
         right.appendChild(powerStrip);
-
-        const nextIlvlNum = parseNum(p.ItemAvgLevel);
-        const nextCpNum = p.CombatPower ? parseNum(p.CombatPower) : null;
-        if (sameRoster && nextIlvlNum > 0) animateRollNumber(ilvlValEl, prevIlvlVal, nextIlvlNum, 400);
-        if (sameRoster && nextCpNum !== null && nextCpNum > 0) animateRollNumber(cpValEl, prevCpVal, nextCpNum, 400);
-        prevIlvlVal = nextIlvlNum > 0 ? nextIlvlNum : null;
-        prevCpVal = nextCpNum !== null && nextCpNum > 0 ? nextCpNum : null;
-        lastSwitchDir = 0;
 
         // 캐릭터별 부가 정보만 표시 (원정대 레벨 · 영지는 상단 원정대 공유 띠로 이동)
         const metaChips = [
