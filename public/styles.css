@@ -3299,3 +3299,128 @@ body.auth-page-body {
   color: var(--gold, #f5c56b);
   margin-bottom: 8px;
 }
+
+/* ==================== 원정대 캐릭터 캐러셀 (스크롤바 숨김 · < > · 드래그) ==================== */
+.beta-char-deck {
+  overflow: visible;
+  padding-bottom: 0;
+}
+.beta-carousel-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.beta-carousel-arrow {
+  appearance: none;
+  flex: 0 0 30px;
+  height: 76px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card, rgba(22, 27, 40, 0.9));
+  color: var(--gold, #f5c56b);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.beta-carousel-arrow:hover {
+  border-color: var(--gold, #f5c56b);
+  background: rgba(245, 197, 107, 0.14);
+}
+.beta-carousel-viewport {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  cursor: grab;
+  user-select: none;
+}
+.beta-carousel-viewport::-webkit-scrollbar {
+  display: none;
+}
+.beta-carousel-viewport.is-dragging {
+  cursor: grabbing;
+}
+.beta-deck-card {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: 196px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card, rgba(22, 27, 40, 0.92));
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.beta-deck-card:hover {
+  border-color: rgba(245, 197, 107, 0.5);
+}
+.beta-deck-card.active {
+  border-color: var(--gold, #f5c56b);
+  background: rgba(245, 197, 107, 0.14);
+  box-shadow: 0 0 0 1px rgba(245, 197, 107, 0.25);
+}
+.beta-deck-thumb {
+  width: 48px;
+  height: 60px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0d1118;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.beta-deck-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+.beta-deck-thumb img.beta-deck-thumb-emblem {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+.beta-deck-thumb-fallback {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--gold, #f5c56b);
+}
+.beta-deck-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.beta-deck-info .beta-deck-name {
+  font-size: 13px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.beta-deck-class {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.beta-deck-stats {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #38bdf8;
+  white-space: nowrap;
+}
+.beta-deck-more {
+  height: 76px;
+}

@@ -285,6 +285,42 @@
     if (betaNextBtn) betaNextBtn.hidden = !show;
   }
 
+  const DECK_META_LS_KEY = 'laorskt_deck_meta_v1';
+  let deckMetaCache = {};
+  try {
+    deckMetaCache = JSON.parse(localStorage.getItem(DECK_META_LS_KEY) || '{}') || {};
+  } catch {
+    deckMetaCache = {};
+  }
+
+  function saveDeckMeta(profile) {
+    if (!profile?.CharacterName) return;
+    deckMetaCache[profile.CharacterName] = {
+      img: profile.CharacterImage || deckMetaCache[profile.CharacterName]?.img || '',
+      cp: profile.CombatPower || deckMetaCache[profile.CharacterName]?.cp || '',
+    };
+    try {
+      localStorage.setItem(DECK_META_LS_KEY, JSON.stringify(deckMetaCache));
+    } catch {}
+  }
+
+  function getDeckMeta(charName) {
+    const cached = deckMetaCache[charName] || {};
+    let dbCp = '';
+    const members = (typeof partyState !== 'undefined' ? partyState.members : []) || [];
+    for (const m of members) {
+      const hit = (m.characters || []).find((ch) => ch.character_name === charName);
+      if (hit?.combat_power) {
+        dbCp = String(hit.combat_power);
+        break;
+      }
+    }
+    return {
+      img: cached.img || '',
+      cp: cached.cp || dbCp || '',
+    };
+  }
+
   function renderCharDeck(siblings, selectedName) {
     if (!betaCharDeck) return;
     betaCharDeck.innerHTML = '';
@@ -299,22 +335,91 @@
     const { visible, folded } = getDeckVisibleList(siblings, selectedName);
     currentDeckChars = visible;
 
+    const wrap = bEl('div', 'beta-carousel-wrap');
+    const leftBtn = bEl('button', 'beta-carousel-arrow left', '<');
+    leftBtn.type = 'button';
+    leftBtn.setAttribute('aria-label', '캐릭터 목록 왼쪽으로 이동');
+    const rightBtn = bEl('button', 'beta-carousel-arrow right', '>');
+    rightBtn.type = 'button';
+    rightBtn.setAttribute('aria-label', '캐릭터 목록 오른쪽으로 이동');
+
+    const viewport = bEl('div', 'beta-carousel-viewport');
     const strip = bEl('div', 'beta-deck-strip');
+
+    let dragState = null;
+    let movedDuringDrag = false;
+    viewport.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      dragState = { startX: e.clientX, scrollLeft: viewport.scrollLeft };
+      movedDuringDrag = false;
+      viewport.classList.add('is-dragging');
+    });
+    viewport.addEventListener('pointermove', (e) => {
+      if (!dragState) return;
+      const dx = e.clientX - dragState.startX;
+      if (Math.abs(dx) > 6) movedDuringDrag = true;
+      viewport.scrollLeft = dragState.scrollLeft - dx;
+    });
+    const endDrag = () => {
+      dragState = null;
+      viewport.classList.remove('is-dragging');
+    };
+    viewport.addEventListener('pointerup', endDrag);
+    viewport.addEventListener('pointercancel', endDrag);
+    viewport.addEventListener('pointerleave', endDrag);
+
+    leftBtn.addEventListener('click', () => viewport.scrollBy({ left: -320, behavior: 'smooth' }));
+    rightBtn.addEventListener('click', () => viewport.scrollBy({ left: 320, behavior: 'smooth' }));
+
     for (const c of visible) {
       const isCurrent = c.CharacterName === selectedName;
-      const chip = bEl('button', `beta-deck-chip ${isCurrent ? 'active' : ''}`);
-      chip.type = 'button';
-      if (isCurrent) chip.setAttribute('aria-current', 'true');
-      chip.appendChild(makeClassBadge(c.CharacterClassName, 18));
-      const nm = bEl('span', 'beta-deck-name', c.CharacterName);
-      const ilvl = bEl('span', 'beta-deck-ilvl', String(c.ItemAvgLevel || '').replace(/\.00$/, ''));
-      chip.append(nm, ilvl);
-      chip.addEventListener('click', () => {
+      const meta = getDeckMeta(c.CharacterName);
+      const card = bEl('button', `beta-deck-card ${isCurrent ? 'active' : ''}`);
+      card.type = 'button';
+      if (isCurrent) card.setAttribute('aria-current', 'true');
+
+      const thumb = bEl('div', 'beta-deck-thumb');
+      if (meta.img) {
+        const img = document.createElement('img');
+        img.src = meta.img;
+        img.alt = c.CharacterName;
+        img.draggable = false;
+        thumb.appendChild(img);
+      } else {
+        const slug = CLASS_EMBLEMS[c.CharacterClassName];
+        if (slug) {
+          const emb = document.createElement('img');
+          emb.src = `${EMBLEM_BASE}${slug}.png`;
+          emb.alt = c.CharacterClassName || '';
+          emb.className = 'beta-deck-thumb-emblem';
+          emb.draggable = false;
+          thumb.appendChild(emb);
+        } else {
+          thumb.appendChild(bEl('span', 'beta-deck-thumb-fallback', String(c.CharacterClassName || '?').slice(0, 1)));
+        }
+      }
+      card.appendChild(thumb);
+
+      const info = bEl('div', 'beta-deck-info');
+      info.appendChild(bEl('div', 'beta-deck-name', c.CharacterName));
+      const clsLine = bEl('div', 'beta-deck-class');
+      clsLine.appendChild(makeClassBadge(c.CharacterClassName, 14));
+      info.appendChild(clsLine);
+      const statLine = bEl('div', 'beta-deck-stats');
+      statLine.appendChild(bEl('span', 'beta-deck-cp', meta.cp ? `전투력 ${meta.cp}` : `Lv.${String(c.ItemAvgLevel || '').replace(/\.00$/, '')}`));
+      info.appendChild(statLine);
+      card.appendChild(info);
+
+      card.addEventListener('click', (e) => {
+        if (movedDuringDrag) {
+          e.preventDefault();
+          return;
+        }
         if (c.CharacterName !== currentLoadedChar) {
           loadBetaRoster(c.CharacterName);
         }
       });
-      strip.appendChild(chip);
+      strip.appendChild(card);
     }
 
     if (folded.length > 0) {
@@ -322,7 +427,11 @@
       moreBtn.type = 'button';
       moreBtn.title = `접힌 캐릭터 ${folded.length}명 펼치기`;
       moreBtn.setAttribute('aria-expanded', String(deckDrawerOpen));
-      moreBtn.addEventListener('click', () => {
+      moreBtn.addEventListener('click', (e) => {
+        if (movedDuringDrag) {
+          e.preventDefault();
+          return;
+        }
         deckDrawerOpen = !deckDrawerOpen;
         moreBtn.classList.toggle('open', deckDrawerOpen);
         moreBtn.setAttribute('aria-expanded', String(deckDrawerOpen));
@@ -332,7 +441,9 @@
       strip.appendChild(moreBtn);
     }
 
-    betaCharDeck.appendChild(strip);
+    viewport.appendChild(strip);
+    wrap.append(leftBtn, viewport, rightBtn);
+    betaCharDeck.appendChild(wrap);
     betaCharDeck.hidden = false;
     renderDeckDrawer(siblings, selectedName);
     if (betaDeckDrawer) betaDeckDrawer.hidden = !deckDrawerOpen;
@@ -512,6 +623,7 @@
         renderRosterBand(d.profiles, d.collectibles);
       }
 
+      if (d.profiles) saveDeckMeta(d.profiles);
       currentLoadedChar = target;
       currentSiblings = siblingsList;
       renderCharDeck(siblingsList, target);
