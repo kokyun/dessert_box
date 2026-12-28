@@ -187,6 +187,43 @@
       thead.appendChild(hr);
       table.appendChild(thead);
 
+      const TODO_THUMBS = {
+        adv: '/assets/todo/adv.jpg',
+        guardian_frontier: '/assets/todo/guardian.jpg',
+        raid_belga: '/assets/todo/belga.jpg',
+        raid_serka: '/assets/todo/serka.jpg',
+        raid_cathedral: '/assets/todo/cathedral.jpg',
+      };
+
+      const makeThumbToggle = ({ src, label, title, isDone, onToggle }) => {
+        const btn = tEl('button', `todo-thumb-btn ${isDone ? 'done' : ''}`);
+        btn.type = 'button';
+        btn.title = title || label;
+        btn.setAttribute('aria-pressed', String(Boolean(isDone)));
+
+        const imgWrap = tEl('span', 'todo-thumb-img-wrap');
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = label;
+        img.loading = 'lazy';
+        imgWrap.appendChild(img);
+
+        const checkOverlay = tEl('span', 'todo-thumb-check', '✓');
+        checkOverlay.setAttribute('aria-hidden', 'true');
+        imgWrap.appendChild(checkOverlay);
+
+        const cap = tEl('span', 'todo-thumb-label', label);
+        btn.append(imgWrap, cap);
+
+        btn.addEventListener('click', async () => {
+          const next = !btn.classList.contains('done');
+          btn.classList.toggle('done', next);
+          btn.setAttribute('aria-pressed', String(next));
+          await onToggle(next);
+        });
+        return btn;
+      };
+
       const tbody = document.createElement('tbody');
       for (const c of list) {
         const tr = document.createElement('tr');
@@ -197,62 +234,65 @@
         // 1열: 직업아이콘 + 캐릭명 (+ 골드6/귀속)
         const tdChar = document.createElement('td');
         const charBox = tEl('div', 'todo-board-char');
-        charBox.appendChild(makeClassIconOnly(c.character_class_name, 20));
+        charBox.appendChild(makeClassIconOnly(c.character_class_name, 22));
         charBox.appendChild(tEl('strong', 'todo-board-name', c.character_name));
         charBox.appendChild(tEl('span', `badge ${c.is_gold_top6 ? 'gold' : ''}`, c.is_gold_top6 ? '골드6' : '귀속'));
         tdChar.appendChild(charBox);
         tr.appendChild(tdChar);
 
-        // 2열: 모험가 의뢰 (단일 체크)
+        // 2열: 모험가 의뢰 (정사각형 썸네일 버튼)
         const tdAdv = document.createElement('td');
         if (advItem) {
-          const aLbl = tEl('label', `todo-board-check ${advItem.is_done ? 'done' : ''}`);
-          const aCb = document.createElement('input');
-          aCb.type = 'checkbox';
-          aCb.checked = Boolean(advItem.is_done);
-          aCb.addEventListener('change', async () => {
-            advItem.is_done = aCb.checked;
-            aLbl.classList.toggle('done', aCb.checked);
-            await saveTodo(c.character_name, advItem.key, aCb.checked);
-          });
-          aLbl.append(aCb, tEl('span', '', '완료'));
-          tdAdv.appendChild(aLbl);
+          tdAdv.appendChild(
+            makeThumbToggle({
+              src: TODO_THUMBS.adv,
+              label: '의뢰',
+              title: '모험가 의뢰 완료 체크',
+              isDone: Boolean(advItem.is_done),
+              onToggle: async (checked) => {
+                advItem.is_done = checked;
+                await saveTodo(c.character_name, advItem.key, checked);
+              },
+            })
+          );
         }
         tr.appendChild(tdAdv);
 
-        // 3열: 가디언 프론티어 (주간)
+        // 3열: 가디언 프론티어 (정사각형 썸네일 버튼)
         const tdGf = document.createElement('td');
         const gf = c.guardianFrontier;
         if (gf) {
-          const wLbl = tEl('label', `todo-board-check ${gf.is_done ? 'done' : ''}`);
-          const wCb = document.createElement('input');
-          wCb.type = 'checkbox';
-          wCb.checked = Boolean(gf.is_done);
-          wCb.addEventListener('change', async () => {
-            gf.is_done = wCb.checked;
-            wLbl.classList.toggle('done', wCb.checked);
-            await saveTodo(c.character_name, gf.key, wCb.checked);
-          });
-          wLbl.append(wCb, tEl('span', '', '완료'));
-          tdGf.appendChild(wLbl);
+          tdGf.appendChild(
+            makeThumbToggle({
+              src: TODO_THUMBS.guardian_frontier,
+              label: '가프',
+              title: '가디언 프론티어 (주간) 완료 체크',
+              isDone: Boolean(gf.is_done),
+              onToggle: async (checked) => {
+                gf.is_done = checked;
+                await saveTodo(c.character_name, gf.key, checked);
+              },
+            })
+          );
         }
         tr.appendChild(tdGf);
 
-        // 4열: 고정 주간 레이드 (파티 연동/난이도 없음: 벨가 · 세르카 · 지평)
+        // 4열: 고정 주간 레이드 (정사각형 보스 썸네일 버튼: 벨가 · 세르카 · 지평)
         const tdRaid = document.createElement('td');
         const raidBox = tEl('div', 'todo-board-raids');
         for (const r of c.fixedRaids || []) {
-          const rLbl = tEl('label', `todo-board-raid-chip ${r.is_done ? 'done' : ''}`);
-          const cb = document.createElement('input');
-          cb.type = 'checkbox';
-          cb.checked = Boolean(r.is_done);
-          cb.addEventListener('change', async () => {
-            r.is_done = cb.checked;
-            rLbl.classList.toggle('done', cb.checked);
-            await saveTodo(c.character_name, r.key, cb.checked);
-          });
-          rLbl.append(cb, tEl('span', '', r.label));
-          raidBox.appendChild(rLbl);
+          raidBox.appendChild(
+            makeThumbToggle({
+              src: TODO_THUMBS[r.key] || TODO_THUMBS.raid_belga,
+              label: r.label,
+              title: `${r.label} 완료 체크`,
+              isDone: Boolean(r.is_done),
+              onToggle: async (checked) => {
+                r.is_done = checked;
+                await saveTodo(c.character_name, r.key, checked);
+              },
+            })
+          );
         }
         tdRaid.appendChild(raidBox);
         tr.appendChild(tdRaid);
