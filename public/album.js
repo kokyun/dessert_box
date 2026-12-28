@@ -87,10 +87,14 @@
     const handDate = aEl('div', 'polaroid-hand-sub');
     handWrap.append(handUploader, handCaption, handDate);
 
+    const delBtn = aEl('button', 'polaroid-delete-btn', '🗑 삭제');
+    delBtn.type = 'button';
+    delBtn.hidden = true;
+
     const dlBtn = aEl('a', 'polaroid-download-btn', '⬇ 다운로드');
     dlBtn.setAttribute('download', '');
 
-    chin.append(handWrap, dlBtn);
+    chin.append(delBtn, handWrap, dlBtn);
     card.append(imgBox, chin);
     stack.append(backCard2, backCard1, card);
     backdrop.append(closeBtn, prevBtn, stack, nextBtn);
@@ -148,6 +152,7 @@
 
       dlBtn.href = p.download_url || `${p.url}?download=1`;
       dlBtn.download = p.filename || `laorskt-${p.id}.png`;
+      delBtn.hidden = !p.can_delete;
 
       const showNav = photos.length > 1;
       prevBtn.hidden = !showNav;
@@ -209,6 +214,35 @@
     }
 
     closeBtn.addEventListener('click', close);
+    delBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const target = photos[activeIndex];
+      if (!target || !target.can_delete) return;
+      if (!confirm('이 사진을 삭제할까요? (R2에서도 영구 삭제됩니다)')) return;
+      delBtn.disabled = true;
+      try {
+        const res = await fetch(`/api/album?id=${encodeURIComponent(target.id)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.error || '삭제 실패');
+          return;
+        }
+        await loadAlbum();
+        if (!photos.length) {
+          close();
+        } else {
+          const nextIdx = Math.min(activeIndex, photos.length - 1);
+          applyPhoto(nextIdx);
+        }
+      } catch (err) {
+        alert(`삭제 오류: ${err.message}`);
+      } finally {
+        delBtn.disabled = false;
+      }
+    });
     prevBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       showAt(activeIndex - 1, -1);

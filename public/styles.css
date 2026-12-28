@@ -5032,6 +5032,36 @@ body.auth-page-body {
   user-select: none;
 }
 
+.polaroid-delete-btn {
+  position: absolute;
+  left: 4px;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(185, 28, 28, 0.28);
+  background: rgba(255, 255, 255, 0.9);
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.polaroid-delete-btn:hover:not(:disabled) {
+  background: #dc2626;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.polaroid-delete-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .polaroid-download-btn {
   position: absolute;
   right: 4px;
