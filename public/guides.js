@@ -297,26 +297,46 @@
 
       const yt = Array.isArray(data.youtubeVideos) ? data.youtubeVideos : [];
       const cm = Array.isArray(data.communityPosts) ? data.communityPosts : [];
+      const analyzed = data.analyzed || {};
       if (statusEl) {
-        statusEl.textContent = `'${data.keyword}' 검색 완료 · 유튜브 ${yt.length}개 · 커뮤니티 글 ${cm.length}개`;
+        const extra = [];
+        if (analyzed.youtube) extra.push(`유튜브 본문/자막 ${analyzed.youtube}개`);
+        if (analyzed.inven) extra.push(`인벤 본문 ${analyzed.inven}개`);
+        statusEl.textContent = `'${data.keyword}' 검색 완료 · 유튜브 ${yt.length}개 · 커뮤니티 글 ${cm.length}개${
+          extra.length ? ` (정밀 분석: ${extra.join(', ')})` : ''
+        }`;
       }
 
       // 1) AI 통합 공략 요약 카드
       const ai = data.aiSummary || {};
       const aiCard = sEl('section', 'card todo-theme-weekly');
       const aiHead = sEl('div', 'card-title');
-      aiHead.appendChild(sEl('span', '', '✨ AI 통합 공략 요약'));
+      aiHead.appendChild(sEl('span', '', '✨ AI 상세 공략 정리'));
       if (data.model) aiHead.appendChild(sEl('span', 'badge gold', data.model));
       aiCard.appendChild(aiHead);
       if (ai.headline) aiCard.appendChild(sEl('div', 'guide-ai-headline', ai.headline));
       if (ai.overview) aiCard.appendChild(sEl('p', 'guide-ai-overview', ai.overview));
 
+      if (Array.isArray(ai.highlights) && ai.highlights.length) {
+        for (const h of ai.highlights) {
+          if (!h?.content) continue;
+          const hBox = sEl('div', 'guide-ai-highlight-box');
+          if (h.title) hBox.appendChild(sEl('div', 'guide-ai-highlight-title', h.title));
+          const pre = sEl('pre', 'guide-ai-highlight-body', h.content);
+          hBox.appendChild(pre);
+          aiCard.appendChild(hBox);
+        }
+      }
+
       if (Array.isArray(ai.steps) && ai.steps.length) {
-        aiCard.appendChild(sEl('div', 'guide-ai-sub', '단계 · 핵심 공략'));
+        aiCard.appendChild(sEl('div', 'guide-ai-sub', '상세 공략 · 사이클 · 기믹 포인트'));
         const sWrap = sEl('div', 'guide-ai-sections');
         for (const st of ai.steps) {
           const box = sEl('div', 'guide-ai-section-box');
-          if (st.title) box.appendChild(sEl('div', 'guide-ai-section-title', st.title));
+          const tRow = sEl('div', 'guide-ai-section-head');
+          if (st.title) tRow.appendChild(sEl('div', 'guide-ai-section-title', st.title));
+          if (st.source) tRow.appendChild(sEl('span', 'guide-ai-section-source', st.source));
+          box.appendChild(tRow);
           if (st.detail) box.appendChild(sEl('p', 'guide-ai-section-summary', st.detail));
           sWrap.appendChild(box);
         }
@@ -360,7 +380,10 @@
 
           const body = sEl('div', 'guide-card-body');
           body.appendChild(sEl('h4', 'guide-card-title', v.title));
-          body.appendChild(sEl('div', 'guide-card-meta', [v.channel_name, v.published_text].filter(Boolean).join(' · ')));
+          const metaParts = [v.channel_name, v.published_text].filter(Boolean);
+          if (v.has_transcript) metaParts.push('자막 분석됨');
+          else if (v.has_context) metaParts.push('설명란 분석됨');
+          body.appendChild(sEl('div', 'guide-card-meta', metaParts.join(' · ')));
           if (v.snippet) body.appendChild(sEl('p', 'guide-card-summary', v.snippet));
           a.appendChild(body);
           grid.appendChild(a);
@@ -379,14 +402,17 @@
       } else {
         const list = sEl('div', 'todo-roster-list');
         for (const p of cm) {
-          const a = sEl('a', 'todo-check-item');
+          const a = sEl('a', 'todo-check-item guide-community-row');
           a.href = p.url;
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
           a.style.textDecoration = 'none';
           a.style.color = 'inherit';
           a.appendChild(sEl('span', 'badge gold', p.source || '인벤'));
-          a.appendChild(sEl('span', 'todo-item-label', p.title));
+          const textWrap = sEl('div', 'guide-community-text');
+          textWrap.appendChild(sEl('span', 'todo-item-label', p.title));
+          if (p.snippet) textWrap.appendChild(sEl('span', 'guide-community-snippet', p.snippet));
+          a.appendChild(textWrap);
           a.appendChild(sEl('span', 'todo-tag', '보기 ↗'));
           list.appendChild(a);
         }

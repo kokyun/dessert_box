@@ -164,6 +164,115 @@ async function searchInvenCommunity(keyword) {
   return results.slice(0, 8);
 }
 
+const FETCH_HEADERS = {
+  'User-Agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Accept-Language': 'ko-KR,ko;q=0.9,en-US;q=0.8',
+};
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchYoutubeDetailContext(videoId) {
+  const out = { fullDescription: '', transcript: '', hasTranscript: false };
+  try {
+    const res = await fetchWithTimeout(
+      `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+      { headers: FETCH_HEADERS },
+      5000
+    );
+    if (!res.ok) return out;
+    const html = await res.text();
+    const pm =
+      html.match(/var\s+ytInitialPlayerResponse\s*=\s*(\{[\s\S]*?\});\s*(?:var\s|<\/script>)/) ||
+      html.match(/ytInitialPlayerResponse\s*=\s*(\{[\s\S]*?\});/);
+    if (!pm) return out;
+    const player = JSON.parse(pm[1]);
+    const shortDesc = String(player?.videoDetails?.shortDescription || '').trim();
+    if (shortDesc) out.fullDescription = shortDesc.slice(0, 3500);
+
+    const tracks = player?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+    const koTrack =
+      tracks.find((t) => t.languageCode === 'ko' && t.kind !== 'asr') ||
+      tracks.find((t) => t.languageCode === 'ko') ||
+      tracks[0];
+    if (koTrack?.baseUrl) {
+      const capUrl = `${koTrack.baseUrl}${koTrack.baseUrl.includes('?') ? '&' : '?'}fmt=json3`;
+      const capRes = await fetchWithTimeout(capUrl, { headers: FETCH_HEADERS }, 4000);
+      if (capRes.ok) {
+        const capText = await capRes.text();
+        if (capText.trim().startsWith('{')) {
+          const capJson = JSON.parse(capText);
+          const lines = [];
+          for (const ev of capJson.events || []) {
+            if (!Array.isArray(ev.segs)) continue;
+            const line = ev.segs.map((s) => s.utf8 || '').join('').replace(/\n/g, ' ').trim();
+            if (line) lines.push(line);
+          }
+          if (lines.length) {
+            out.transcript = lines.join(' ').slice(0, 6000);
+            out.hasTranscript = true;
+          }
+        }
+      }
+    }
+  } catch {}
+  return out;
+}
+
+function htmlToStructuredText(rawHtml) {
+  return stripTags(
+    String(rawHtml || '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n')
+  );
+}
+
+function extractInvenArticleBody(html) {
+  const s = String(html || '');
+  const m =
+    s.match(/id="powerbbsContent"[^>]*>([\s\S]*?)<!--\s*\/\/powerbbsContent\s*-->/i) ||
+    s.match(/id="powerbbsContent"[^>]*>([\s\S]*?)<\/div>\s*(?:<div[^>]+class="(?:article-footer|bnt-|contentInfo|powerbbsBottom|view-footer))/i) ||
+    s.match(/class="articleContent"[^>]*>([\s\S]*?)<\/div>/i) ||
+    s.match(/id="bbsBody"[^>]*>([\s\S]*?)<\/div>/i);
+  const rawChunk = m ? m[1] : '';
+  if (!rawChunk) return '';
+  return rawChunk
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 3500);
+}
+
+async function fetchInvenPostBody(url) {
+  try {
+    const res = await fetchWithTimeout(url, { headers: FETCH_HEADERS }, 4500);
+    if (!res.ok) return '';
+    const html = await res.text();
+    return extractInvenArticleBody(html) || htmlToStructuredText(html.slice(0, 4000)).slice(0, 500);
+  } catch {
+    return '';
+  }
+}
+
 export async function onRequestPost({ env, request }) {
   let body;
   try {
@@ -184,39 +293,105 @@ export async function onRequestPost({ env, request }) {
     searchInvenCommunity(keyword),
   ]);
 
+  // 상위 유튜브 3개(설명란+자막), 인벤 글 4개(본문) 실제 내용 병렬 수집
+  const [ytContexts, invenBodies] = await Promise.all([
+    Promise.all(youtubeVideos.slice(0, 3).map((v) => fetchYoutubeDetailContext(v.video_id))),
+    Promise.all(communityPosts.slice(0, 4).map((p) => fetchInvenPostBody(p.url))),
+  ]);
+
+  let analyzedYt = 0;
+  for (let i = 0; i < ytContexts.length; i++) {
+    const ctx = ytContexts[i];
+    if (ctx?.fullDescription || ctx?.transcript) {
+      analyzedYt++;
+      youtubeVideos[i].has_context = true;
+      youtubeVideos[i].has_transcript = !!ctx.hasTranscript;
+    }
+  }
+
+  let analyzedInven = 0;
+  for (let i = 0; i < invenBodies.length; i++) {
+    const text = invenBodies[i];
+    if (text && text.length >= 40) {
+      analyzedInven++;
+      communityPosts[i].snippet = text.replace(/\n+/g, ' ').slice(0, 160);
+    }
+  }
+
   let aiSummary = {
     headline: `${keyword} 공략 요약`,
     overview: '수집된 유튜브 영상과 커뮤니티 글을 참고해 주세요.',
+    highlights: [],
     steps: [],
     tips: [],
   };
   let model = '';
 
   if (env?.GEMINI_API_KEY) {
+    const ytContextText = youtubeVideos
+      .map((v, i) => {
+        const ctx = ytContexts[i];
+        const parts = [`${i + 1}. [유튜브] ${v.title} (${v.channel_name}, ${v.view_text})`];
+        if (ctx?.fullDescription) parts.push(`   설명란:\n${ctx.fullDescription.slice(0, 2200)}`);
+        if (ctx?.transcript) parts.push(`   자막 발췌:\n${ctx.transcript.slice(0, 3500)}`);
+        else if (v.snippet) parts.push(`   요약: ${v.snippet}`);
+        return parts.join('\n');
+      })
+      .join('\n\n') || '(검색 결과 없음)';
+
+    const invenContextText = communityPosts
+      .map((p, i) => {
+        const bodyText = invenBodies[i];
+        const parts = [`${i + 1}. [${p.source}] ${p.title}`];
+        if (bodyText && bodyText.length >= 40) parts.push(`   본문 발췌:\n${bodyText.slice(0, 2400)}`);
+        return parts.join('\n');
+      })
+      .join('\n\n') || '(검색 결과 없음)';
+
     try {
       const res = await callGemini(env, {
         json: true,
-        temperature: 0.25,
-        system:
-          '너는 로스트아크(특히 2부 신들의 전쟁 포함) 공략 도우미다. 유저 질문에 대해 수집된 유튜브 영상·인벤 커뮤니티 글 정보와 로스트아크 공략 지식을 결합해 핵심만 알기 쉽게 한국어 JSON으로 정리하라. 불확실한 수치는 추측하지 말고 확인된 내용 위주로 안내하라.',
+        temperature: 0.2,
+        system: [
+          '너는 로스트아크(2부 신들의 전쟁 포함) 실전 공략 전문가다.',
+          '반드시 아래 제공된 [유튜브 설명란/자막]과 [인벤 글 본문]의 실제 내용을 우선 근거로 삼아 구체적으로 작성하라.',
+          '절대 "스킬을 잘 돌리세요", "기믹을 숙지하세요" 같은 뻔한 요약만 쓰지 마라.',
+          '질문 유형에 맞게 실제 정보를 최대한 자세히 적어라:',
+          '- 스킬 사이클 질문: 실제 스킬 순서(예: A → B → C), 오프너/주력 딜사이클/아덴(버스트) 타이밍, 쿨감/시너지 연계',
+          '- 스킬트리/세팅 질문: 실제 채용 스킬 목록, 레벨(M/10/7 등), 핵심 트라이포드, 룬, 보석, 각인, 아크패시브/아크그리드 포인트',
+          '- 레이드/보스 공략 질문: 줄 수·페이즈별 주요 기믹, 전멸기 조건, 파훼 방법, 안전지대, 카운터/무력/파괴 타이밍, 주요 주의 패턴',
+          '출처로 인용한 유튜브 영상 번호/제목이나 인벤 글 제목을 각 항목의 source 필드에 간단히 표시하라.',
+          '수집된 자료에 없는 세부 수치는 억지로 지어내지 말고, 확인된 내용과 일반적인 공략 지식을 명확히 구분해 안내하라.',
+          '반드시 한국어 JSON으로만 응답하라.',
+        ].join('\n'),
         prompt: `
 유저 질문: "${rawQuery}"
 검색 키워드: "${keyword}"
 
-[수집된 유튜브 영상]
-${youtubeVideos.map((v, i) => `${i + 1}. ${v.title} (${v.channel_name}, ${v.view_text}) — ${v.snippet}`).join('\n') || '(검색 결과 없음)'}
+[수집된 유튜브 영상 (상위 ${analyzedYt}개 설명란/자막 분석)]
+${ytContextText}
 
-[수집된 커뮤니티 글 (인벤)]
-${communityPosts.map((p, i) => `${i + 1}. [${p.source}] ${p.title}`).join('\n') || '(검색 결과 없음)'}
+[수집된 인벤 커뮤니티 글 (상위 ${analyzedInven}개 본문 분석)]
+${invenContextText}
 
 반환 JSON 스키마:
 {
-  "headline": "한 줄 핵심 결론",
-  "overview": "질문에 대한 전반적 공략 답변 (3~4문장)",
-  "steps": [
-    { "title": "단계/주제", "detail": "구체적인 공략 설명" }
+  "headline": "핵심 결론 한 줄",
+  "overview": "질문에 대한 핵심 답변 (3~5문장, 구체적인 스킬명·기믹명·세팅명 포함)",
+  "highlights": [
+    {
+      "title": "핵심 박스 제목 (예: 실제 스킬 사이클 / 채용 스킬트리 / 핵심 기믹 요약표)",
+      "content": "줄바꿈(\\n)을 활용해 한눈에 복사·참고할 수 있게 작성한 실제 사이클(A → B → C) 또는 스킬트리 목록 또는 줄별 기믹 정리"
+    }
   ],
-  "tips": ["실전 팁 / 주의사항 1", "실전 팁 / 주의사항 2"]
+  "steps": [
+    {
+      "title": "구체적 주제 (예: 오프너 사이클 / 120줄 전멸기 / 핵심 트포·룬)",
+      "detail": "실제 스킬명·트포·기믹 파훼법을 포함한 상세 설명 (줄바꿈 활용 가능, 3~6문장)",
+      "source": "근거 출처 (예: 유튜브 #1 채널명 / 인벤 글 제목 일부)"
+    }
+  ],
+  "tips": ["실전 팁·주의사항 (구체적 스킬명/패턴명 포함)"]
 }
 `.trim(),
       });
@@ -224,13 +399,23 @@ ${communityPosts.map((p, i) => `${i + 1}. [${p.source}] ${p.title}`).join('\n') 
       aiSummary = {
         headline: String(raw.headline || `${keyword} 공략 요약`),
         overview: String(raw.overview || ''),
+        highlights: Array.isArray(raw.highlights)
+          ? raw.highlights
+              .slice(0, 4)
+              .map((h) => ({
+                title: String(h?.title || ''),
+                content: String(h?.content || ''),
+              }))
+              .filter((h) => h.content)
+          : [],
         steps: Array.isArray(raw.steps)
-          ? raw.steps.slice(0, 6).map((st) => ({
+          ? raw.steps.slice(0, 8).map((st) => ({
               title: String(st?.title || ''),
               detail: String(st?.detail || ''),
+              source: String(st?.source || ''),
             }))
           : [],
-        tips: Array.isArray(raw.tips) ? raw.tips.slice(0, 5).map(String) : [],
+        tips: Array.isArray(raw.tips) ? raw.tips.slice(0, 6).map(String) : [],
       };
       model = res.model || '';
     } catch {}
@@ -241,6 +426,7 @@ ${communityPosts.map((p, i) => `${i + 1}. [${p.source}] ${p.title}`).join('\n') 
     query: rawQuery,
     keyword,
     model,
+    analyzed: { youtube: analyzedYt, inven: analyzedInven },
     aiSummary,
     youtubeVideos,
     communityPosts,
