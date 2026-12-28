@@ -26,6 +26,7 @@ export const ROSTER_DAILY_TASKS = [
       '기간: 2026.12.23 ~ 2027.01.20 점검 전 (수령 ~1/27)\n택 1 달성 시 2P 획득:\n• 모험가 의뢰 3회 완료 (아크 부스터 포함)\n• 월드 보스 클리어\n• 모험섬 보상 획득\n• 그림자 레이드 / 어비스 던전 1관문+ 돌파 (동료 모드 포함)',
   },
   { key: 'guild_daily', label: '길드 출석 · 기부', tag: '원정대' },
+  { key: 'adventure_island', label: '모험섬 보상', tag: '일간' },
   { key: 'companion_dispatch', label: '동료 원정대 파견 정산 · 출발 (Alt+-)', tag: '상시' },
   { key: 'lifeskill', label: '생활의 기운 / 영지 파견', tag: '상시' },
 ];
@@ -39,7 +40,6 @@ export const ROSTER_WEEKLY_TASKS = [
     guide:
       '지난주 누적 XP 보상을 수요일 초기화 이후 반드시 선택·수령 (미수령 시 소멸).\n수량은 지난주 마지막 접속 종료 시 착용 장비의 보상 전투력 기준!',
   },
-  { key: 'adventure_island', label: '모험섬 보상', tag: '주간' },
 ];
 
 export const CHAR_DAILY_TASKS = [

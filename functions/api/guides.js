@@ -51,10 +51,23 @@ function collectVideoRenderers(node, out = []) {
   return out;
 }
 
+function isWithin7Days(publishedText) {
+  const s = String(publishedText || '').trim();
+  if (!s) return false;
+  if (/(방금|초\s*전|분\s*전|시간\s*전|second|minute|hour)/i.test(s)) return true;
+  const dayM = s.match(/(\d+)\s*일\s*전/);
+  if (dayM) return Number(dayM[1]) <= 7;
+  const enDayM = s.match(/(\d+)\s*days?\s*ago/i);
+  if (enDayM) return Number(enDayM[1]) <= 7;
+  // "1주 전" / "개월 전" / "년 전" 등은 7일 초과로 제외
+  return false;
+}
+
 async function fetchYoutubeLostArkGuides() {
   const queries = [
-    'https://www.youtube.com/results?search_query=' + encodeURIComponent('로스트아크 공략') + '&sp=EgIIBA%253D%253D', // 이번 달
-    'https://www.youtube.com/results?search_query=' + encodeURIComponent('로스트아크 2부 공략') + '&sp=CAI%253D', // 최신순
+    'https://www.youtube.com/results?search_query=' + encodeURIComponent('로스트아크 공략') + '&sp=EgIIAw%253D%253D', // 이번 주 (7일 이내)
+    'https://www.youtube.com/results?search_query=' + encodeURIComponent('로스트아크 2부 공략') + '&sp=EgIIAw%253D%253D', // 이번 주 (7일 이내)
+    'https://www.youtube.com/results?search_query=' + encodeURIComponent('로스트아크 레이드 공략') + '&sp=EgIIAw%253D%253D', // 이번 주 (7일 이내)
   ];
 
   const byId = new Map();
@@ -80,11 +93,12 @@ async function fetchYoutubeLostArkGuides() {
         if (!videoId || byId.has(videoId)) continue;
         const title = extractText(vr.title).trim();
         if (!title || !/(로아|로스트아크|벨가|세르카|성당|레이드|직업|세팅|공략|가디언|2부)/.test(title)) continue;
+        const publishedText = extractText(vr.publishedTimeText) || '';
+        if (!isWithin7Days(publishedText)) continue;
         const viewText = extractText(vr.viewCountText) || extractText(vr.shortViewCountText);
         const viewCount = parseViewCount(viewText);
         if (viewCount < MIN_VIEWS) continue;
         const channelName = extractText(vr.ownerText) || extractText(vr.longBylineText) || '';
-        const publishedText = extractText(vr.publishedTimeText) || '';
         const descSnippet = extractText(vr.detailedMetadataSnippets?.[0]?.snippetText) || extractText(vr.descriptionSnippet) || '';
         const thumb =
           vr.thumbnail?.thumbnails?.[vr.thumbnail.thumbnails.length - 1]?.url ||
