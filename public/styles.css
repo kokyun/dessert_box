@@ -4965,7 +4965,7 @@ body.auth-page-body {
 }
 
 .polaroid-card.anim-wind-in {
-  animation: polaroidWindIn 0.45s cubic-bezier(0.22, 0.82, 0.34, 1) forwards;
+  animation: polaroidWindIn 0.78s cubic-bezier(0.22, 0.82, 0.34, 1) forwards;
 }
 
 .polaroid-photo-wrap {
@@ -4998,10 +4998,18 @@ body.auth-page-body {
   justify-content: center;
 }
 
-.polaroid-hand-main {
+.polaroid-hand-uploader {
   display: inline-block;
   font-size: 32px;
   letter-spacing: 0.01em;
+  transform-origin: center center;
+}
+
+.polaroid-hand-caption {
+  display: inline-block;
+  font-size: 27px;
+  color: #3a342e;
+  margin-top: 2px;
   transform-origin: center center;
 }
 

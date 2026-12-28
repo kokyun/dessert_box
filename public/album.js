@@ -82,9 +82,10 @@
 
     const chin = aEl('div', 'polaroid-chin');
     const handWrap = aEl('div', 'polaroid-handwriting');
-    const handText = aEl('div', 'polaroid-hand-main');
+    const handUploader = aEl('div', 'polaroid-hand-uploader');
+    const handCaption = aEl('div', 'polaroid-hand-caption');
     const handDate = aEl('div', 'polaroid-hand-sub');
-    handWrap.append(handText, handDate);
+    handWrap.append(handUploader, handCaption, handDate);
 
     const dlBtn = aEl('a', 'polaroid-download-btn', '⬇ 다운로드');
     dlBtn.setAttribute('download', '');
@@ -130,10 +131,20 @@
       img.alt = p.caption || `${p.uploader_name}의 사진`;
 
       handWrap.style.transform = 'none';
-      handText.style.transform = randomHandPose(95, 10, 7);
-      handDate.style.transform = randomHandPose(110, 12, 8);
-      handText.textContent = p.caption ? `${p.uploader_name} - ${p.caption}` : `${p.uploader_name}`;
+      handUploader.textContent = p.uploader_name || '익명';
+      handUploader.style.transform = randomHandPose(120, 8, 7);
+
+      if (p.caption) {
+        handCaption.hidden = false;
+        handCaption.textContent = p.caption;
+        handCaption.style.transform = randomHandPose(95, 8, 6);
+      } else {
+        handCaption.hidden = true;
+        handCaption.textContent = '';
+      }
+
       handDate.textContent = fmtDate(p.created_at);
+      handDate.style.transform = randomHandPose(135, 10, 8);
 
       dlBtn.href = p.download_url || `${p.url}?download=1`;
       dlBtn.download = p.filename || `laorskt-${p.id}.png`;
@@ -185,7 +196,7 @@
           clearAnimClasses();
           syncStackLayers();
           isAnimating = false;
-        }, 460);
+        }, 790);
       }
     }
 
