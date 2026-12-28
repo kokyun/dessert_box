@@ -3015,6 +3015,10 @@ body.auth-page-body {
 .nav-group.open > .nav-dropdown {
   display: flex;
 }
+/* 한 네비 그룹을 클릭해 고정(.open)한 동안에는 옆 그룹 hover 드롭다운을 띄우지 않음 */
+.nav-links:has(.nav-group.open) .nav-group:not(.open):hover > .nav-dropdown {
+  display: none;
+}
 .nav-dropdown .nav-link {
   width: 100%;
   text-align: left;

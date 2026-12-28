@@ -777,12 +777,7 @@
 
       // 새 데이터 준비 완료 후 한 번에 교체 (빈 화면 깜빡임 제거)
       betaContent.innerHTML = '';
-      showBetaStatus(
-        betaStage?.parentElement === rosterBetaMount
-          ? `원정대 ${siblingsList.length}명 · 응답된 API 섹션 ${okParts.length}개 (${okParts.join(', ')})`
-          : '',
-        false
-      );
+      showBetaStatus('', false);
 
       // 1) 프로필
       if (d.profiles) {
