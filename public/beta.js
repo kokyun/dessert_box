@@ -334,49 +334,59 @@
 
     const { visible, folded } = getDeckVisibleList(siblings, selectedName);
     currentDeckChars = visible;
+    const n = visible.length;
+    const curIdx = Math.max(0, visible.findIndex((c) => c.CharacterName === selectedName));
+
+    // 항상 선택된 캐릭터가 정중앙, 양옆으로 2개씩 (총 5슬롯, 짧은 덱은 있는 만큼 대칭 배치)
+    const offsets = n >= 5 ? [-2, -1, 0, 1, 2] : n >= 3 ? [-1, 0, 1] : [0, 1];
 
     const wrap = bEl('div', 'beta-carousel-wrap');
     const leftBtn = bEl('button', 'beta-carousel-arrow left', '<');
     leftBtn.type = 'button';
-    leftBtn.setAttribute('aria-label', '캐릭터 목록 왼쪽으로 이동');
+    leftBtn.setAttribute('aria-label', '이전 캐릭터');
+    leftBtn.addEventListener('click', () => stepCharacter(-1));
+
     const rightBtn = bEl('button', 'beta-carousel-arrow right', '>');
     rightBtn.type = 'button';
-    rightBtn.setAttribute('aria-label', '캐릭터 목록 오른쪽으로 이동');
+    rightBtn.setAttribute('aria-label', '다음 캐릭터');
+    rightBtn.addEventListener('click', () => stepCharacter(1));
 
-    const viewport = bEl('div', 'beta-carousel-viewport');
-    const strip = bEl('div', 'beta-deck-strip');
+    const viewport = bEl('div', 'beta-carousel-viewport beta-carousel-center');
+    const stage = bEl('div', 'beta-deck-center-track');
 
-    let dragState = null;
+    let dragStartX = null;
     let movedDuringDrag = false;
     viewport.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
-      dragState = { startX: e.clientX, scrollLeft: viewport.scrollLeft };
+      dragStartX = e.clientX;
       movedDuringDrag = false;
       viewport.classList.add('is-dragging');
     });
     viewport.addEventListener('pointermove', (e) => {
-      if (!dragState) return;
-      const dx = e.clientX - dragState.startX;
-      if (Math.abs(dx) > 6) movedDuringDrag = true;
-      viewport.scrollLeft = dragState.scrollLeft - dx;
+      if (dragStartX === null) return;
+      if (Math.abs(e.clientX - dragStartX) > 10) movedDuringDrag = true;
     });
-    const endDrag = () => {
-      dragState = null;
+    const endDrag = (e) => {
+      if (dragStartX === null) return;
+      const dx = (e.clientX ?? dragStartX) - dragStartX;
+      dragStartX = null;
       viewport.classList.remove('is-dragging');
+      if (Math.abs(dx) >= 50) {
+        stepCharacter(dx < 0 ? 1 : -1);
+      }
     };
     viewport.addEventListener('pointerup', endDrag);
     viewport.addEventListener('pointercancel', endDrag);
-    viewport.addEventListener('pointerleave', endDrag);
 
-    leftBtn.addEventListener('click', () => viewport.scrollBy({ left: -320, behavior: 'smooth' }));
-    rightBtn.addEventListener('click', () => viewport.scrollBy({ left: 320, behavior: 'smooth' }));
-
-    for (const c of visible) {
-      const isCurrent = c.CharacterName === selectedName;
+    for (const off of offsets) {
+      const idx = (curIdx + off + n) % n;
+      const c = visible[idx];
+      const isCenter = off === 0;
+      const dist = Math.abs(off);
       const meta = getDeckMeta(c.CharacterName);
-      const card = bEl('button', `beta-deck-card ${isCurrent ? 'active' : ''}`);
+      const card = bEl('button', `beta-deck-card dist-${dist} ${isCenter ? 'active is-center' : ''}`);
       card.type = 'button';
-      if (isCurrent) card.setAttribute('aria-current', 'true');
+      if (isCenter) card.setAttribute('aria-current', 'true');
 
       const thumb = bEl('div', 'beta-deck-thumb');
       if (meta.img) {
@@ -406,7 +416,9 @@
       clsLine.appendChild(makeClassBadge(c.CharacterClassName, 14));
       info.appendChild(clsLine);
       const statLine = bEl('div', 'beta-deck-stats');
-      statLine.appendChild(bEl('span', 'beta-deck-cp', meta.cp ? `전투력 ${meta.cp}` : `Lv.${String(c.ItemAvgLevel || '').replace(/\.00$/, '')}`));
+      statLine.appendChild(
+        bEl('span', 'beta-deck-cp', meta.cp ? `전투력 ${meta.cp}` : `Lv.${String(c.ItemAvgLevel || '').replace(/\.00$/, '')}`)
+      );
       info.appendChild(statLine);
       card.appendChild(info);
 
@@ -419,30 +431,27 @@
           loadBetaRoster(c.CharacterName);
         }
       });
-      strip.appendChild(card);
+      stage.appendChild(card);
     }
+
+    viewport.appendChild(stage);
+    wrap.append(leftBtn, viewport, rightBtn);
 
     if (folded.length > 0) {
       const moreBtn = bEl('button', `beta-deck-more ${deckDrawerOpen ? 'open' : ''}`, `+${folded.length}`);
       moreBtn.type = 'button';
       moreBtn.title = `접힌 캐릭터 ${folded.length}명 펼치기`;
       moreBtn.setAttribute('aria-expanded', String(deckDrawerOpen));
-      moreBtn.addEventListener('click', (e) => {
-        if (movedDuringDrag) {
-          e.preventDefault();
-          return;
-        }
+      moreBtn.addEventListener('click', () => {
         deckDrawerOpen = !deckDrawerOpen;
         moreBtn.classList.toggle('open', deckDrawerOpen);
         moreBtn.setAttribute('aria-expanded', String(deckDrawerOpen));
         renderDeckDrawer(siblings, currentLoadedChar);
         if (betaDeckDrawer) betaDeckDrawer.hidden = !deckDrawerOpen;
       });
-      strip.appendChild(moreBtn);
+      wrap.appendChild(moreBtn);
     }
 
-    viewport.appendChild(strip);
-    wrap.append(leftBtn, viewport, rightBtn);
     betaCharDeck.appendChild(wrap);
     betaCharDeck.hidden = false;
     renderDeckDrawer(siblings, selectedName);

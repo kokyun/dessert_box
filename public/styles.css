@@ -3424,3 +3424,46 @@ body.auth-page-body {
 .beta-deck-more {
   height: 76px;
 }
+
+/* ==================== 중앙 고정 1.5배 확대 캐러셀 (양옆 2개씩 · 0.7~0.5 투명화) ==================== */
+.beta-carousel-viewport.beta-carousel-center {
+  overflow: hidden;
+  padding: 26px 0;
+}
+.beta-deck-center-track {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+}
+.beta-deck-card.is-center {
+  transform: scale(1.5);
+  z-index: 3;
+  margin: 0 52px;
+  opacity: 1;
+  border-color: var(--gold, #f5c56b);
+  background: rgba(28, 33, 48, 0.98);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(245, 197, 107, 0.35);
+}
+.beta-deck-card.dist-1 {
+  opacity: 0.7;
+  z-index: 2;
+}
+.beta-deck-card.dist-2 {
+  opacity: 0.5;
+  z-index: 1;
+}
+.beta-deck-card.dist-1:hover,
+.beta-deck-card.dist-2:hover {
+  opacity: 0.92;
+}
+@media (max-width: 680px) {
+  .beta-carousel-viewport.beta-carousel-center {
+    padding: 18px 0;
+  }
+  .beta-deck-card.is-center {
+    transform: scale(1.22);
+    margin: 0 18px;
+  }
+}
