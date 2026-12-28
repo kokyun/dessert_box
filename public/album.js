@@ -28,16 +28,12 @@
     return `${y}.${m}.${day}`;
   }
 
-  // 사진 id 기반 의사난수 -> 열 때마다 자연스러운 손글씨 기울기·위치
-  function randomHandStyle() {
-    const rot = (Math.random() * 8 - 4).toFixed(2); // -4deg ~ +4deg
-    const tx = (Math.random() * 34 - 17).toFixed(1); // -17px ~ +17px
-    const ty = (Math.random() * 8 - 4).toFixed(1); // -4px ~ +4px
-    const frameRot = (Math.random() * 3 - 1.5).toFixed(2); // -1.5deg ~ +1.5deg
-    return {
-      frameRot: `${frameRot}deg`,
-      handTransform: `translate(${tx}px, ${ty}px) rotate(${rot}deg)`,
-    };
+  // 업로더와 날짜를 각각 독립적으로 랜덤 기울기·위치로 배치 (폴라로이드 프레임은 똑바로)
+  function randomHandPose(rangeX = 80, rangeY = 10, maxDeg = 8) {
+    const rot = (Math.random() * maxDeg * 2 - maxDeg).toFixed(2);
+    const tx = (Math.random() * rangeX * 2 - rangeX).toFixed(1);
+    const ty = (Math.random() * rangeY * 2 - rangeY).toFixed(1);
+    return `translate(${tx}px, ${ty}px) rotate(${rot}deg)`;
   }
 
   function ensureModal() {
@@ -91,13 +87,14 @@
       if (!photos.length) return;
       activeIndex = (idx + photos.length) % photos.length;
       const p = photos[activeIndex];
-      const st = randomHandStyle();
 
-      card.style.transform = `rotate(${st.frameRot})`;
+      card.style.transform = 'none';
       img.src = p.url;
       img.alt = p.caption || `${p.uploader_name}의 사진`;
 
-      handWrap.style.transform = st.handTransform;
+      handWrap.style.transform = 'none';
+      handText.style.transform = randomHandPose(95, 10, 7);
+      handDate.style.transform = randomHandPose(110, 12, 8);
       handText.textContent = p.caption ? `${p.uploader_name} - ${p.caption}` : `${p.uploader_name}`;
       handDate.textContent = fmtDate(p.created_at);
 
