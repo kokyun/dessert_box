@@ -3612,3 +3612,135 @@ body.auth-page-body {
 .slot-info.slot-editable:hover {
   background: rgba(245, 197, 107, 0.12);
 }
+
+/* ==================== 오늘 할일 색상 구분 (일간/주간/캐릭별) + 게시판 한줄 요약 ==================== */
+.card.todo-theme-daily {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.09), rgba(18, 22, 34, 0.92));
+}
+.card.todo-theme-daily .card-title > span:first-child {
+  color: #7dd3fc;
+}
+.card.todo-theme-daily .card-title .badge {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.card.todo-theme-weekly {
+  border-color: rgba(245, 197, 107, 0.48);
+  background: linear-gradient(180deg, rgba(245, 197, 107, 0.09), rgba(18, 22, 34, 0.92));
+}
+.card.todo-theme-weekly .card-title > span:first-child {
+  color: #fde68a;
+}
+.card.todo-theme-weekly .card-title .badge {
+  border-color: rgba(245, 197, 107, 0.45);
+  color: #fde68a;
+}
+
+.card.todo-theme-char {
+  border-color: rgba(167, 139, 250, 0.45);
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.09), rgba(18, 22, 34, 0.92));
+}
+.card.todo-theme-char .card-title > span:first-child {
+  color: #ddd6fe;
+}
+.card.todo-theme-char .card-title .badge {
+  border-color: rgba(167, 139, 250, 0.45);
+  color: #ddd6fe;
+}
+
+.todo-board-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.todo-board-table th,
+.todo-board-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.todo-board-table th {
+  font-size: 12px;
+  color: #c4b5fd;
+  text-align: left;
+}
+.todo-board-table tbody tr.todo-row-done {
+  background: rgba(52, 211, 153, 0.06);
+}
+.todo-board-char {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.todo-cls-emblem {
+  border-radius: 50%;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.todo-board-name {
+  font-weight: 800;
+}
+.todo-board-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.todo-pip-mini {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.todo-pip-mini.done {
+  background: rgba(52, 211, 153, 0.24);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #a7f3d0;
+}
+.todo-board-cnt {
+  margin-left: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f5c56b;
+}
+.todo-board-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  font-size: 12.5px;
+}
+.todo-board-check.done span {
+  color: #86efac;
+  font-weight: 700;
+}
+.todo-board-raids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.todo-board-raid-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  cursor: pointer;
+}
+.todo-board-raid-chip.done {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.45);
+  text-decoration: line-through;
+  opacity: 0.7;
+}

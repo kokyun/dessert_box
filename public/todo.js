@@ -1,9 +1,43 @@
-// ==================== 회원 전용: 오늘 할일 (2026-12-23 로스트아크 2부 기준) ====================
+// ==================== 회원 전용: 오늘 할일 (2026-12-23 로스트아크 2부 · 색상 구분 + 게시판 한줄 요약) ====================
 (function () {
   const todoContent = document.getElementById('todo-content');
   const todoMsg = document.getElementById('todo-msg');
   const todoSyncBtn = document.getElementById('todo-sync-btn');
   const navTodo = document.getElementById('nav-todo');
+
+  const EMBLEM_BASE = 'https://cdn-lostark.game.onstove.com/2018/obt/assets/images/common/thumb/emblem_';
+  const CLASS_EMBLEMS = {
+    워로드: 'warlord',
+    버서커: 'berserker',
+    디스트로이어: 'destroyer',
+    홀리나이트: 'holyknight',
+    슬레이어: 'berserker_female',
+    발키리: 'holyknight_female',
+    가디언나이트: 'dragon_knight',
+    배틀마스터: 'battle_master',
+    인파이터: 'infighter',
+    기공사: 'force_master',
+    창술사: 'lance_master',
+    스트라이커: 'battle_master_male',
+    브레이커: 'infighter_male',
+    데빌헌터: 'devil_hunter',
+    블래스터: 'blaster',
+    호크아이: 'hawk_eye',
+    스카우터: 'scouter',
+    건슬링어: 'devil_hunter_female',
+    바드: 'bard',
+    서머너: 'summoner',
+    아르카나: 'arcana',
+    소서리스: 'elemental_master',
+    차원술사: 'dimension_master',
+    블레이드: 'blade',
+    데모닉: 'demonic',
+    리퍼: 'reaper',
+    소울이터: 'soul_eater',
+    도화가: 'yinyangshi',
+    기상술사: 'weather_artist',
+    환수사: 'alchemist',
+  };
 
   function tEl(tag, cls, text) {
     const node = document.createElement(tag);
@@ -14,6 +48,26 @@
 
   function tIlvl(v) {
     return parseFloat(String(v || '0').replace(/,/g, '')) || 0;
+  }
+
+  function makeClassIconOnly(className, size = 20) {
+    const slug = CLASS_EMBLEMS[className];
+    if (slug) {
+      const img = document.createElement('img');
+      img.src = `${EMBLEM_BASE}${slug}.png`;
+      img.alt = className || '';
+      img.title = className || '';
+      img.className = 'todo-cls-emblem';
+      img.style.width = `${size}px`;
+      img.style.height = `${size}px`;
+      return img;
+    }
+    const fb = tEl('span', 'beta-class-fallback', String(className || '?').slice(0, 1));
+    fb.style.width = `${size}px`;
+    fb.style.height = `${size}px`;
+    fb.style.fontSize = '11px';
+    fb.title = className || '';
+    return fb;
   }
 
   async function saveTodo(characterName, taskKey, isDone) {
@@ -49,7 +103,6 @@
       const activeChars = allChars.filter((c) => tIlvl(c.item_avg_level) >= 1640);
       const list = activeChars.length ? activeChars : allChars.slice(0, 6);
 
-      // 진행도 집계
       const rDailyDone = rosterDaily.filter((t) => t.is_done).length;
       const rWeeklyDone = rosterWeekly.filter((t) => t.is_done).length;
       const advTotal = list.length * 5;
@@ -77,14 +130,14 @@
       });
       todoContent.appendChild(kpiStrip);
 
-      // 2) 원정대 공통 (일일 + 주간) 카드
+      // 2) 원정대 공통 (일간=블루, 주간=골드 색상 구분)
       const commonGrid = tEl('div', 'todo-common-grid');
 
-      const makeRosterCard = (title, sub, tasks) => {
-        const card = tEl('section', 'card');
+      const makeRosterCard = (title, sub, tasks, themeCls) => {
+        const card = tEl('section', `card ${themeCls}`);
         const head = tEl('div', 'card-title');
         head.appendChild(tEl('span', '', title));
-        head.appendChild(tEl('span', 'badge gold', sub));
+        head.appendChild(tEl('span', 'badge', sub));
         card.appendChild(head);
 
         const wrap = tEl('div', 'todo-roster-list');
@@ -116,97 +169,93 @@
         return card;
       };
 
-      commonGrid.appendChild(
-        makeRosterCard('원정대 공통 · 일일', '매일 06:00 초기화', rosterDaily)
-      );
-      commonGrid.appendChild(
-        makeRosterCard('원정대 공통 · 주간', '매주 수요일 06:00 초기화', rosterWeekly)
-      );
+      commonGrid.appendChild(makeRosterCard('원정대 공통 · 일간', '매일 06:00 초기화', rosterDaily, 'todo-theme-daily'));
+      commonGrid.appendChild(makeRosterCard('원정대 공통 · 주간', '매주 수요일 06:00 초기화', rosterWeekly, 'todo-theme-weekly'));
       todoContent.appendChild(commonGrid);
 
-      // 3) 캐릭터별 카드 (모험가 의뢰 5회 · 가디언 프론티어 · 이번주 레이드 2회)
-      const grid = tEl('div', 'todo-grid');
+      // 3) 캐릭터별 게시판형 한 줄 요약 (바이올렛 색상 구분)
+      const boardCard = tEl('section', 'card todo-theme-char');
+      const bHead = tEl('div', 'card-title');
+      bHead.appendChild(tEl('span', '', `캐릭터별 할일 요약 (${list.length}명)`));
+      bHead.appendChild(tEl('span', 'badge', '직업 아이콘 · 캐릭명 한줄 게시판'));
+      boardCard.appendChild(bHead);
+
+      const tWrap = tEl('div', 'table-wrap');
+      const table = tEl('table', 'todo-board-table');
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      ['캐릭터', '모험가 의뢰 (5)', '가디언 프론티어', '이번주 레이드 (N/2)'].forEach((h) => hr.appendChild(tEl('th', '', h)));
+      thead.appendChild(hr);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
       for (const c of list) {
+        const tr = document.createElement('tr');
         const cAdvDone = c.advRequests.filter((r) => r.is_done).length;
         const cAllDone = cAdvDone === 5 && c.weeklyTasks.every((w) => w.is_done);
-        const card = tEl('section', `card todo-char-card ${cAllDone ? 'all-done' : ''}`);
+        if (cAllDone) tr.classList.add('todo-row-done');
 
-        const head = tEl('div', 'todo-char-head');
-        const left = tEl('div', '');
-        const nameRow = tEl('div', 'todo-char-name-row');
-        nameRow.appendChild(tEl('span', 'todo-char-name', c.character_name));
-        nameRow.appendChild(
-          tEl('span', `badge ${c.is_gold_top6 ? 'gold' : ''}`, c.is_gold_top6 ? '골드6' : '귀속')
-        );
-        left.appendChild(nameRow);
-        left.appendChild(tEl('div', 'todo-char-sub', `${c.character_class_name} · ${c.server_name}`));
-        head.appendChild(left);
+        // 1열: 직업아이콘 + 캐릭명 (+ 골드6/귀속)
+        const tdChar = document.createElement('td');
+        const charBox = tEl('div', 'todo-board-char');
+        charBox.appendChild(makeClassIconOnly(c.character_class_name, 20));
+        charBox.appendChild(tEl('strong', 'todo-board-name', c.character_name));
+        charBox.appendChild(tEl('span', `badge ${c.is_gold_top6 ? 'gold' : ''}`, c.is_gold_top6 ? '골드6' : '귀속'));
+        tdChar.appendChild(charBox);
+        tr.appendChild(tdChar);
 
-        const right = tEl('div', 'todo-char-badges');
-        right.appendChild(tEl('span', 'badge gold', `Lv.${c.item_avg_level}`));
-        if (c.combat_power) right.appendChild(tEl('span', 'badge cyan', `전투력 ${c.combat_power}`));
-        head.appendChild(right);
-        card.appendChild(head);
-
-        // 모험가 의뢰 5회 (카던·가디언 통합)
-        const advWrap = tEl('div', 'todo-section');
-        const advHead = tEl('div', 'todo-sec-title-row');
-        const advTitle = tEl('span', 'todo-sec-title', '모험가 의뢰 (Alt+A · 일일)');
-        const advCount = tEl('span', 'todo-count', `${cAdvDone}/5`);
-        advHead.append(advTitle, advCount);
-        advWrap.appendChild(advHead);
-
-        const pipRow = tEl('div', 'todo-pip-row');
+        // 2열: 모험가 의뢰 5회 핍
+        const tdAdv = document.createElement('td');
+        const pipWrap = tEl('div', 'todo-board-pips');
         for (const r of c.advRequests) {
-          const pip = tEl('button', `todo-pip ${r.is_done ? 'done' : ''}`, r.label);
+          const pip = tEl('button', `todo-pip-mini ${r.is_done ? 'done' : ''}`, r.label);
           pip.type = 'button';
           pip.title = `모험가 의뢰 ${r.label}회 완료 토글`;
           pip.addEventListener('click', async () => {
             const next = !r.is_done;
             r.is_done = next;
             pip.classList.toggle('done', next);
-            advCount.textContent = `${c.advRequests.filter((x) => x.is_done).length}/5`;
+            cntSpan.textContent = `${c.advRequests.filter((x) => x.is_done).length}/5`;
             await saveTodo(c.character_name, r.key, next);
           });
-          pipRow.appendChild(pip);
+          pipWrap.appendChild(pip);
         }
-        advWrap.appendChild(pipRow);
-        card.appendChild(advWrap);
+        const cntSpan = tEl('span', 'todo-board-cnt', `${cAdvDone}/5`);
+        pipWrap.appendChild(cntSpan);
+        tdAdv.appendChild(pipWrap);
+        tr.appendChild(tdAdv);
 
-        // 주간 콘텐츠: 가디언 프론티어 + 이번주 배정 레이드 (2회)
-        const weekWrap = tEl('div', 'todo-section');
-        const remain = Math.max(0, 2 - c.assignedRaids.length);
-        weekWrap.appendChild(
-          tEl('div', 'todo-sec-title', `주간 숙제 (레이드 ${c.assignedRaids.length}/2 배정 · 남음 ${remain})`)
-        );
+        // 3열: 가디언 프론티어 (주간)
+        const tdGf = document.createElement('td');
         for (const w of c.weeklyTasks) {
-          const wRow = tEl('label', `todo-check-item ${w.is_done ? 'done' : ''}`);
+          const wLbl = tEl('label', `todo-board-check ${w.is_done ? 'done' : ''}`);
           const wCb = document.createElement('input');
           wCb.type = 'checkbox';
           wCb.checked = Boolean(w.is_done);
           wCb.addEventListener('change', async () => {
             w.is_done = wCb.checked;
-            wRow.classList.toggle('done', wCb.checked);
+            wLbl.classList.toggle('done', wCb.checked);
             await saveTodo(c.character_name, w.key, wCb.checked);
           });
-          wRow.append(wCb, tEl('span', '', w.label));
-          weekWrap.appendChild(wRow);
+          wLbl.append(wCb, tEl('span', '', '완료'));
+          tdGf.appendChild(wLbl);
         }
+        tr.appendChild(tdGf);
 
+        // 4열: 이번주 배정 레이드 (N/2)
+        const tdRaid = document.createElement('td');
+        const raidBox = tEl('div', 'todo-board-raids');
         if (!c.assignedRaids.length) {
-          const empty = tEl('div', 'muted', '이번주 배정된 레이드가 없습니다.');
-          empty.style.fontSize = '12px';
-          empty.style.marginTop = '6px';
-          weekWrap.appendChild(empty);
+          raidBox.appendChild(tEl('span', 'muted', '배정 없음'));
         } else {
           for (const r of c.assignedRaids) {
-            const row = tEl('label', `todo-raid-item ${r.is_cleared ? 'done' : ''}`);
+            const rLbl = tEl('label', `todo-board-raid-chip ${r.is_cleared ? 'done' : ''}`);
             const cb = document.createElement('input');
             cb.type = 'checkbox';
             cb.checked = Boolean(r.is_cleared);
             cb.addEventListener('change', async () => {
               const next = cb.checked;
-              row.classList.toggle('done', next);
+              rLbl.classList.toggle('done', next);
               await fetch(`/api/parties/${r.party_id}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
@@ -215,18 +264,19 @@
               if (typeof loadPartyData === 'function') loadPartyData();
             });
             const kind = r.max_size === 1 ? '동료' : '파티';
-            row.append(
-              cb,
-              tEl('span', '', `[${kind}] ${r.raid_name} ${r.difficulty} (${r.title} · ${r.role})`)
-            );
-            weekWrap.appendChild(row);
+            rLbl.append(cb, tEl('span', '', `[${kind}] ${r.raid_name} ${r.difficulty}`));
+            raidBox.appendChild(rLbl);
           }
         }
-        card.appendChild(weekWrap);
+        tdRaid.appendChild(raidBox);
+        tr.appendChild(tdRaid);
 
-        grid.appendChild(card);
+        tbody.appendChild(tr);
       }
-      todoContent.appendChild(grid);
+      table.appendChild(tbody);
+      tWrap.appendChild(table);
+      boardCard.appendChild(tWrap);
+      todoContent.appendChild(boardCard);
     } catch (err) {
       todoMsg.textContent = `할일 조회 오류: ${err.message}`;
     }
