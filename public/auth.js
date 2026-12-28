@@ -20,6 +20,8 @@ function applyAdminUI() {
   if (adminPill) adminPill.hidden = !isAdmin;
   const statusPill = document.getElementById('status');
   if (statusPill) statusPill.hidden = !isAdmin;
+  const adminNavGroup = document.getElementById('nav-group-admin');
+  if (adminNavGroup) adminNavGroup.hidden = !isAdmin;
 
   const userPill = document.getElementById('user-pill');
   const userPillName = document.getElementById('user-pill-name');

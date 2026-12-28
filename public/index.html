@@ -66,6 +66,13 @@
               <button id="nav-album" class="nav-link" data-view="album" role="tab">공대앨범</button>
             </div>
           </div>
+
+          <div id="nav-group-admin" class="nav-group" hidden>
+            <button type="button" class="nav-group-btn">관리자 ▾</button>
+            <div class="nav-dropdown" role="menu">
+              <button id="nav-admin-usage" class="nav-link" data-view="admin-usage" role="tab">사용량 통계</button>
+            </div>
+          </div>
         </div>
 
         <div class="topbar-right">
@@ -236,6 +243,20 @@
           <p id="album-status" class="message">공대앨범을 불러오는 중...</p>
         </section>
         <div id="album-grid" class="album-grid"></div>
+      </section>
+
+      <!-- ==================== VIEW: 관리자 > 사용량 통계 (R1/D1/R2) ==================== -->
+      <section id="view-admin-usage" class="view-section">
+        <section class="card">
+          <div class="card-title">
+            <span>관리자 · Cloudflare 사용량 통계 <span class="badge green">관리자</span></span>
+            <div class="title-actions">
+              <button id="admin-usage-refresh" class="btn-secondary" type="button">새로고침</button>
+            </div>
+          </div>
+          <p id="admin-usage-status" class="message">관리자 로그인 후 이용할 수 있습니다.</p>
+        </section>
+        <div id="admin-usage-content"></div>
       </section>
 
       <!-- ==================== VIEW 3: 업데이트 내용 (AI 밸런스 게시판) ==================== -->
@@ -493,5 +514,6 @@
     <script src="/profile.js"></script>
     <script src="/guides.js"></script>
     <script src="/album.js"></script>
+    <script src="/admin-usage.js"></script>
   </body>
 </html>
