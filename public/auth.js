@@ -18,6 +18,8 @@ function applyAdminUI() {
 
   const adminPill = document.getElementById('admin-pill');
   if (adminPill) adminPill.hidden = !isAdmin;
+  const statusPill = document.getElementById('status');
+  if (statusPill) statusPill.hidden = !isAdmin;
 
   const userPill = document.getElementById('user-pill');
   const userPillName = document.getElementById('user-pill-name');
