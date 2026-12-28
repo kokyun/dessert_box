@@ -57,25 +57,98 @@ function detectExcludedNicknames(message, members) {
   return excluded;
 }
 
-async function handlePartyAutoAll(db, body) {
+async function refreshActiveMembersLive(env, db, members) {
+  if (!env?.LOSTARK_API_KEY || !Array.isArray(members)) return { refreshed: 0, updatedCount: 0 };
+  const targets = [];
+  for (const m of members) {
+    if (m.is_active === false) continue;
+    for (const c of m.characters || []) {
+      if (parseItemLevel(c.item_avg_level) >= 1700 && c.character_name) {
+        targets.push(c.character_name);
+      }
+    }
+  }
+  const uniqueNames = [...new Set(targets)];
+  if (!uniqueNames.length) return { refreshed: 0, updatedCount: 0 };
+
+  const updates = [];
+  await Promise.all(
+    uniqueNames.map(async (name) => {
+      try {
+        const res = await fetch(
+          `${LOSTARK_API_BASE}/armories/characters/${encodeURIComponent(name)}/profiles`,
+          { headers: { accept: 'application/json', authorization: `bearer ${env.LOSTARK_API_KEY}` } }
+        );
+        if (!res.ok) return;
+        const p = await res.json();
+        if (!p || !p.CharacterName) return;
+        const ilvl = p.ItemAvgLevel ? String(p.ItemAvgLevel) : null;
+        const cp = p.CombatPower ? String(p.CombatPower) : null;
+        if (ilvl || cp) {
+          updates.push({ name, ilvl, cp });
+        }
+      } catch {
+        // 개별 캐릭터 API 오류는 기존 D1 값 유지
+      }
+    })
+  );
+
+  if (updates.length) {
+    const stmts = [];
+    for (const u of updates) {
+      stmts.push(
+        db
+          .prepare(
+            `UPDATE characters
+             SET item_avg_level = COALESCE(?, item_avg_level),
+                 combat_power = COALESCE(?, combat_power),
+                 updated_at = datetime('now')
+             WHERE character_name = ?`
+          )
+          .bind(u.ilvl, u.cp, u.name)
+      );
+      if (u.ilvl) {
+        stmts.push(
+          db
+            .prepare(`UPDATE party_slots SET item_avg_level = ? WHERE character_name = ?`)
+            .bind(u.ilvl, u.name)
+        );
+      }
+    }
+    await db.batch(stmts);
+  }
+  return { refreshed: uniqueNames.length, updatedCount: updates.length };
+}
+
+async function handlePartyAutoAll(env, db, body) {
   const weekKey = body.weekKey || getLostArkWeekKey();
-  const [members, parties] = await Promise.all([
+  let [members, parties] = await Promise.all([
     listMembersWithCharacters(db),
     listPartiesByWeek(db, weekKey),
   ]);
+
+  // 매 실행 시 ON 원정대 1700+ 캐릭터 전투력/아이템 레벨을 실시간 API로 자동 최신화하고 DB·파티에 반영
+  const syncInfo = await refreshActiveMembersLive(env, db, members);
+  if (syncInfo.updatedCount > 0) {
+    [members, parties] = await Promise.all([
+      listMembersWithCharacters(db),
+      listPartiesByWeek(db, weekKey),
+    ]);
+  }
 
   const inactiveNicknames = members.filter((m) => m.is_active === false).map((m) => m.nickname);
   const fromBody = Array.isArray(body.excludeNicknames) ? body.excludeNicknames : [];
   const excludeNicknames = [...new Set([...inactiveNicknames, ...fromBody])];
   const { partiesToCreate, notes, logs } = generateAllPossibleParties(members, parties, { excludeNicknames });
+  logs.unshift(`실시간 전투력/레벨 자동 최신화: ${syncInfo.updatedCount}/${syncInfo.refreshed}명 DB·파티 반영 완료`);
   const excludeText = excludeNicknames.length ? `\n제외된 원정대: ${excludeNicknames.join(', ')}` : '';
   const reply = partiesToCreate.length
-    ? `기존 ${parties.length}개 파티와 겹치지 않게 가능한 모든 풀파티 ${partiesToCreate.length}개를 편성했습니다.${excludeText}\n(Lv/전투력 컷 · 1원정대 6캐릭 · 캐릭당 주 2회 · 같은 던전 불가 · 동일 원정대 배제 · 딜3/서폿1 · 스커-워로드 시너지 적용)`
+    ? `실시간 전투력 최신화(${syncInfo.updatedCount}명) 후 기존 ${parties.length}개 파티와 겹치지 않게 풀파티 ${partiesToCreate.length}개를 편성했습니다.${excludeText}\n(Lv/전투력 컷 · 1원정대 6캐릭 · 캐릭당 주 2회 · 같은 던전 불가 · 동일 원정대 배제 · 딜3/서폿1 · 스커-워로드 시너지 적용)`
     : `${notes[0] || '생성 가능한 풀파티가 없습니다.'}${excludeText}`;
 
   return Response.json({
     ok: true,
-    model: 'solver(auto-all)',
+    model: 'solver(auto-all+live)',
     reply,
     partiesToCreate,
     notes,
@@ -313,7 +386,7 @@ export async function onRequestPost({ env, request }) {
       return await handlePartyChat(env, db, body);
     }
     if (body.action === 'party_auto_all') {
-      return await handlePartyAutoAll(db, body);
+      return await handlePartyAutoAll(env, db, body);
     }
     if (body.action === 'update_summary') {
       return await handleUpdateSummary(env, db);
