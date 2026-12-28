@@ -2,7 +2,7 @@
 const DEFAULT_SEED_CHARACTER = '실험용거너쥐';
 const SUPPORT_CLASSES = new Set(['바드', '홀리나이트', '도화가', '발키리']);
 const MAX_CHARS_PER_ROSTER = 6;
-const MAX_RUNS_PER_CHAR = 2;
+const MAX_RUNS_PER_CHAR = 3;
 
 // 2026-12-23 로스트아크 2부 공식 업데이트 기준
 // - 파티레이드: 하드 / 마스터 / 나이트메어 (지평의 성당은 나이트메어 없음)
@@ -1459,7 +1459,7 @@ function renderSlotPickerList() {
   const exParts = [];
   if (evalRes.excludedSameRaidCount > 0) exParts.push(`기존 레이드 편성 ${evalRes.excludedSameRaidCount}명`);
   if (evalRes.excludedTodoClearedCount > 0) exParts.push(`오늘 할일 완료 ${evalRes.excludedTodoClearedCount}명`);
-  if (evalRes.excludedTwoRunCount > 0) exParts.push(`주 2회 제한 ${evalRes.excludedTwoRunCount}명`);
+  if (evalRes.excludedTwoRunCount > 0) exParts.push(`주 ${MAX_RUNS_PER_CHAR}회 제한 ${evalRes.excludedTwoRunCount}명`);
   if (exParts.length) {
     wrap.appendChild(pEl('div', 'rule-banner info', `제외됨: ${exParts.join(' · ')}`));
   }
