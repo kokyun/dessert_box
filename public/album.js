@@ -58,6 +58,20 @@
     const stack = aEl('div', 'polaroid-stack');
     const backCard2 = aEl('div', 'polaroid-back-layer layer-2');
     const backCard1 = aEl('div', 'polaroid-back-layer layer-1');
+    const backImgBox1 = aEl('div', 'polaroid-photo-wrap');
+    const backImg1 = document.createElement('img');
+    backImg1.className = 'polaroid-photo';
+    backImg1.alt = '';
+    backImgBox1.appendChild(backImg1);
+    backCard1.appendChild(backImgBox1);
+
+    const backImgBox2 = aEl('div', 'polaroid-photo-wrap');
+    const backImg2 = document.createElement('img');
+    backImg2.className = 'polaroid-photo';
+    backImg2.alt = '';
+    backImgBox2.appendChild(backImg2);
+    backCard2.appendChild(backImgBox2);
+
     const card = aEl('div', 'polaroid-card');
 
     const imgBox = aEl('div', 'polaroid-photo-wrap');
@@ -86,11 +100,28 @@
       Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     function syncStackLayers() {
-      backCard1.hidden = photos.length < 2;
-      backCard2.hidden = photos.length < 3;
+      const len = photos.length;
+      backCard1.hidden = len < 2;
+      backCard2.hidden = len < 3;
+      if (len >= 2) {
+        const next1 = photos[(activeIndex + 1) % len];
+        if (next1?.url) backImg1.src = next1.url;
+      }
+      if (len >= 3) {
+        const next2 = photos[(activeIndex + 2) % len];
+        if (next2?.url) backImg2.src = next2.url;
+      }
+      // 이전 사진도 미리 캐싱해 끊김 방지
+      if (len >= 2) {
+        const prev1 = photos[(activeIndex - 1 + len) % len];
+        if (prev1?.url) {
+          const preload = new Image();
+          preload.src = prev1.url;
+        }
+      }
     }
 
-    function applyPhoto(idx) {
+    function applyPhoto(idx, skipSync = false) {
       activeIndex = (idx + photos.length) % photos.length;
       const p = photos[activeIndex];
 
@@ -110,7 +141,7 @@
       const showNav = photos.length > 1;
       prevBtn.hidden = !showNav;
       nextBtn.hidden = !showNav;
-      syncStackLayers();
+      if (!skipSync) syncStackLayers();
     }
 
     function clearAnimClasses() {
@@ -129,7 +160,7 @@
 
       isAnimating = true;
       if (dir > 0) {
-        // 다음 사진: 현재 카드가 오른쪽 위로 날아가고, 다음 카드가 뒤에서 올라옴
+        // 다음 사진: 현재 카드가 오른쪽 위로 날아가는 동안, 바로 아래 layer-1의 실제 다음 사진이 즉시 드러남
         clearAnimClasses();
         card.classList.add('anim-fly-out');
         setTimeout(() => {
@@ -139,15 +170,20 @@
           setTimeout(() => {
             clearAnimClasses();
             isAnimating = false;
-          }, 300);
+          }, 260);
         }, 280);
       } else {
-        // 이전 사진: 바람에 실려 왼쪽 위에서 내려앉듯 겹쳐짐
-        applyPhoto(idx);
+        // 이전 사진: 현재 사진을 layer-1에 유지한 채, 이전 사진이 바람에 실려 위에서 내려앉아 겹쳐짐
+        const prevUrl = photos[activeIndex]?.url;
+        if (prevUrl && photos.length >= 2) {
+          backImg1.src = prevUrl;
+        }
+        applyPhoto(idx, true);
         clearAnimClasses();
         card.classList.add('anim-wind-in');
         setTimeout(() => {
           clearAnimClasses();
+          syncStackLayers();
           isAnimating = false;
         }, 460);
       }

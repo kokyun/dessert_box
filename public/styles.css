@@ -4873,13 +4873,19 @@ body.auth-page-body {
 .polaroid-back-layer {
   position: absolute;
   inset: 0;
+  padding: 20px 20px 26px;
   border-radius: 4px;
   background: linear-gradient(180deg, #f7f3ea 0%, #ebe3d3 100%);
   box-shadow:
     0 18px 42px rgba(0, 0, 0, 0.4),
     inset 0 0 0 1px rgba(0, 0, 0, 0.06);
   pointer-events: none;
+  overflow: hidden;
   transition: transform 0.28s ease, opacity 0.28s ease;
+}
+
+.polaroid-back-layer .polaroid-photo-wrap {
+  height: calc(100% - 92px);
 }
 
 .polaroid-back-layer.layer-1 {
