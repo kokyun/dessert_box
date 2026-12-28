@@ -258,3 +258,155 @@
   window.loadGuidesView = loadGuides;
   if (navGuides) navGuides.addEventListener('click', loadGuides);
 })();
+
+// ==================== 놀이터 > 공략 검색 (유튜브 + 인벤 커뮤니티 + AI 요약) ====================
+(function () {
+  const form = document.getElementById('guide-search-form');
+  const input = document.getElementById('guide-search-input');
+  const btn = document.getElementById('guide-search-btn');
+  const statusEl = document.getElementById('guide-search-status');
+  const resultsEl = document.getElementById('guide-search-results');
+
+  function sEl(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  async function runSearch(query) {
+    const q = String(query || '').trim();
+    if (!q || !resultsEl) return;
+    if (input) input.value = q;
+    resultsEl.innerHTML = '';
+    if (statusEl) statusEl.textContent = `'${q}' 유튜브 · 인벤 커뮤니티 검색 및 AI 요약 중...`;
+    if (btn) btn.disabled = true;
+
+    try {
+      const res = await fetch('/api/guide-search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ query: q }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (statusEl) statusEl.textContent = data.error || '검색 실패';
+        return;
+      }
+
+      const yt = Array.isArray(data.youtubeVideos) ? data.youtubeVideos : [];
+      const cm = Array.isArray(data.communityPosts) ? data.communityPosts : [];
+      if (statusEl) {
+        statusEl.textContent = `'${data.keyword}' 검색 완료 · 유튜브 ${yt.length}개 · 커뮤니티 글 ${cm.length}개`;
+      }
+
+      // 1) AI 통합 공략 요약 카드
+      const ai = data.aiSummary || {};
+      const aiCard = sEl('section', 'card todo-theme-weekly');
+      const aiHead = sEl('div', 'card-title');
+      aiHead.appendChild(sEl('span', '', '✨ AI 통합 공략 요약'));
+      if (data.model) aiHead.appendChild(sEl('span', 'badge gold', data.model));
+      aiCard.appendChild(aiHead);
+      if (ai.headline) aiCard.appendChild(sEl('div', 'guide-ai-headline', ai.headline));
+      if (ai.overview) aiCard.appendChild(sEl('p', 'guide-ai-overview', ai.overview));
+
+      if (Array.isArray(ai.steps) && ai.steps.length) {
+        aiCard.appendChild(sEl('div', 'guide-ai-sub', '단계 · 핵심 공략'));
+        const sWrap = sEl('div', 'guide-ai-sections');
+        for (const st of ai.steps) {
+          const box = sEl('div', 'guide-ai-section-box');
+          if (st.title) box.appendChild(sEl('div', 'guide-ai-section-title', st.title));
+          if (st.detail) box.appendChild(sEl('p', 'guide-ai-section-summary', st.detail));
+          sWrap.appendChild(box);
+        }
+        aiCard.appendChild(sWrap);
+      }
+      if (Array.isArray(ai.tips) && ai.tips.length) {
+        aiCard.appendChild(sEl('div', 'guide-ai-sub', '실전 팁 · 주의사항'));
+        const ul = sEl('ul', 'guide-ai-list');
+        for (const tip of ai.tips) ul.appendChild(sEl('li', '', tip));
+        aiCard.appendChild(ul);
+      }
+      resultsEl.appendChild(aiCard);
+
+      // 2) 유튜브 관련 영상
+      const ytCard = sEl('section', 'card todo-theme-daily');
+      const ytHead = sEl('div', 'card-title');
+      ytHead.appendChild(sEl('span', '', `관련 유튜브 영상 (${yt.length}개)`));
+      ytCard.appendChild(ytHead);
+      if (!yt.length) {
+        ytCard.appendChild(sEl('div', 'empty-state', '검색된 유튜브 영상이 없습니다.'));
+      } else {
+        const grid = sEl('div', 'guides-grid');
+        for (const v of yt) {
+          const a = sEl('a', 'card guide-card');
+          a.href = v.url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.style.textDecoration = 'none';
+          a.style.color = 'inherit';
+
+          const thumb = sEl('div', 'guide-thumb-wrap');
+          if (v.thumbnail_url) {
+            const img = document.createElement('img');
+            img.src = v.thumbnail_url;
+            img.alt = v.title;
+            img.loading = 'lazy';
+            thumb.appendChild(img);
+          }
+          if (v.view_text) thumb.appendChild(sEl('span', 'guide-view-badge', v.view_text));
+          a.appendChild(thumb);
+
+          const body = sEl('div', 'guide-card-body');
+          body.appendChild(sEl('h4', 'guide-card-title', v.title));
+          body.appendChild(sEl('div', 'guide-card-meta', [v.channel_name, v.published_text].filter(Boolean).join(' · ')));
+          if (v.snippet) body.appendChild(sEl('p', 'guide-card-summary', v.snippet));
+          a.appendChild(body);
+          grid.appendChild(a);
+        }
+        ytCard.appendChild(grid);
+      }
+      resultsEl.appendChild(ytCard);
+
+      // 3) 커뮤니티 글 (인벤)
+      const cmCard = sEl('section', 'card todo-theme-char');
+      const cmHead = sEl('div', 'card-title');
+      cmHead.appendChild(sEl('span', '', `관련 커뮤니티 글 (${cm.length}개)`));
+      cmCard.appendChild(cmHead);
+      if (!cm.length) {
+        cmCard.appendChild(sEl('div', 'empty-state', '검색된 커뮤니티 글이 없습니다.'));
+      } else {
+        const list = sEl('div', 'todo-roster-list');
+        for (const p of cm) {
+          const a = sEl('a', 'todo-check-item');
+          a.href = p.url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.style.textDecoration = 'none';
+          a.style.color = 'inherit';
+          a.appendChild(sEl('span', 'badge gold', p.source || '인벤'));
+          a.appendChild(sEl('span', 'todo-item-label', p.title));
+          a.appendChild(sEl('span', 'todo-tag', '보기 ↗'));
+          list.appendChild(a);
+        }
+        cmCard.appendChild(list);
+      }
+      resultsEl.appendChild(cmCard);
+    } catch (err) {
+      if (statusEl) statusEl.textContent = `검색 오류: ${err.message}`;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  if (form) {
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      runSearch(input?.value || '');
+    });
+  }
+  document.querySelectorAll('.guide-quick-q').forEach((qBtn) => {
+    qBtn.addEventListener('click', () => runSearch(qBtn.dataset.q || ''));
+  });
+})();

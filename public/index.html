@@ -45,6 +45,7 @@
             <button type="button" class="nav-group-btn">놀이터 ▾</button>
             <div class="nav-dropdown" role="menu">
               <button id="nav-guides" class="nav-link" data-view="guides" role="tab">공략 유튜브</button>
+              <button id="nav-guide-search" class="nav-link" data-view="guide-search" role="tab">공략 검색</button>
             </div>
           </div>
         </div>
@@ -173,6 +174,32 @@
           <p id="guides-status" class="message">매일 아침 04:00 KST 기준, 조회수 5,000 이상 최신 로스트아크 공략 영상을 자동 수집하고 AI로 정리합니다.</p>
         </section>
         <div id="guides-content"></div>
+      </section>
+
+      <!-- ==================== VIEW: 놀이터 > 공략 검색 (유튜브 + 커뮤니티 + AI 요약) ==================== -->
+      <section id="view-guide-search" class="view-section">
+        <section class="card">
+          <div class="card-title">
+            <span>놀이터 · AI 공략 검색</span>
+          </div>
+          <form id="guide-search-form" class="search-form">
+            <input
+              id="guide-search-input"
+              type="text"
+              placeholder="예: 1700 가디언프론티어 공략점, 세르카 마스터 패턴, 권왕 세팅"
+              required
+            />
+            <button id="guide-search-btn" type="submit">검색 · AI 요약</button>
+          </form>
+          <div class="filter-pills" style="margin-top:8px;">
+            <button type="button" class="pill guide-quick-q" data-q="1700 가디언프론티어 공략점">1700 가디언프론티어</button>
+            <button type="button" class="pill guide-quick-q" data-q="세르카 마스터 핵심 공략">세르카 마스터</button>
+            <button type="button" class="pill guide-quick-q" data-q="지평의 성당 공략 정리">지평의 성당</button>
+            <button type="button" class="pill guide-quick-q" data-q="벨가르딘 공략">벨가르딘</button>
+          </div>
+          <p id="guide-search-status" class="message">궁금한 공략을 자연어로 입력하면 유튜브 영상 + 인벤 커뮤니티 글 + AI 요약을 한 번에 정리합니다.</p>
+        </section>
+        <div id="guide-search-results"></div>
       </section>
 
       <!-- ==================== VIEW 3: 업데이트 내용 (AI 밸런스 게시판) ==================== -->
