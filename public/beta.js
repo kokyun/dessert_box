@@ -401,6 +401,7 @@
       });
     };
 
+    let capturedPointerId = null;
     viewport.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       if (snapTimer) {
@@ -410,16 +411,21 @@
       dragStartX = e.clientX;
       dragDx = 0;
       movedDuringDrag = false;
+      capturedPointerId = e.pointerId;
       stage.style.transition = 'none';
       viewport.classList.add('is-dragging');
-      try {
-        viewport.setPointerCapture(e.pointerId);
-      } catch {}
     });
     viewport.addEventListener('pointermove', (e) => {
       if (dragStartX === null) return;
       dragDx = e.clientX - dragStartX;
-      if (Math.abs(dragDx) > 8) movedDuringDrag = true;
+      if (Math.abs(dragDx) > 8) {
+        if (!movedDuringDrag && capturedPointerId !== null) {
+          try {
+            viewport.setPointerCapture(capturedPointerId);
+          } catch {}
+        }
+        movedDuringDrag = true;
+      }
       if (!prefersReducedMotion()) {
         // 드래그 거리에 따라 트랙 이동 + 실제 화면 중앙 거리 기반 실시간 확대/축소
         stage.style.transform = `translateX(${dragDx}px)`;
@@ -430,7 +436,16 @@
       if (dragStartX === null) return;
       const dx = (e.clientX ?? dragStartX) - dragStartX;
       dragStartX = null;
+      capturedPointerId = null;
       viewport.classList.remove('is-dragging');
+
+      // 단순 클릭(드래그 아님)이면 카드 자신의 click 이벤트가 바로 전환하도록 양보
+      if (!movedDuringDrag) {
+        stage.style.transition = '';
+        stage.style.transform = '';
+        clearCardDepthStyles();
+        return;
+      }
 
       const stepPx = getCardStepPx();
       let delta = -Math.round(dx / stepPx);
