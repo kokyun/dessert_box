@@ -84,7 +84,9 @@ export async function onRequestPost({ env, request }) {
     const label = String(body.label || '부계정').trim().slice(0, 20) || '부계정';
     if (!charName) return Response.json({ error: '부계정 대표 캐릭터명을 입력하세요.' }, { status: 400 });
 
-    let memberId = null;
+    let memberId = user.member_id || null;
+    let siblings = null;
+
     if (env.LOSTARK_API_KEY) {
       const res = await fetch(
         `${LOSTARK_API_BASE}/characters/${encodeURIComponent(charName)}/siblings`,
@@ -93,20 +95,12 @@ export async function onRequestPost({ env, request }) {
       if (!res.ok) {
         return Response.json({ error: '로스트아크 API에서 해당 캐릭터를 찾지 못했습니다.' }, { status: 404 });
       }
-      const siblings = await res.json();
+      siblings = await res.json();
       if (!Array.isArray(siblings) || !siblings.length) {
         return Response.json({ error: '원정대 목록이 비어 있습니다.' }, { status: 404 });
       }
       await enrichCombatPower(siblings, env.LOSTARK_API_KEY);
-      if (user.member_id) {
-        // 부계정 캐릭터를 본계정 원정대(member_id)에 그대로 병합해 한 원정대로 취급
-        await upsertCharactersIntoMember(db, {
-          memberId: user.member_id,
-          memberNickname: user.member_nickname || user.username,
-          siblings,
-        });
-        memberId = user.member_id;
-      } else {
+      if (!memberId) {
         const member = await upsertMemberRoster(db, {
           nickname: user.member_nickname || user.username,
           mainCharacterName: charName,
@@ -116,10 +110,20 @@ export async function onRequestPost({ env, request }) {
       }
     }
 
-    await db
-      .prepare('INSERT INTO user_sub_accounts (user_id, label, main_character_name, member_id) VALUES (?, ?, ?, ?)')
+    // sub_account 레코드를 먼저 생성해 정확한 sub_account_id를 캐릭터에 기록
+    const subRow = await db
+      .prepare('INSERT INTO user_sub_accounts (user_id, label, main_character_name, member_id) VALUES (?, ?, ?, ?) RETURNING id')
       .bind(user.id, label, charName, memberId)
-      .run();
+      .first();
+
+    if (user.member_id && Array.isArray(siblings) && siblings.length) {
+      await upsertCharactersIntoMember(db, {
+        memberId: user.member_id,
+        memberNickname: user.member_nickname || user.username,
+        siblings,
+        subAccountId: subRow?.id || null,
+      });
+    }
 
     const prefs = await loadUserPrefs(db, user.id);
     return Response.json({ ok: true, ...prefs });
@@ -134,19 +138,24 @@ export async function onRequestPost({ env, request }) {
       .bind(subId, user.id)
       .first();
 
+    // 1) sub_account_id로 연결된 캐릭터를 DB에서 즉시 제거 (외부 API 불필요)
+    try {
+      await db.prepare('DELETE FROM characters WHERE sub_account_id = ?').bind(subId).run();
+    } catch {}
+
     await db
       .prepare('DELETE FROM user_sub_accounts WHERE id = ? AND user_id = ?')
       .bind(subId, user.id)
       .run();
 
     if (sub) {
-      // 1) 과거 별도 멤버 행으로 저장됐던 부계정 정리
+      // 2) 과거 별도 멤버 행으로 저장됐던 부계정 정리
       if (sub.member_id && user.member_id && sub.member_id !== user.member_id) {
         await db.prepare('DELETE FROM characters WHERE member_id = ?').bind(sub.member_id).run();
         await db.prepare('DELETE FROM members WHERE id = ?').bind(sub.member_id).run();
       }
 
-      // 2) 본계정 원정대(user.member_id)에 병합돼 있던 부계정 캐릭터도 함께 제외
+      // 3) 마이그레이션 이전에 sub_account_id 없이 병합된 캐릭터 정리 폴백
       if (user.member_id && sub.main_character_name && env.LOSTARK_API_KEY) {
         try {
           const [subRes, mainRes] = await Promise.all([

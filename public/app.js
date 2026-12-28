@@ -1043,6 +1043,37 @@ function syncNavGroupHighlight() {
   });
 }
 
+// ==================== 테마 (Dark / Light) 전환 ====================
+(function () {
+  const THEME_KEY = 'laorskt_theme';
+  const btn = document.getElementById('theme-toggle-btn');
+
+  function applyTheme(theme) {
+    const t = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    try {
+      localStorage.setItem(THEME_KEY, t);
+    } catch {}
+    if (btn) {
+      btn.textContent = t === 'light' ? '🌙' : '☀️';
+      btn.title = t === 'light' ? '다크 모드로 전환' : '라이트 모드로 전환';
+    }
+  }
+
+  let initial = 'dark';
+  try {
+    initial = localStorage.getItem(THEME_KEY) || 'dark';
+  } catch {}
+  applyTheme(initial);
+
+  if (btn) {
+    btn.addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      applyTheme(cur === 'light' ? 'dark' : 'light');
+    });
+  }
+})();
+
 window.refreshAllData = function () {
   if (typeof window.loadPartyData === 'function') window.loadPartyData();
   else if (typeof loadPartyData === 'function') loadPartyData();

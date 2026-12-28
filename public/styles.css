@@ -4305,3 +4305,125 @@ body.auth-page-body {
     font-size: 11px;
   }
 }
+
+/* ==================== 테마 토글 & Light Mode ==================== */
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.theme-toggle-btn:hover {
+  border-color: var(--gold);
+  transform: scale(1.06);
+}
+
+:root[data-theme='light'] {
+  --bg: #f4f6fb;
+  --bg-soft: #e9eef7;
+  --card: #ffffff;
+  --card-2: #f8fafc;
+  --border: #d7dfec;
+  --text: #111827;
+  --muted: #4b5563;
+  --gold: #a16207;
+  --gold-soft: rgba(161, 98, 7, 0.12);
+  --accent: #2563eb;
+  --green: #059669;
+  --red: #dc2626;
+}
+
+:root[data-theme='light'] body {
+  background: #f4f6fb;
+  color: #111827;
+}
+
+:root[data-theme='light'] .bg-glow {
+  opacity: 0.22;
+}
+
+:root[data-theme='light'] .topbar {
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom-color: #d7dfec;
+}
+
+:root[data-theme='light'] .nav-dropdown {
+  background: #ffffff;
+  border-color: #d7dfec;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme='light'] .card,
+:root[data-theme='light'] .modal-card,
+:root[data-theme='light'] .item-card,
+:root[data-theme='light'] .char-card {
+  background: #ffffff;
+  border-color: #d7dfec;
+  color: #111827;
+}
+
+:root[data-theme='light'] .guide-search-shell {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme='light'] .guide-search-shell:focus-within,
+:root[data-theme='light'] .guide-search-shell.history-open {
+  border-color: rgba(161, 98, 7, 0.5);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+}
+
+:root[data-theme='light'] .guide-history-row:hover {
+  background: rgba(15, 23, 42, 0.05);
+}
+
+:root[data-theme='light'] .guide-ai-highlight-box {
+  background: #f8fafc;
+  border-color: rgba(161, 98, 7, 0.35);
+}
+
+:root[data-theme='light'] .todo-thumb-btn {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+:root[data-theme='light'] .todo-thumb-btn.done {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: #059669;
+}
+
+:root[data-theme='light'] .todo-thumb-btn.done .todo-thumb-label {
+  color: #047857;
+}
+
+:root[data-theme='light'] input,
+:root[data-theme='light'] select,
+:root[data-theme='light'] textarea {
+  background: #ffffff;
+  color: #111827;
+  border-color: #cbd5e1;
+}
+
+:root[data-theme='light'] .table-wrap th {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+:root[data-theme='light'] .table-wrap td {
+  border-color: #e2e8f0;
+}
+
+:root[data-theme='light'] .beta-char-deck.is-compact {
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom-color: #d7dfec;
+}
