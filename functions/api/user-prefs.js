@@ -128,10 +128,63 @@ export async function onRequestPost({ env, request }) {
   if (body.action === 'remove_sub') {
     const subId = Number(body.id);
     if (!subId) return Response.json({ error: '유효한 부계정 ID가 필요합니다.' }, { status: 400 });
+
+    const sub = await db
+      .prepare('SELECT id, label, main_character_name, member_id FROM user_sub_accounts WHERE id = ? AND user_id = ?')
+      .bind(subId, user.id)
+      .first();
+
     await db
       .prepare('DELETE FROM user_sub_accounts WHERE id = ? AND user_id = ?')
       .bind(subId, user.id)
       .run();
+
+    if (sub) {
+      // 1) 과거 별도 멤버 행으로 저장됐던 부계정 정리
+      if (sub.member_id && user.member_id && sub.member_id !== user.member_id) {
+        await db.prepare('DELETE FROM characters WHERE member_id = ?').bind(sub.member_id).run();
+        await db.prepare('DELETE FROM members WHERE id = ?').bind(sub.member_id).run();
+      }
+
+      // 2) 본계정 원정대(user.member_id)에 병합돼 있던 부계정 캐릭터도 함께 제외
+      if (user.member_id && sub.main_character_name && env.LOSTARK_API_KEY) {
+        try {
+          const [subRes, mainRes] = await Promise.all([
+            fetch(`${LOSTARK_API_BASE}/characters/${encodeURIComponent(sub.main_character_name)}/siblings`, {
+              headers: { accept: 'application/json', authorization: `bearer ${env.LOSTARK_API_KEY}` },
+            }),
+            user.main_character_name
+              ? fetch(`${LOSTARK_API_BASE}/characters/${encodeURIComponent(user.main_character_name)}/siblings`, {
+                  headers: { accept: 'application/json', authorization: `bearer ${env.LOSTARK_API_KEY}` },
+                })
+              : Promise.resolve(null),
+          ]);
+          if (subRes?.ok) {
+            const subSibs = await subRes.json();
+            const mainSibs = mainRes?.ok ? await mainRes.json() : [];
+            const mainSet = new Set(
+              (Array.isArray(mainSibs) ? mainSibs : []).map((c) => c.CharacterName || c.character_name).filter(Boolean)
+            );
+            const toDelete = (Array.isArray(subSibs) ? subSibs : [])
+              .map((c) => c.CharacterName || c.character_name)
+              .filter((name) => name && !mainSet.has(name));
+            if (toDelete.length) {
+              const stmts = [];
+              for (const name of toDelete) {
+                stmts.push(
+                  db.prepare('DELETE FROM characters WHERE member_id = ? AND character_name = ?').bind(user.member_id, name)
+                );
+                stmts.push(
+                  db.prepare('DELETE FROM user_hidden_chars WHERE user_id = ? AND character_name = ?').bind(user.id, name)
+                );
+              }
+              await db.batch(stmts);
+            }
+          }
+        } catch {}
+      }
+    }
+
     const prefs = await loadUserPrefs(db, user.id);
     return Response.json({ ok: true, ...prefs });
   }

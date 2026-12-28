@@ -295,7 +295,8 @@
         hideBtn.addEventListener('click', async (e) => {
           e.stopPropagation();
           await window.toggleHiddenCharacter(c.CharacterName, !isHidden);
-          if (typeof loadPartyData === 'function') loadPartyData();
+          if (typeof window.refreshAllData === 'function') window.refreshAllData();
+          else if (typeof loadPartyData === 'function') loadPartyData();
           renderCharDeck(siblings, selectedName);
         });
         wrap.appendChild(hideBtn);
@@ -2726,8 +2727,8 @@
     try {
       const wk = typeof getClientWeekKey === 'function' ? getClientWeekKey() : '';
       const [mRes, pRes] = await Promise.all([
-        fetch('/api/members'),
-        fetch(`/api/parties?week=${encodeURIComponent(wk)}`),
+        fetch('/api/members', { cache: 'no-store' }),
+        fetch(`/api/parties?week=${encodeURIComponent(wk)}`, { cache: 'no-store' }),
       ]);
       const members = mRes.ok ? (await mRes.json()).members || [] : [];
       const parties = pRes.ok ? (await pRes.json()).parties || [] : [];
@@ -2903,5 +2904,6 @@
       applyBetaSubtabs();
     }
   });
+  window.renderBetaRaid = renderBetaRaid;
   document.getElementById('nav-raid-beta')?.addEventListener('click', renderBetaRaid);
 })();

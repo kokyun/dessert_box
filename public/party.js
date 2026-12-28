@@ -353,8 +353,8 @@ async function loadPartyData() {
 
   try {
     const [mRes, pRes] = await Promise.all([
-      fetch('/api/members'),
-      fetch(`/api/parties?week=${encodeURIComponent(partyState.weekKey)}`),
+      fetch('/api/members', { cache: 'no-store' }),
+      fetch(`/api/parties?week=${encodeURIComponent(partyState.weekKey)}`, { cache: 'no-store' }),
     ]);
 
     if (mRes.status === 503 || pRes.status === 503) {
@@ -1510,4 +1510,5 @@ document.getElementById('slot-filter-input').addEventListener('input', renderSlo
 document.getElementById('slot-member-filter').addEventListener('change', renderSlotPickerList);
 document.getElementById('slot-team-select').addEventListener('change', renderSlotPickerList);
 
+window.loadPartyData = loadPartyData;
 loadPartyData();

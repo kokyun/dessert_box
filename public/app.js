@@ -1043,6 +1043,16 @@ function syncNavGroupHighlight() {
   });
 }
 
+window.refreshAllData = function () {
+  if (typeof window.loadPartyData === 'function') window.loadPartyData();
+  else if (typeof loadPartyData === 'function') loadPartyData();
+  if (typeof window.renderBetaRaid === 'function') window.renderBetaRaid();
+  if (typeof window.loadTodosView === 'function') {
+    const todoView = document.getElementById('view-todo');
+    if (todoView?.classList.contains('active')) window.loadTodosView();
+  }
+};
+
 function switchView(viewName, opts = {}) {
   const { push = true, replace = false } = opts;
   document.querySelectorAll('.nav-link').forEach((b) => {
@@ -1059,6 +1069,15 @@ function switchView(viewName, opts = {}) {
     window.history.pushState({ view: viewName }, '', targetPath);
   } else if (replace && currentPath !== targetPath) {
     window.history.replaceState({ view: viewName }, '', targetPath);
+  }
+  // 탭 전환 시 최신 원정대·파티·숨김·부계정 상태 자동 동기화
+  if (viewName === 'party') {
+    if (typeof window.loadPartyData === 'function') window.loadPartyData();
+    else if (typeof loadPartyData === 'function') loadPartyData();
+  } else if (viewName === 'raid-beta') {
+    if (typeof window.renderBetaRaid === 'function') window.renderBetaRaid();
+  } else if (viewName === 'todo') {
+    if (typeof window.loadTodosView === 'function') window.loadTodosView();
   }
 }
 

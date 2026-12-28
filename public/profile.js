@@ -213,7 +213,8 @@
         }
         window.userPrefs.subAccounts = data.subAccounts || [];
         activeAccountChar = pickedChar;
-        if (typeof loadPartyData === 'function') loadPartyData();
+        if (typeof window.refreshAllData === 'function') window.refreshAllData();
+        else if (typeof loadPartyData === 'function') loadPartyData();
         closeModal();
         if (typeof onSuccess === 'function') onSuccess();
       } catch (err) {
@@ -295,7 +296,9 @@
         if (res.ok) {
           const d = await res.json();
           window.userPrefs.subAccounts = d.subAccounts || [];
+          window.userPrefs.hiddenChars = new Set(d.hiddenChars || []);
           if (activeAccountChar === sub.main_character_name) activeAccountChar = mainChar;
+          if (typeof window.refreshAllData === 'function') window.refreshAllData();
           if (currentMode === 'dps') renderDps();
           else renderProfile();
         }
