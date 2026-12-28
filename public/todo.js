@@ -105,8 +105,8 @@
 
       const rDailyDone = rosterDaily.filter((t) => t.is_done).length;
       const rWeeklyDone = rosterWeekly.filter((t) => t.is_done).length;
-      const advTotal = list.length * 5;
-      const advDone = list.reduce((sum, c) => sum + c.advRequests.filter((r) => r.is_done).length, 0);
+      const advTotal = list.length;
+      const advDone = list.reduce((sum, c) => sum + (c.advRequests?.[0]?.is_done ? 1 : 0), 0);
       const totalRaidsDone = list.reduce((sum, c) => sum + (c.fixedRaids || []).filter((r) => r.is_done).length, 0);
 
       const hints = [];
@@ -183,15 +183,15 @@
       const table = tEl('table', 'todo-board-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      ['캐릭터', '모험가 의뢰 (5)', '가디언 프론티어', '이번주 레이드 (벨가 · 세르카 · 지평)'].forEach((h) => hr.appendChild(tEl('th', '', h)));
+      ['캐릭터', '모험가 의뢰', '가디언 프론티어', '이번주 레이드 (벨가 · 세르카 · 지평)'].forEach((h) => hr.appendChild(tEl('th', '', h)));
       thead.appendChild(hr);
       table.appendChild(thead);
 
       const tbody = document.createElement('tbody');
       for (const c of list) {
         const tr = document.createElement('tr');
-        const cAdvDone = c.advRequests.filter((r) => r.is_done).length;
-        const cAllDone = cAdvDone === 5 && Boolean(c.guardianFrontier?.is_done);
+        const advItem = c.advRequests?.[0];
+        const cAllDone = Boolean(advItem?.is_done) && Boolean(c.guardianFrontier?.is_done);
         if (cAllDone) tr.classList.add('todo-row-done');
 
         // 1열: 직업아이콘 + 캐릭명 (+ 골드6/귀속)
@@ -203,25 +203,21 @@
         tdChar.appendChild(charBox);
         tr.appendChild(tdChar);
 
-        // 2열: 모험가 의뢰 5회 핍
+        // 2열: 모험가 의뢰 (단일 체크)
         const tdAdv = document.createElement('td');
-        const pipWrap = tEl('div', 'todo-board-pips');
-        for (const r of c.advRequests) {
-          const pip = tEl('button', `todo-pip-mini ${r.is_done ? 'done' : ''}`, r.label);
-          pip.type = 'button';
-          pip.title = `모험가 의뢰 ${r.label}회 완료 토글`;
-          pip.addEventListener('click', async () => {
-            const next = !r.is_done;
-            r.is_done = next;
-            pip.classList.toggle('done', next);
-            cntSpan.textContent = `${c.advRequests.filter((x) => x.is_done).length}/5`;
-            await saveTodo(c.character_name, r.key, next);
+        if (advItem) {
+          const aLbl = tEl('label', `todo-board-check ${advItem.is_done ? 'done' : ''}`);
+          const aCb = document.createElement('input');
+          aCb.type = 'checkbox';
+          aCb.checked = Boolean(advItem.is_done);
+          aCb.addEventListener('change', async () => {
+            advItem.is_done = aCb.checked;
+            aLbl.classList.toggle('done', aCb.checked);
+            await saveTodo(c.character_name, advItem.key, aCb.checked);
           });
-          pipWrap.appendChild(pip);
+          aLbl.append(aCb, tEl('span', '', '완료'));
+          tdAdv.appendChild(aLbl);
         }
-        const cntSpan = tEl('span', 'todo-board-cnt', `${cAdvDone}/5`);
-        pipWrap.appendChild(cntSpan);
-        tdAdv.appendChild(pipWrap);
         tr.appendChild(tdAdv);
 
         // 3열: 가디언 프론티어 (주간)
