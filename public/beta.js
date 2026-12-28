@@ -2550,19 +2550,21 @@
         betaContent.appendChild(receiptCard);
       }
 
-      // 9) 원본 응답 상태 요약 (수집형 탭은 상단 원정대 공유 띠로 이동해 제거)
-      const rawCard = bEl('section', 'card');
-      tagSection(rawCard, 'apistatus', 'API 상태');
-      rawCard.appendChild(bEl('h3', 'card-title', 'API 섹션별 상태'));
-      const sGrid = bEl('div', 'status-grid');
-      for (const [k, m] of Object.entries(meta)) {
-        const cell = bEl('div', 'status-cell');
-        cell.appendChild(bEl('span', '', k));
-        cell.appendChild(bEl('span', `badge ${m.status === 'ok' ? 'green' : m.status === 'null' ? '' : 'warn'}`, m.status));
-        sGrid.appendChild(cell);
+      // 9) 원본 응답 상태 요약 (관리자 전용, 수집형 탭은 상단 원정대 공유 띠로 이동해 제거)
+      if (window.authState?.isAdmin) {
+        const rawCard = bEl('section', 'card');
+        tagSection(rawCard, 'apistatus', 'API 상태');
+        rawCard.appendChild(bEl('h3', 'card-title', 'API 섹션별 상태'));
+        const sGrid = bEl('div', 'status-grid');
+        for (const [k, m] of Object.entries(meta)) {
+          const cell = bEl('div', 'status-cell');
+          cell.appendChild(bEl('span', '', k));
+          cell.appendChild(bEl('span', `badge ${m.status === 'ok' ? 'green' : m.status === 'null' ? '' : 'warn'}`, m.status));
+          sGrid.appendChild(cell);
+        }
+        rawCard.appendChild(sGrid);
+        betaContent.appendChild(rawCard);
       }
-      rawCard.appendChild(sGrid);
-      betaContent.appendChild(rawCard);
 
       betaContent.classList.remove('is-loading');
       applyBetaSubtabs();
