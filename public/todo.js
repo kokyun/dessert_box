@@ -188,11 +188,11 @@
       table.appendChild(thead);
 
       const TODO_THUMBS = {
-        adv: '/assets/todo/adv.jpg',
-        guardian_frontier: '/assets/todo/guardian.jpg',
-        raid_belga: '/assets/todo/belga.jpg',
-        raid_serka: '/assets/todo/serka.jpg',
-        raid_cathedral: '/assets/todo/cathedral.jpg',
+        adv: '/assets/todo/adv.png?v=2',
+        guardian_frontier: '/assets/todo/guardian.png?v=2',
+        raid_belga: '/assets/todo/belga.png?v=2',
+        raid_serka: '/assets/todo/serka.png?v=2',
+        raid_cathedral: '/assets/todo/cathedral.png?v=2',
       };
 
       const makeThumbToggle = ({ src, label, title, isDone, onToggle }) => {
