@@ -581,19 +581,40 @@
   betaPrevBtn?.addEventListener('click', () => stepCharacter(-1));
   betaNextBtn?.addEventListener('click', () => stepCharacter(1));
 
-  // 맨위 스크롤이면 확대 캐러셀, 아래로 스크롤하면 요약(컴팩트) 캐러셀로 자동 전환 (히스테리시스로 떨림 방지)
+  // 탑메뉴 높이 변경(좁은 화면 줄바꿈) 시 sticky 캐러셀 top 위치 자동 동기화
+  const topnavEl = document.querySelector('.topnav');
+  const syncTopnavHeightVar = () => {
+    if (!topnavEl) return;
+    const h = Math.ceil(topnavEl.getBoundingClientRect().height);
+    if (h > 0) document.documentElement.style.setProperty('--topnav-h', `${h}px`);
+  };
+  if (topnavEl) {
+    syncTopnavHeightVar();
+    window.addEventListener('resize', syncTopnavHeightVar, { passive: true });
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(syncTopnavHeightVar).observe(topnavEl);
+    }
+  }
+
+  // 맨위 스크롤이면 확대 캐러셀, 아래로 스크롤하면 요약(컴팩트) 캐러셀로 자동 전환
+  // 높이 축소량(~170px)보다 큰 진입 임계값(260px) + 쿨다운으로 확대/축소 무한반복 방지
   if (betaCharDeck) {
     let isCompactDeck = false;
     let scrollTicking = false;
+    let lastToggleAt = 0;
     const syncCompactDeck = () => {
       scrollTicking = false;
+      const now = performance.now();
+      if (now - lastToggleAt < 260) return;
       const y = window.scrollY || document.documentElement.scrollTop || 0;
-      if (!isCompactDeck && y > 120) {
+      if (!isCompactDeck && y > 260) {
         isCompactDeck = true;
+        lastToggleAt = now;
         betaCharDeck.classList.add('is-compact');
         betaCharDeck._relayout?.();
       } else if (isCompactDeck && y < 40) {
         isCompactDeck = false;
+        lastToggleAt = now;
         betaCharDeck.classList.remove('is-compact');
         betaCharDeck._relayout?.();
       }

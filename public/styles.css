@@ -3501,7 +3501,7 @@ body.auth-page-body {
 /* ==================== 스크롤 기반 확대 ↔ 요약(컴팩트) 캐러셀 ==================== */
 .beta-char-deck {
   position: sticky;
-  top: 72px;
+  top: var(--topnav-h, 72px);
   z-index: 25;
   transition: padding 0.18s ease, background 0.18s ease, border-color 0.18s ease;
 }
