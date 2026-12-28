@@ -71,6 +71,7 @@
             <button type="button" class="nav-group-btn">관리자 ▾</button>
             <div class="nav-dropdown" role="menu">
               <button id="nav-admin-usage" class="nav-link" data-view="admin-usage" role="tab">사용량 통계</button>
+              <button id="nav-admin-users" class="nav-link" data-view="admin-users" role="tab">회원 관리</button>
             </div>
           </div>
         </div>
@@ -257,6 +258,20 @@
           <p id="admin-usage-status" class="message">관리자 로그인 후 이용할 수 있습니다.</p>
         </section>
         <div id="admin-usage-content"></div>
+      </section>
+
+      <!-- ==================== VIEW: 관리자 > 회원 관리 ==================== -->
+      <section id="view-admin-users" class="view-section">
+        <section class="card">
+          <div class="card-title">
+            <span>관리자 · 회원 관리 <span class="badge green">관리자</span></span>
+            <div class="title-actions">
+              <button id="admin-users-refresh" class="btn-secondary" type="button">새로고침</button>
+            </div>
+          </div>
+          <p id="admin-users-status" class="message">관리자 로그인 후 이용할 수 있습니다.</p>
+        </section>
+        <div id="admin-users-content"></div>
       </section>
 
       <!-- ==================== VIEW 3: 업데이트 내용 (AI 밸런스 게시판) ==================== -->
@@ -515,5 +530,6 @@
     <script src="/guides.js"></script>
     <script src="/album.js"></script>
     <script src="/admin-usage.js"></script>
+    <script src="/admin-users.js"></script>
   </body>
 </html>

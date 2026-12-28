@@ -1028,6 +1028,7 @@ const VIEW_ROUTES = {
   'guide-search': '/guide-search',
   album: '/album',
   'admin-usage': '/admin-usage',
+  'admin-users': '/admin-users',
 };
 
 const ROUTE_TO_VIEW = Object.fromEntries(
@@ -1115,6 +1116,8 @@ function switchView(viewName, opts = {}) {
     if (typeof window.loadAlbumView === 'function') window.loadAlbumView();
   } else if (viewName === 'admin-usage') {
     if (typeof window.loadAdminUsageView === 'function') window.loadAdminUsageView();
+  } else if (viewName === 'admin-users') {
+    if (typeof window.loadAdminUsersView === 'function') window.loadAdminUsersView();
   }
 }
 
