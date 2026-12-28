@@ -51,6 +51,196 @@
     }
   };
 
+  const parseIlvl = (v) => parseFloat(String(v || '0').replace(/,/g, '')) || 0;
+
+  let subModalEls = null;
+
+  function ensureSubAccountModal() {
+    if (subModalEls) return subModalEls;
+
+    const backdrop = el('div', 'modal-backdrop');
+    backdrop.id = 'sub-account-modal';
+    backdrop.hidden = true;
+
+    const card = el('div', 'modal-card reg-roster-modal-card');
+
+    const head = el('div', 'modal-head');
+    head.appendChild(el('h3', '', '부계정 원정대 검색 및 등록'));
+    const closeBtn = el('button', 'icon-btn', '×');
+    closeBtn.type = 'button';
+    head.appendChild(closeBtn);
+
+    const searchForm = el('form', 'search-form');
+    const searchInput = el('input');
+    searchInput.type = 'text';
+    searchInput.placeholder = '아무 캐릭터명 입력 (예: 실험용거너쥐)';
+    searchInput.required = true;
+    const searchBtn = el('button', '', '검색');
+    searchBtn.type = 'submit';
+    searchForm.append(searchInput, searchBtn);
+
+    const msgEl = el('p', 'message', '캐릭터명을 입력해 원정대 목록을 불러온 뒤 대표 캐릭터를 선택하세요.');
+    const resultsEl = el('div', 'reg-roster-results');
+
+    const selectedBox = el('form', 'login-form');
+    selectedBox.hidden = true;
+    selectedBox.style.marginTop = '12px';
+    selectedBox.style.paddingTop = '12px';
+    selectedBox.style.borderTop = '1px solid var(--border)';
+
+    const pickedLabelWrap = el('label');
+    pickedLabelWrap.appendChild(el('span', '', '선택된 대표 캐릭터'));
+    const pickedDisplay = el('div', 'reg-roster-display selected');
+    pickedLabelWrap.appendChild(pickedDisplay);
+
+    const aliasWrap = el('label');
+    aliasWrap.appendChild(el('span', '', '표시할 이름 (예: 부계정, 2계정)'));
+    const aliasInput = el('input');
+    aliasInput.type = 'text';
+    aliasInput.maxLength = 20;
+    aliasInput.placeholder = '부계정';
+    aliasInput.value = '부계정';
+    aliasWrap.appendChild(aliasInput);
+
+    const errEl = el('p', 'login-error');
+    const submitBtn = el('button', 'btn-primary auth-submit-btn', '부계정 등록');
+    submitBtn.type = 'submit';
+
+    selectedBox.append(pickedLabelWrap, aliasWrap, errEl, submitBtn);
+    card.append(head, searchForm, msgEl, resultsEl, selectedBox);
+    backdrop.appendChild(card);
+    document.body.appendChild(backdrop);
+
+    let pickedChar = '';
+    let onSuccess = null;
+
+    function closeModal() {
+      backdrop.hidden = true;
+    }
+
+    closeBtn.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !backdrop.hidden) closeModal();
+    });
+
+    function selectCharacter(charName, totalCount, ilvl, clsName) {
+      pickedChar = charName;
+      pickedDisplay.textContent = `${charName} (${clsName} · Lv.${ilvl} / 총 ${totalCount}명)`;
+      errEl.textContent = '';
+      selectedBox.hidden = false;
+      setTimeout(() => aliasInput.focus(), 30);
+    }
+
+    searchForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = searchInput.value.trim();
+      if (!q) return;
+      resultsEl.innerHTML = '';
+      selectedBox.hidden = true;
+      pickedChar = '';
+      errEl.textContent = '';
+      msgEl.textContent = `'${q}' 원정대 검색 중...`;
+      searchBtn.disabled = true;
+      try {
+        const res = await fetch('/api/roster/' + encodeURIComponent(q));
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data.siblings) || !data.siblings.length) {
+          msgEl.textContent = data.error || '원정대 정보를 찾을 수 없습니다.';
+          return;
+        }
+        const siblings = [...data.siblings].sort((a, b) => parseIlvl(b.ItemAvgLevel) - parseIlvl(a.ItemAvgLevel));
+        msgEl.textContent = `총 ${siblings.length}명 검색됨 — 대표 캐릭터로 사용할 항목을 클릭하세요.`;
+
+        const top = siblings[0];
+        const topBtn = el(
+          'button',
+          'btn-primary reg-pick-top-btn',
+          `최고 레벨로 바로 선택: ${top.CharacterName} (${top.CharacterClassName} · Lv.${top.ItemAvgLevel})`
+        );
+        topBtn.type = 'button';
+        topBtn.addEventListener('click', () =>
+          selectCharacter(top.CharacterName, siblings.length, top.ItemAvgLevel, top.CharacterClassName)
+        );
+        resultsEl.appendChild(topBtn);
+
+        const list = el('div', 'reg-roster-list');
+        for (const c of siblings) {
+          const row = el('button', 'reg-roster-item');
+          row.type = 'button';
+
+          const left = el('div', 'reg-roster-item-left');
+          left.append(el('strong', '', c.CharacterName), el('span', 'muted', `${c.CharacterClassName} · ${c.ServerName}`));
+
+          const right = el('span', 'badge gold', `Lv.${c.ItemAvgLevel}`);
+          row.append(left, right);
+          row.addEventListener('click', () =>
+            selectCharacter(c.CharacterName, siblings.length, c.ItemAvgLevel, c.CharacterClassName)
+          );
+          list.appendChild(row);
+        }
+        resultsEl.appendChild(list);
+      } catch (err) {
+        msgEl.textContent = '검색 오류: ' + err.message;
+      } finally {
+        searchBtn.disabled = false;
+      }
+    });
+
+    selectedBox.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!pickedChar) {
+        errEl.textContent = '먼저 검색 결과에서 대표 캐릭터를 선택하세요.';
+        return;
+      }
+      const label = aliasInput.value.trim() || '부계정';
+      errEl.textContent = '';
+      submitBtn.disabled = true;
+      submitBtn.textContent = '원정대 연동 중...';
+      try {
+        const res = await fetch('/api/user-prefs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ action: 'add_sub', character_name: pickedChar, label }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.error || '부계정 등록 실패';
+          return;
+        }
+        window.userPrefs.subAccounts = data.subAccounts || [];
+        activeAccountChar = pickedChar;
+        if (typeof loadPartyData === 'function') loadPartyData();
+        closeModal();
+        if (typeof onSuccess === 'function') onSuccess();
+      } catch (err) {
+        errEl.textContent = `오류: ${err.message}`;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '부계정 등록';
+      }
+    });
+
+    subModalEls = {
+      open(cb) {
+        onSuccess = cb;
+        searchInput.value = '';
+        resultsEl.innerHTML = '';
+        selectedBox.hidden = true;
+        pickedChar = '';
+        aliasInput.value = '부계정';
+        errEl.textContent = '';
+        msgEl.textContent = '캐릭터명을 입력해 원정대 목록을 불러온 뒤 대표 캐릭터를 선택하세요.';
+        backdrop.hidden = false;
+        setTimeout(() => searchInput.focus(), 50);
+      },
+    };
+    return subModalEls;
+  }
+
   function renderAccountBar(mountEl, currentMode) {
     const user = window.authState?.user;
     if (!mountEl || !user) return;
@@ -116,35 +306,11 @@
 
     const addBtn = el('button', 'btn-secondary account-add-btn', '+ 부계정 등록');
     addBtn.type = 'button';
-    addBtn.addEventListener('click', async () => {
-      const charName = prompt('추가할 부계정(2번째 로아 계정)의 아무 캐릭터명을 입력하세요:');
-      if (!charName || !charName.trim()) return;
-      const label = prompt('표시할 이름 (예: 부계정, 2계정):', '부계정') || '부계정';
-      addBtn.disabled = true;
-      addBtn.textContent = '연동 중...';
-      try {
-        const res = await fetch('/api/user-prefs', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'same-origin',
-          body: JSON.stringify({ action: 'add_sub', character_name: charName.trim(), label: label.trim() }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          alert(data.error || '부계정 등록 실패');
-          return;
-        }
-        window.userPrefs.subAccounts = data.subAccounts || [];
-        activeAccountChar = charName.trim();
-        if (typeof loadPartyData === 'function') loadPartyData();
+    addBtn.addEventListener('click', () => {
+      ensureSubAccountModal().open(() => {
         if (currentMode === 'dps') renderDps();
         else renderProfile();
-      } catch (err) {
-        alert(`오류: ${err.message}`);
-      } finally {
-        addBtn.disabled = false;
-        addBtn.textContent = '+ 부계정 등록';
-      }
+      });
     });
 
     bar.append(pills, addBtn);
