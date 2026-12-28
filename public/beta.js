@@ -45,6 +45,13 @@
       img.style.width = `${size}px`;
       img.style.height = `${size}px`;
       wrap.appendChild(img);
+    } else if (className) {
+      const fallback = bEl('span', 'beta-class-fallback', String(className).trim().slice(0, 1));
+      fallback.style.width = `${size}px`;
+      fallback.style.height = `${size}px`;
+      fallback.style.fontSize = `${Math.max(10, Math.round(size * 0.58))}px`;
+      fallback.setAttribute('aria-hidden', 'true');
+      wrap.appendChild(fallback);
     }
     wrap.appendChild(document.createTextNode(className || '-'));
     return wrap;
@@ -96,12 +103,297 @@
   const profileMount = document.getElementById('profile-roster-mount');
   const dpsMount = document.getElementById('dps-mount');
   const rosterBetaMount = document.getElementById('roster-beta-mount');
+  const betaInlineMsg = document.getElementById('beta-inline-msg');
+  const betaRosterBand = document.getElementById('beta-roster-band');
+  const betaCollectiblesDrawer = document.getElementById('beta-collectibles-drawer');
+  const betaCharDeck = document.getElementById('beta-char-deck');
+  const betaDeckDrawer = document.getElementById('beta-deck-drawer');
+  const betaStage = document.getElementById('beta-stage');
+  const betaPrevBtn = document.getElementById('beta-prev-char');
+  const betaNextBtn = document.getElementById('beta-next-char');
+
   let currentLoadedChar = '';
+  let currentRosterKey = '';
+  let currentSiblings = [];
+  let currentDeckChars = [];
+  let loadReqSeq = 0;
+  let collectiblesOpen = false;
+  let deckDrawerOpen = false;
+
+  const SHARED_BETA_NODES = [
+    betaInlineMsg,
+    betaRosterBand,
+    betaCollectiblesDrawer,
+    betaCharDeck,
+    betaDeckDrawer,
+    betaSubtabs,
+    betaStage,
+  ];
 
   function mountBetaInto(targetMount) {
-    if (!targetMount || !betaSubtabs || !betaContent) return;
-    if (betaSubtabs.parentElement !== targetMount) targetMount.appendChild(betaSubtabs);
-    if (betaContent.parentElement !== targetMount) targetMount.appendChild(betaContent);
+    if (!targetMount) return;
+    for (const node of SHARED_BETA_NODES) {
+      if (node && node.parentElement !== targetMount) {
+        targetMount.appendChild(node);
+      }
+    }
+  }
+
+  function showBetaStatus(text, isError = false) {
+    if (betaMsg) betaMsg.textContent = text || '';
+    if (!betaInlineMsg) return;
+    if (!text) {
+      betaInlineMsg.hidden = true;
+      betaInlineMsg.textContent = '';
+      betaInlineMsg.classList.remove('is-error');
+      return;
+    }
+    betaInlineMsg.textContent = text;
+    betaInlineMsg.classList.toggle('is-error', Boolean(isError));
+    betaInlineMsg.hidden = !isError && betaStage?.parentElement === rosterBetaMount;
+  }
+
+  function computeRosterKey(siblings) {
+    if (!Array.isArray(siblings) || !siblings.length) return '';
+    return siblings
+      .map((c) => c.CharacterName || '')
+      .filter(Boolean)
+      .sort()
+      .join('|');
+  }
+
+  function getDeckVisibleList(siblings, selectedName) {
+    if (!Array.isArray(siblings) || !siblings.length) return { visible: [], folded: [] };
+    const over1700 = siblings.filter((c) => parseNum(c.ItemAvgLevel) >= 1700);
+    const base = over1700.length ? [...over1700] : siblings.slice(0, 6);
+    const baseSet = new Set(base.map((c) => c.CharacterName));
+    // 접힌 캐릭터를 선택하면 그 캐릭터도 덱에 표시
+    if (selectedName && !baseSet.has(selectedName)) {
+      const picked = siblings.find((c) => c.CharacterName === selectedName);
+      if (picked) {
+        base.push(picked);
+        baseSet.add(picked.CharacterName);
+      }
+    }
+    const folded = siblings.filter((c) => !baseSet.has(c.CharacterName));
+    return { visible: base, folded };
+  }
+
+  function renderCollectiblesDrawer(collectibles) {
+    if (!betaCollectiblesDrawer) return;
+    betaCollectiblesDrawer.innerHTML = '';
+    if (!Array.isArray(collectibles) || !collectibles.length) {
+      betaCollectiblesDrawer.appendChild(bEl('div', 'message', '수집형 포인트 정보가 없습니다.'));
+      return;
+    }
+    betaCollectiblesDrawer.appendChild(bEl('h3', 'card-title', `수집형 포인트 (${collectibles.length}종)`));
+    const grid = bEl('div', 'grid-3');
+    for (const col of collectibles) {
+      const pct = col.MaxPoint ? Math.round((col.Point / col.MaxPoint) * 1000) / 10 : 0;
+      const box = bEl('div', 'item-card');
+      if (col.Icon) {
+        const iconBox = bEl('div', 'collectible-icon');
+        const img = document.createElement('img');
+        img.src = col.Icon;
+        img.alt = col.Type || '';
+        iconBox.appendChild(img);
+        box.appendChild(iconBox);
+      }
+      const body = bEl('div', 'item-body');
+      body.appendChild(bEl('div', 'item-name', col.Type));
+      body.appendChild(bEl('div', 'item-sub', `${col.Point} / ${col.MaxPoint} (${pct}%)`));
+      box.appendChild(body);
+      grid.appendChild(box);
+    }
+    betaCollectiblesDrawer.appendChild(grid);
+  }
+
+  function renderRosterBand(profile, collectibles) {
+    if (!betaRosterBand) return;
+    betaRosterBand.innerHTML = '';
+    const expLvl = profile?.ExpeditionLevel;
+    const townText = profile?.TownName
+      ? `${profile.TownName}${profile.TownLevel ? ` Lv.${profile.TownLevel}` : ''}`
+      : '';
+    const colCount = Array.isArray(collectibles) ? collectibles.length : 0;
+
+    if (!expLvl && !townText && !colCount) {
+      betaRosterBand.hidden = true;
+      if (betaCollectiblesDrawer) betaCollectiblesDrawer.hidden = true;
+      return;
+    }
+
+    const label = bEl('span', 'beta-band-label', '원정대 공유');
+    betaRosterBand.appendChild(label);
+
+    const items = bEl('div', 'beta-band-items');
+    if (expLvl) items.appendChild(bEl('span', 'beta-band-item', `원정대 Lv.${expLvl}`));
+    if (townText) items.appendChild(bEl('span', 'beta-band-item', `영지 ${townText}`));
+    if (colCount > 0) {
+      const colBtn = bEl(
+        'button',
+        'beta-band-toggle',
+        `수집형 ${colCount}종 ${collectiblesOpen ? '▾' : '▸'}`
+      );
+      colBtn.type = 'button';
+      colBtn.setAttribute('aria-expanded', String(collectiblesOpen));
+      colBtn.addEventListener('click', () => {
+        collectiblesOpen = !collectiblesOpen;
+        colBtn.textContent = `수집형 ${colCount}종 ${collectiblesOpen ? '▾' : '▸'}`;
+        colBtn.setAttribute('aria-expanded', String(collectiblesOpen));
+        if (betaCollectiblesDrawer) betaCollectiblesDrawer.hidden = !collectiblesOpen;
+      });
+      items.appendChild(colBtn);
+    }
+    betaRosterBand.appendChild(items);
+    betaRosterBand.hidden = false;
+    renderCollectiblesDrawer(collectibles);
+    if (betaCollectiblesDrawer) betaCollectiblesDrawer.hidden = !collectiblesOpen;
+  }
+
+  function renderDeckDrawer(siblings, selectedName) {
+    if (!betaDeckDrawer) return;
+    betaDeckDrawer.innerHTML = '';
+    betaDeckDrawer.appendChild(bEl('h3', 'card-title', `전체 원정대 (${siblings.length}명) · 클릭 시 전환`));
+    const rGrid = bEl('div', 'roster-grid');
+    for (const c of siblings) {
+      const isCurrent = c.CharacterName === selectedName;
+      const btn = bEl('button', `char-card beta-deck-drawer-btn ${isCurrent ? 'selected' : ''}`);
+      btn.type = 'button';
+      if (isCurrent) btn.setAttribute('aria-current', 'true');
+      const top = bEl('div', 'char-card-top');
+      top.appendChild(bEl('div', 'char-name', `${isCurrent ? '★ ' : ''}${c.CharacterName}`));
+      top.appendChild(bEl('div', 'char-ilvl', c.ItemAvgLevel));
+      btn.appendChild(top);
+      const metaRow = bEl('div', 'char-meta');
+      metaRow.appendChild(makeClassBadge(c.CharacterClassName, 16));
+      metaRow.appendChild(bEl('span', '', `${c.ServerName} · Lv.${c.CharacterLevel}`));
+      btn.appendChild(metaRow);
+      btn.addEventListener('click', () => {
+        deckDrawerOpen = false;
+        betaDeckDrawer.hidden = true;
+        loadBetaRoster(c.CharacterName);
+      });
+      rGrid.appendChild(btn);
+    }
+    betaDeckDrawer.appendChild(rGrid);
+  }
+
+  function updateArrowButtons() {
+    const show = currentDeckChars.length > 1;
+    if (betaPrevBtn) betaPrevBtn.hidden = !show;
+    if (betaNextBtn) betaNextBtn.hidden = !show;
+  }
+
+  function renderCharDeck(siblings, selectedName) {
+    if (!betaCharDeck) return;
+    betaCharDeck.innerHTML = '';
+    if (!Array.isArray(siblings) || siblings.length <= 1) {
+      currentDeckChars = siblings || [];
+      betaCharDeck.hidden = true;
+      if (betaDeckDrawer) betaDeckDrawer.hidden = true;
+      updateArrowButtons();
+      return;
+    }
+
+    const { visible, folded } = getDeckVisibleList(siblings, selectedName);
+    currentDeckChars = visible;
+
+    const strip = bEl('div', 'beta-deck-strip');
+    for (const c of visible) {
+      const isCurrent = c.CharacterName === selectedName;
+      const chip = bEl('button', `beta-deck-chip ${isCurrent ? 'active' : ''}`);
+      chip.type = 'button';
+      if (isCurrent) chip.setAttribute('aria-current', 'true');
+      chip.appendChild(makeClassBadge(c.CharacterClassName, 18));
+      const nm = bEl('span', 'beta-deck-name', c.CharacterName);
+      const ilvl = bEl('span', 'beta-deck-ilvl', String(c.ItemAvgLevel || '').replace(/\.00$/, ''));
+      chip.append(nm, ilvl);
+      chip.addEventListener('click', () => {
+        if (c.CharacterName !== currentLoadedChar) {
+          loadBetaRoster(c.CharacterName);
+        }
+      });
+      strip.appendChild(chip);
+    }
+
+    if (folded.length > 0) {
+      const moreBtn = bEl('button', `beta-deck-more ${deckDrawerOpen ? 'open' : ''}`, `+${folded.length}`);
+      moreBtn.type = 'button';
+      moreBtn.title = `접힌 캐릭터 ${folded.length}명 펼치기`;
+      moreBtn.setAttribute('aria-expanded', String(deckDrawerOpen));
+      moreBtn.addEventListener('click', () => {
+        deckDrawerOpen = !deckDrawerOpen;
+        moreBtn.classList.toggle('open', deckDrawerOpen);
+        moreBtn.setAttribute('aria-expanded', String(deckDrawerOpen));
+        renderDeckDrawer(siblings, currentLoadedChar);
+        if (betaDeckDrawer) betaDeckDrawer.hidden = !deckDrawerOpen;
+      });
+      strip.appendChild(moreBtn);
+    }
+
+    betaCharDeck.appendChild(strip);
+    betaCharDeck.hidden = false;
+    renderDeckDrawer(siblings, selectedName);
+    if (betaDeckDrawer) betaDeckDrawer.hidden = !deckDrawerOpen;
+    updateArrowButtons();
+  }
+
+  function stepCharacter(delta) {
+    if (currentDeckChars.length <= 1) return;
+    const idx = currentDeckChars.findIndex((c) => c.CharacterName === currentLoadedChar);
+    const baseIdx = idx === -1 ? 0 : idx;
+    const nextIdx = (baseIdx + delta + currentDeckChars.length) % currentDeckChars.length;
+    const nextChar = currentDeckChars[nextIdx]?.CharacterName;
+    if (nextChar && nextChar !== currentLoadedChar) {
+      loadBetaRoster(nextChar);
+    }
+  }
+
+  betaPrevBtn?.addEventListener('click', () => stepCharacter(-1));
+  betaNextBtn?.addEventListener('click', () => stepCharacter(1));
+
+  // 모바일 좌우 스와이프 전환 (가로 스크롤 영역 내부 스와이프는 무시)
+  if (betaStage) {
+    let swipeStartX = 0;
+    let swipeStartY = 0;
+    let swipeIgnored = false;
+    const isInsideHorizScroll = (el) => {
+      let cur = el;
+      while (cur && cur !== betaStage) {
+        if (cur.scrollWidth > cur.clientWidth + 4) {
+          const ov = getComputedStyle(cur).overflowX;
+          if (ov === 'auto' || ov === 'scroll') return true;
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    };
+    betaStage.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length !== 1 || currentDeckChars.length <= 1) {
+          swipeIgnored = true;
+          return;
+        }
+        swipeIgnored = isInsideHorizScroll(e.target);
+        swipeStartX = e.touches[0].clientX;
+        swipeStartY = e.touches[0].clientY;
+      },
+      { passive: true }
+    );
+    betaStage.addEventListener(
+      'touchend',
+      (e) => {
+        if (swipeIgnored || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - swipeStartX;
+        const dy = e.changedTouches[0].clientY - swipeStartY;
+        if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          stepCharacter(dx < 0 ? 1 : -1);
+        }
+      },
+      { passive: true }
+    );
   }
 
   function applyBetaSubtabs() {
@@ -177,53 +469,61 @@
   async function loadBetaRoster(name) {
     const target = String(name || '').trim();
     if (!target || !betaContent) return;
-    currentLoadedChar = target;
-    betaInput.value = target;
-    betaMsg.textContent = `${target} 전체 API 데이터 조회 중...`;
-    betaContent.innerHTML = '';
-    if (betaContent.parentElement === rosterBetaMount) renderQuickChips();
+    const reqId = ++loadReqSeq;
+    const hasPrevious = betaContent.children.length > 0;
+
+    if (betaInput) betaInput.value = target;
+    if (hasPrevious) {
+      betaContent.classList.add('is-loading');
+      showBetaStatus(`${target} 불러오는 중...`, false);
+    } else {
+      showBetaStatus(`${target} 전체 API 데이터 조회 중...`, false);
+    }
+    if (betaStage?.parentElement === rosterBetaMount) renderQuickChips();
 
     try {
       const [rRes, aRes] = await Promise.all([
         fetch(`/api/roster/${encodeURIComponent(target)}`),
         fetch(`/api/armory/${encodeURIComponent(target)}`),
       ]);
+      // 빠르게 연속 클릭한 경우 늦게 도착한 이전 응답은 폐기
+      if (reqId !== loadReqSeq) return;
+
+      if (!rRes.ok || !aRes.ok) {
+        throw new Error(`API 오류 (${!rRes.ok ? rRes.status : aRes.status})`);
+      }
       const rJson = await rRes.json();
       const aJson = await aRes.json();
+      if (reqId !== loadReqSeq) return;
+
       const d = aJson.data || {};
       const meta = aJson.meta || {};
       const okParts = Object.entries(meta).filter(([, m]) => m.status === 'ok').map(([k]) => k);
-      betaMsg.textContent = `원정대 ${(rJson.siblings || []).length}명 · 응답된 API 섹션 ${okParts.length}개 (${okParts.join(', ')})`;
-
-      // 0) 원정대 (대표 캐릭 + 전체 원정대 캐릭터 선택 탭)
       const siblingsList = Array.isArray(rJson.siblings)
         ? [...rJson.siblings].sort((a, b) => parseNum(b.ItemAvgLevel) - parseNum(a.ItemAvgLevel))
         : [];
-      if (siblingsList.length) {
-        const rosterCard = bEl('section', 'card');
-        tagSection(rosterCard, 'roster', `원정대 (${siblingsList.length})`);
-        rosterCard.appendChild(bEl('h3', 'card-title', `원정대 캐릭터 (${siblingsList.length}명) · 클릭 시 해당 캐릭터 조회`));
-        const rGrid = bEl('div', 'roster-grid');
-        for (const c of siblingsList) {
-          const isCurrent = c.CharacterName === target;
-          const card = bEl('div', `char-card ${isCurrent ? 'selected' : ''}`);
-          const top = bEl('div', 'char-card-top');
-          top.appendChild(bEl('div', 'char-name', `${isCurrent ? '★ ' : ''}${c.CharacterName}`));
-          top.appendChild(bEl('div', 'char-ilvl', c.ItemAvgLevel));
-          card.appendChild(top);
-          const metaRow = bEl('div', 'char-meta');
-          metaRow.appendChild(makeClassBadge(c.CharacterClassName, 16));
-          metaRow.appendChild(bEl('span', '', `${c.ServerName} · Lv.${c.CharacterLevel}`));
-          card.appendChild(metaRow);
-          card.addEventListener('click', () => {
-            activeBetaSubtab = 'profile';
-            loadBetaRoster(c.CharacterName);
-          });
-          rGrid.appendChild(card);
-        }
-        rosterCard.appendChild(rGrid);
-        betaContent.appendChild(rosterCard);
+      const newRosterKey = computeRosterKey(siblingsList);
+      const sameRoster = Boolean(currentRosterKey && newRosterKey && currentRosterKey === newRosterKey);
+
+      if (!sameRoster) {
+        collectiblesOpen = false;
+        deckDrawerOpen = false;
+        currentRosterKey = newRosterKey;
+        renderRosterBand(d.profiles, d.collectibles);
       }
+
+      currentLoadedChar = target;
+      currentSiblings = siblingsList;
+      renderCharDeck(siblingsList, target);
+
+      // 새 데이터 준비 완료 후 한 번에 교체 (빈 화면 깜빡임 제거)
+      betaContent.innerHTML = '';
+      showBetaStatus(
+        betaStage?.parentElement === rosterBetaMount
+          ? `원정대 ${siblingsList.length}명 · 응답된 API 섹션 ${okParts.length}개 (${okParts.join(', ')})`
+          : '',
+        false
+      );
 
       // 1) 프로필
       if (d.profiles) {
@@ -259,14 +559,12 @@
         powerStrip.append(ilvlCard, cpCard);
         right.appendChild(powerStrip);
 
-        // 전투 레벨 ~ 스킬 포인트 등 부가 정보는 한 줄 컴팩트 칩으로 축소
+        // 캐릭터별 부가 정보만 표시 (원정대 레벨 · 영지는 상단 원정대 공유 띠로 이동)
         const metaChips = [
           p.CharacterLevel ? `전투 Lv.${p.CharacterLevel}` : null,
-          p.ExpeditionLevel ? `원정대 Lv.${p.ExpeditionLevel}` : null,
           p.TotalSkillPoint ? `스킬 ${p.UsingSkillPoint ?? 0}/${p.TotalSkillPoint}` : null,
           p.Title ? p.Title : null,
           p.GuildName ? `길드 ${p.GuildName}` : null,
-          p.TownName ? `영지 ${p.TownName}${p.TownLevel ? ` Lv.${p.TownLevel}` : ''}` : null,
         ].filter(Boolean);
         if (metaChips.length) {
           const compactRow = bEl('div', 'beta-compact-meta');
@@ -1462,19 +1760,73 @@
         };
         const statPts = { ...basePts };
 
-        const sel = document.createElement('select');
-        sel.className = 'control calc-select';
+        let selectedSkillName = defaultSkill?.Name || '';
+        const skillGrid = bEl('div', 'calc-skill-grid');
+        skillGrid.setAttribute('role', 'group');
+        skillGrid.setAttribute('aria-label', '분석할 스킬 선택');
+
+        const selectedSkillLabel = bEl('div', 'calc-selected-skill');
+        const formatSkillSummary = (sk) => {
+          if (!sk) return '-';
+          const parts = [`${skillTypeTag(sk.SkillType)}${sk.Name}`, `Lv.${sk.Level}`];
+          if (sk.DamageGem) parts.push(`피해 ${gemLvl(sk.DamageGem.Level)}`);
+          if (sk.HasteGem) parts.push(`가속 ${gemLvl(sk.HasteGem.Level)}`);
+          return parts.join(' · ');
+        };
+        selectedSkillLabel.textContent = formatSkillSummary(defaultSkill);
+
+        const skillBtns = [];
         for (const sk of skillCandidates) {
-          const opt = bEl(
-            'option',
-            '',
-            `${skillTypeTag(sk.SkillType)}${sk.Name} (Lv.${sk.Level}${sk.DamageGem ? ` · 피해 ${gemLvl(sk.DamageGem.Level)}` : ''}${sk.HasteGem ? ` · 가속 ${gemLvl(sk.HasteGem.Level)}` : ''})`
-          );
-          opt.value = sk.Name;
-          if (sk === defaultSkill) opt.selected = true;
-          sel.appendChild(opt);
+          const isSel = sk === defaultSkill;
+          const btn = bEl('button', `calc-skill-btn ${isSel ? 'active' : ''}`);
+          btn.type = 'button';
+          btn.dataset.skillName = sk.Name;
+          btn.setAttribute('aria-label', formatSkillSummary(sk));
+          btn.setAttribute('aria-pressed', String(isSel));
+
+          if (sk.Icon) {
+            const img = document.createElement('img');
+            img.src = sk.Icon;
+            img.alt = sk.Name;
+            img.loading = 'lazy';
+            btn.appendChild(img);
+          } else {
+            btn.appendChild(bEl('span', 'calc-skill-fallback', String(sk.Name || '?').slice(0, 2)));
+          }
+
+          if (sk.DamageGem) {
+            btn.appendChild(bEl('span', 'calc-skill-gem dmg', String(sk.DamageGem.Level || '').replace(/\D/g, '') || '피'));
+          } else if (sk.HasteGem) {
+            btn.appendChild(bEl('span', 'calc-skill-gem haste', String(sk.HasteGem.Level || '').replace(/\D/g, '') || '가'));
+          }
+
+          const tipLines = [
+            `레벨: Lv.${sk.Level}`,
+            ...(sk.DamageGem ? [`피해 보석: ${gemLvl(sk.DamageGem.Level)}`] : []),
+            ...(sk.HasteGem ? [`가속 보석: ${gemLvl(sk.HasteGem.Level)}`] : []),
+            ...((sk.Tripods || []).filter((t) => t.IsSelected).map((t) => `트포: ${t.Name}`)),
+          ];
+          btn.title = `${formatSkillSummary(sk)}${tipLines.length ? '\n' + tipLines.join('\n') : ''}`;
+          if (typeof bindTooltip === 'function') {
+            bindTooltip(btn, `${skillTypeTag(sk.SkillType)}${sk.Name}`, tipLines);
+          }
+
+          btn.addEventListener('click', () => {
+            selectedSkillName = sk.Name;
+            for (const b of skillBtns) {
+              const on = b === btn;
+              b.classList.toggle('active', on);
+              b.setAttribute('aria-pressed', String(on));
+            }
+            selectedSkillLabel.textContent = formatSkillSummary(sk);
+            renderCalc();
+          });
+
+          skillBtns.push(btn);
+          skillGrid.appendChild(btn);
         }
-        calcBox.appendChild(sel);
+        calcBox.appendChild(skillGrid);
+        calcBox.appendChild(selectedSkillLabel);
 
         // 치명 / 특화 / 기량 / 신속 파라미터 입력 바
         const statBar = bEl('div', 'calc-param-grid');
@@ -1737,7 +2089,7 @@
         calcBox.appendChild(manualBaseWrap);
 
         const renderCalc = () => {
-          const skill = skillCandidates.find((s) => s.Name === sel.value) || defaultSkill;
+          const skill = skillCandidates.find((s) => s.Name === selectedSkillName) || defaultSkill;
           const sup = supPresets[activeSupKey];
           const useFullStack = fullStackCb.checked;
           const useArk = arkCb.checked;
@@ -1984,7 +2336,6 @@
           });
           supRow.appendChild(btn);
         }
-        sel.addEventListener('change', renderCalc);
         fullStackCb.addEventListener('change', renderCalc);
         arkCb.addEventListener('change', renderCalc);
         identityCb.addEventListener('change', renderCalc);
@@ -2001,33 +2352,7 @@
         betaContent.appendChild(receiptCard);
       }
 
-      // 8) 수집형 포인트
-      if (Array.isArray(d.collectibles) && d.collectibles.length) {
-        const card = bEl('section', 'card');
-        tagSection(card, 'collectibles', '수집형');
-        card.appendChild(bEl('h3', 'card-title', `수집형 포인트 (${d.collectibles.length}종)`));
-        const grid = bEl('div', 'grid-3');
-        for (const col of d.collectibles) {
-          const pct = col.MaxPoint ? Math.round((col.Point / col.MaxPoint) * 1000) / 10 : 0;
-          const box = bEl('div', 'item-card');
-          if (col.Icon) {
-            const iconBox = bEl('div', 'collectible-icon');
-            const img = document.createElement('img');
-            img.src = col.Icon;
-            iconBox.appendChild(img);
-            box.appendChild(iconBox);
-          }
-          const body = bEl('div', 'item-body');
-          body.appendChild(bEl('div', 'item-name', col.Type));
-          body.appendChild(bEl('div', 'item-sub', `${col.Point} / ${col.MaxPoint} (${pct}%)`));
-          box.appendChild(body);
-          grid.appendChild(box);
-        }
-        card.appendChild(grid);
-        betaContent.appendChild(card);
-      }
-
-      // 9) 원본 응답 상태 요약
+      // 9) 원본 응답 상태 요약 (수집형 탭은 상단 원정대 공유 띠로 이동해 제거)
       const rawCard = bEl('section', 'card');
       tagSection(rawCard, 'apistatus', 'API 상태');
       rawCard.appendChild(bEl('h3', 'card-title', 'API 섹션별 상태'));
@@ -2041,9 +2366,13 @@
       rawCard.appendChild(sGrid);
       betaContent.appendChild(rawCard);
 
+      betaContent.classList.remove('is-loading');
       applyBetaSubtabs();
     } catch (err) {
-      betaMsg.textContent = `조회 오류: ${err.message}`;
+      if (reqId !== loadReqSeq) return;
+      betaContent.classList.remove('is-loading');
+      // 이전 캐릭터 화면 및 덱 선택은 그대로 유지하고 오류 문구만 표시
+      showBetaStatus(`조회 오류 (${target}): ${err.message}`, true);
     }
   }
 

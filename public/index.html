@@ -184,8 +184,17 @@
           <p id="beta-roster-msg" class="message"></p>
         </section>
         <div id="roster-beta-mount">
+          <div id="beta-inline-msg" class="beta-inline-msg" role="status" hidden></div>
+          <section id="beta-roster-band" class="beta-roster-band" hidden></section>
+          <div id="beta-collectibles-drawer" class="beta-band-drawer card" hidden></div>
+          <div id="beta-char-deck" class="beta-char-deck" role="group" aria-label="원정대 캐릭터 선택" hidden></div>
+          <div id="beta-deck-drawer" class="beta-deck-drawer card" hidden></div>
           <nav id="beta-subtabs" class="tabs" role="tablist" hidden></nav>
-          <div id="beta-roster-content"></div>
+          <div id="beta-stage" class="beta-stage">
+            <button id="beta-prev-char" class="beta-nav-arrow left" type="button" aria-label="이전 캐릭터" hidden>◁</button>
+            <div id="beta-roster-content"></div>
+            <button id="beta-next-char" class="beta-nav-arrow right" type="button" aria-label="다음 캐릭터" hidden>▷</button>
+          </div>
         </div>
       </section>
 

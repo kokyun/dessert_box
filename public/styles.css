@@ -3023,3 +3023,279 @@ body.auth-page-body {
   padding: 8px 10px;
   font-size: 13px;
 }
+
+/* ==================== 원정대 공유 띠 + 캐릭터 덱 + 전환 스테이지 ==================== */
+.beta-class-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(245, 197, 107, 0.18);
+  border: 1px solid rgba(245, 197, 107, 0.45);
+  color: var(--gold, #f5c56b);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.beta-inline-msg {
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.beta-inline-msg.is-error {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #fecaca;
+}
+
+.beta-roster-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(245, 197, 107, 0.16), rgba(245, 197, 107, 0.06));
+  border: 1px solid rgba(245, 197, 107, 0.42);
+}
+.beta-band-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #16181f;
+  background: var(--gold, #f5c56b);
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.beta-band-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 13px;
+  color: var(--text);
+}
+.beta-band-item {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.beta-band-toggle {
+  appearance: none;
+  border: 1px solid rgba(245, 197, 107, 0.5);
+  background: rgba(245, 197, 107, 0.12);
+  color: var(--gold, #f5c56b);
+  font-weight: 700;
+  font-size: 12.5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.beta-band-toggle:hover {
+  background: rgba(245, 197, 107, 0.24);
+}
+.beta-band-drawer,
+.beta-deck-drawer {
+  margin-bottom: 10px;
+}
+
+.beta-char-deck {
+  margin-bottom: 12px;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+}
+.beta-deck-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: max-content;
+  min-width: 100%;
+}
+.beta-deck-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card, rgba(22, 27, 40, 0.9));
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.beta-deck-chip:hover {
+  border-color: rgba(245, 197, 107, 0.5);
+}
+.beta-deck-chip.active {
+  border-color: var(--gold, #f5c56b);
+  background: rgba(245, 197, 107, 0.14);
+  box-shadow: 0 0 0 1px rgba(245, 197, 107, 0.25);
+}
+.beta-deck-name {
+  font-weight: 700;
+}
+.beta-deck-ilvl {
+  color: var(--gold, #f5c56b);
+  font-weight: 700;
+  font-size: 12px;
+}
+.beta-deck-more {
+  appearance: none;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px dashed rgba(245, 197, 107, 0.45);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--gold, #f5c56b);
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.beta-deck-more.open {
+  background: rgba(245, 197, 107, 0.16);
+  border-style: solid;
+}
+.beta-deck-drawer-btn {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.beta-stage {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.beta-stage > #beta-roster-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  transition: opacity 0.15s ease;
+}
+.beta-stage > #beta-roster-content.is-loading {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.beta-nav-arrow {
+  appearance: none;
+  flex: 0 0 34px;
+  align-self: flex-start;
+  margin-top: 12px;
+  height: 72px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card, rgba(22, 27, 40, 0.85));
+  color: var(--gold, #f5c56b);
+  font-size: 16px;
+  cursor: pointer;
+}
+.beta-nav-arrow:hover {
+  border-color: var(--gold, #f5c56b);
+  background: rgba(245, 197, 107, 0.12);
+}
+
+@media (max-width: 680px) {
+  .beta-stage {
+    gap: 4px;
+  }
+  .beta-nav-arrow {
+    flex: 0 0 26px;
+    height: 54px;
+    font-size: 13px;
+  }
+  .beta-roster-band {
+    padding: 9px 11px;
+  }
+  .beta-band-items {
+    font-size: 12px;
+    gap: 6px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beta-stage > #beta-roster-content {
+    transition: none;
+  }
+}
+
+/* ==================== 스킬 예상 분석기: 스킬 아이콘 그리드 ==================== */
+.calc-skill-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.calc-skill-btn {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  background: #0d1118;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.12s ease, transform 0.1s ease, box-shadow 0.12s ease;
+}
+.calc-skill-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.calc-skill-btn:hover {
+  border-color: rgba(245, 197, 107, 0.65);
+  transform: translateY(-1px);
+}
+.calc-skill-btn.active {
+  border-color: var(--gold, #f5c56b);
+  box-shadow: 0 0 0 2px rgba(245, 197, 107, 0.28);
+}
+.calc-skill-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold, #f5c56b);
+}
+.calc-skill-gem {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  min-width: 16px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+  color: #fff;
+}
+.calc-skill-gem.dmg {
+  background: rgba(239, 68, 68, 0.9);
+}
+.calc-skill-gem.haste {
+  background: rgba(56, 189, 248, 0.9);
+}
+.calc-selected-skill {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gold, #f5c56b);
+  margin-bottom: 8px;
+}
