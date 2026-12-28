@@ -12,6 +12,10 @@ export async function onRequestGet({ env, request }) {
     isAdminRequest(request, env).catch(() => false),
   ]);
 
+  if (!user && !isAdmin) {
+    return Response.json({ error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+
   // 관리자가 조회 시 '접수' 상태의 글은 자동으로 '검토중'으로 전환
   if (isAdmin) {
     try {
@@ -21,11 +25,18 @@ export async function onRequestGet({ env, request }) {
     } catch {}
   }
 
-  const res = await db
-    .prepare(
-      'SELECT id, title, content, author_name, author_user_id, status, admin_note, created_at, updated_at FROM suggestions ORDER BY id DESC LIMIT 200'
-    )
-    .all();
+  const res = isAdmin
+    ? await db
+        .prepare(
+          'SELECT id, title, content, author_name, author_user_id, status, admin_note, created_at, updated_at FROM suggestions ORDER BY id DESC LIMIT 200'
+        )
+        .all()
+    : await db
+        .prepare(
+          'SELECT id, title, content, author_name, author_user_id, status, admin_note, created_at, updated_at FROM suggestions WHERE author_user_id = ? ORDER BY id DESC LIMIT 200'
+        )
+        .bind(user.id)
+        .all();
 
   const items = (res.results || []).map((row) => ({
     ...row,
