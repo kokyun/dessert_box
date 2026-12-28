@@ -48,18 +48,9 @@
     </nav>
 
     <main class="container">
-      <!-- ==================== VIEW 0: 내 프로필 (HOME · 원정대 요약) ==================== -->
+      <!-- ==================== VIEW 0: 내 프로필 (내 원정대 전용 전투정보실) ==================== -->
       <section id="view-profile" class="view-section active">
-        <section class="card">
-          <div class="card-title">
-            <span>내 프로필 · 원정대 요약</span>
-            <div class="title-actions">
-              <button id="profile-sync-btn" class="btn-primary" type="button">↻ 내 원정대 최신화</button>
-            </div>
-          </div>
-          <p id="profile-msg" class="message">내 원정대 캐릭터와 이번주 진행 현황을 한눈에 확인합니다.</p>
-        </section>
-        <div id="profile-content"></div>
+        <div id="profile-roster-mount"></div>
       </section>
 
       <!-- ==================== VIEW 1: 이번주 레이드 / 파티매칭 ==================== -->
@@ -175,8 +166,10 @@
           <div id="beta-roster-quick" class="filter-pills" style="margin-top:10px;"></div>
           <p id="beta-roster-msg" class="message"></p>
         </section>
-        <nav id="beta-subtabs" class="tabs" role="tablist" hidden></nav>
-        <div id="beta-roster-content"></div>
+        <div id="roster-beta-mount">
+          <nav id="beta-subtabs" class="tabs" role="tablist" hidden></nav>
+          <div id="beta-roster-content"></div>
+        </div>
       </section>
 
       <!-- ==================== VIEW 5: 캐릭터별 상황 (전체 공개 + 검색) ==================== -->

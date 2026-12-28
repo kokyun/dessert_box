@@ -93,6 +93,16 @@
     return el;
   }
 
+  const profileMount = document.getElementById('profile-roster-mount');
+  const rosterBetaMount = document.getElementById('roster-beta-mount');
+  let currentLoadedChar = '';
+
+  function mountBetaInto(targetMount) {
+    if (!targetMount || !betaSubtabs || !betaContent) return;
+    if (betaSubtabs.parentElement !== targetMount) targetMount.appendChild(betaSubtabs);
+    if (betaContent.parentElement !== targetMount) targetMount.appendChild(betaContent);
+  }
+
   function applyBetaSubtabs() {
     if (!betaSubtabs || !betaContent) return;
     const sections = [...betaContent.querySelectorAll(':scope > [data-subtab]')];
@@ -166,10 +176,11 @@
   async function loadBetaRoster(name) {
     const target = String(name || '').trim();
     if (!target || !betaContent) return;
+    currentLoadedChar = target;
     betaInput.value = target;
     betaMsg.textContent = `${target} 전체 API 데이터 조회 중...`;
     betaContent.innerHTML = '';
-    renderQuickChips();
+    if (betaContent.parentElement === rosterBetaMount) renderQuickChips();
 
     try {
       const [rRes, aRes] = await Promise.all([
@@ -2214,7 +2225,19 @@
   }
 
   // 상단 내비 연동 및 외부 진입점 연결
+  window.loadProfileRoster = function (characterName) {
+    const target = String(characterName || '').trim();
+    if (!target || !profileMount) return;
+    mountBetaInto(profileMount);
+    if (currentLoadedChar === target && betaContent.children.length) {
+      applyBetaSubtabs();
+      return;
+    }
+    loadBetaRoster(target);
+  };
+
   window.openRosterView = function (characterName) {
+    mountBetaInto(rosterBetaMount);
     if (typeof window.switchView === 'function') window.switchView('roster-beta');
     else {
       document.querySelectorAll('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === 'roster-beta'));
@@ -2225,11 +2248,13 @@
   };
 
   document.getElementById('nav-roster-beta')?.addEventListener('click', () => {
+    mountBetaInto(rosterBetaMount);
     if (!betaLoadedOnce) {
       betaLoadedOnce = true;
       loadBetaRoster(betaInput.value || '실험용거너쥐');
     } else {
       renderQuickChips();
+      applyBetaSubtabs();
     }
   });
   document.getElementById('nav-raid-beta')?.addEventListener('click', renderBetaRaid);
