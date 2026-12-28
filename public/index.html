@@ -40,6 +40,13 @@
               <button id="nav-roster-beta" class="nav-link" data-view="roster-beta" role="tab">원정대 조회</button>
             </div>
           </div>
+
+          <div class="nav-group" data-group="play">
+            <button type="button" class="nav-group-btn">놀이터 ▾</button>
+            <div class="nav-dropdown" role="menu">
+              <button id="nav-guides" class="nav-link" data-view="guides" role="tab">공략 유튜브</button>
+            </div>
+          </div>
         </div>
 
         <div class="topbar-right">
@@ -152,6 +159,20 @@
           <p id="todo-msg" class="message">일일 숙제는 매일 오전 06:00 KST에 초기화되며, 배정된 이번주 레이드 클리어 체크와 연동됩니다.</p>
         </section>
         <div id="todo-content"></div>
+      </section>
+
+      <!-- ==================== VIEW: 놀이터 > 공략 유튜브 ==================== -->
+      <section id="view-guides" class="view-section">
+        <section class="card">
+          <div class="card-title">
+            <span>놀이터 · 공략 유튜브</span>
+            <div class="title-actions">
+              <button id="guides-sync-btn" class="btn-primary" type="button" hidden>↻ 지금 공략 영상 수집</button>
+            </div>
+          </div>
+          <p id="guides-status" class="message">매일 아침 04:00 KST 기준, 조회수 5,000 이상 최신 로스트아크 공략 영상을 자동 수집하고 AI로 정리합니다.</p>
+        </section>
+        <div id="guides-content"></div>
       </section>
 
       <!-- ==================== VIEW 3: 업데이트 내용 (AI 밸런스 게시판) ==================== -->
@@ -407,5 +428,6 @@
     <script src="/beta.js"></script>
     <script src="/todo.js"></script>
     <script src="/profile.js"></script>
+    <script src="/guides.js"></script>
   </body>
 </html>

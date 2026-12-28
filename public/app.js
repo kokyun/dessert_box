@@ -1024,6 +1024,7 @@ const VIEW_ROUTES = {
   party: '/parties',
   'raid-beta': '/characters',
   'roster-beta': '/roster',
+  guides: '/guides',
 };
 
 const ROUTE_TO_VIEW = Object.fromEntries(
