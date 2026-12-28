@@ -162,6 +162,8 @@
 
     function clearAnimClasses() {
       card.classList.remove('anim-fly-out', 'anim-rise-in', 'anim-wind-in');
+      backCard1.classList.remove('anim-promote-to-front', 'anim-settle-back-1');
+      backCard2.classList.remove('anim-promote-to-1');
       // 리플로우 트리거
       void card.offsetWidth;
     }
@@ -176,20 +178,18 @@
 
       isAnimating = true;
       if (dir > 0) {
-        // 다음 사진: 현재 카드가 오른쪽 위로 날아가는 동안, 바로 아래 layer-1의 실제 다음 사진이 즉시 드러남
+        // 다음 사진: 앞장이 날아가는 동시에 layer-1 -> 앞장, layer-2 -> layer-1 위치로 자연스럽게 전진
         clearAnimClasses();
         card.classList.add('anim-fly-out');
+        backCard1.classList.add('anim-promote-to-front');
+        backCard2.classList.add('anim-promote-to-1');
         setTimeout(() => {
           applyPhoto(idx);
           clearAnimClasses();
-          card.classList.add('anim-rise-in');
-          setTimeout(() => {
-            clearAnimClasses();
-            isAnimating = false;
-          }, 260);
-        }, 280);
+          isAnimating = false;
+        }, 360);
       } else {
-        // 이전 사진: 현재 사진을 layer-1에 유지한 채, 이전 사진이 바람에 실려 위에서 내려앉아 겹쳐짐
+        // 이전 사진: 현재 사진을 layer-1로 부드럽게 밀어내며, 이전 사진이 바람에 실려 위에서 내려앉음
         const prevUrl = photos[activeIndex]?.url;
         if (prevUrl && photos.length >= 2) {
           backImg1.src = prevUrl;
@@ -197,6 +197,7 @@
         applyPhoto(idx, true);
         clearAnimClasses();
         card.classList.add('anim-wind-in');
+        backCard1.classList.add('anim-settle-back-1');
         setTimeout(() => {
           clearAnimClasses();
           syncStackLayers();
