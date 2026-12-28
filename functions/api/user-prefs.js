@@ -1,5 +1,5 @@
 import { getCurrentUser } from '../../lib/auth.js';
-import { requireDb, upsertMemberRoster } from '../../lib/store.js';
+import { requireDb, upsertCharactersIntoMember, upsertMemberRoster } from '../../lib/store.js';
 import { parseItemLevel } from '../../lib/week.js';
 
 const LOSTARK_API_BASE = 'https://developer-lostark.game.onstove.com';
@@ -98,12 +98,22 @@ export async function onRequestPost({ env, request }) {
         return Response.json({ error: '원정대 목록이 비어 있습니다.' }, { status: 404 });
       }
       await enrichCombatPower(siblings, env.LOSTARK_API_KEY);
-      const member = await upsertMemberRoster(db, {
-        nickname: `${user.member_nickname || user.username}_${label}`,
-        mainCharacterName: charName,
-        siblings,
-      });
-      memberId = member?.id || null;
+      if (user.member_id) {
+        // 부계정 캐릭터를 본계정 원정대(member_id)에 그대로 병합해 한 원정대로 취급
+        await upsertCharactersIntoMember(db, {
+          memberId: user.member_id,
+          memberNickname: user.member_nickname || user.username,
+          siblings,
+        });
+        memberId = user.member_id;
+      } else {
+        const member = await upsertMemberRoster(db, {
+          nickname: user.member_nickname || user.username,
+          mainCharacterName: charName,
+          siblings,
+        });
+        memberId = member?.id || null;
+      }
     }
 
     await db

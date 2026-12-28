@@ -295,6 +295,7 @@
         hideBtn.addEventListener('click', async (e) => {
           e.stopPropagation();
           await window.toggleHiddenCharacter(c.CharacterName, !isHidden);
+          if (typeof loadPartyData === 'function') loadPartyData();
           renderCharDeck(siblings, selectedName);
         });
         wrap.appendChild(hideBtn);
@@ -570,10 +571,12 @@
     viewport.appendChild(stage);
     wrap.append(leftBtn, viewport, rightBtn);
 
-    if (folded.length > 0) {
-      const moreBtn = bEl('button', `beta-deck-more ${deckDrawerOpen ? 'open' : ''}`, `+${folded.length}`);
+    const isMyView = betaStage?.parentElement === profileMount || betaStage?.parentElement === dpsMount;
+    if (folded.length > 0 || (isMyView && window.authState?.user)) {
+      const moreLabel = folded.length > 0 ? `+${folded.length}` : '관리';
+      const moreBtn = bEl('button', `beta-deck-more ${deckDrawerOpen ? 'open' : ''}`, moreLabel);
       moreBtn.type = 'button';
-      moreBtn.title = `접힌 캐릭터 ${folded.length}명 펼치기`;
+      moreBtn.title = folded.length > 0 ? `전체 ${siblings.length}명 펼치기 / 숨김 관리` : `전체 ${siblings.length}명 · 숨김 관리`;
       moreBtn.setAttribute('aria-expanded', String(deckDrawerOpen));
       moreBtn.addEventListener('click', () => {
         deckDrawerOpen = !deckDrawerOpen;

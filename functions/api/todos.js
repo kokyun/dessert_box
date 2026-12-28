@@ -90,19 +90,15 @@ export async function onRequestGet({ env, request }) {
   const weekKey = getLostArkWeekKey();
   const weekScopeKey = `WEEK:${weekKey}`;
 
-  const members = await listMembersWithCharacters(db);
+  const members = await listMembersWithCharacters(db, { excludeHidden: true });
   const member = members.find((m) => m.id === user.member_id) || null;
   const parties = await listPartiesByWeek(db, weekKey);
 
-  // 일일(dayKey) + 주간(WEEK:weekKey) 체크 상태 + 숨김(비활성화) 캐릭터 한 번에 로드
-  const [todoRes, hiddenRes] = await Promise.all([
-    db
-      .prepare('SELECT day_key, character_name, task_key, is_done FROM daily_todos WHERE user_id = ? AND day_key IN (?, ?)')
-      .bind(user.id, dayKey, weekScopeKey)
-      .all(),
-    db.prepare('SELECT character_name FROM user_hidden_chars WHERE user_id = ?').bind(user.id).all(),
-  ]);
-  const hiddenSet = new Set((hiddenRes.results || []).map((r) => r.character_name));
+  // 일일(dayKey) + 주간(WEEK:weekKey) 체크 상태 로드 (숨김·부계정 병합은 listMembersWithCharacters에서 반영됨)
+  const todoRes = await db
+    .prepare('SELECT day_key, character_name, task_key, is_done FROM daily_todos WHERE user_id = ? AND day_key IN (?, ?)')
+    .bind(user.id, dayKey, weekScopeKey)
+    .all();
 
   const doneMap = new Map();
   for (const r of todoRes.results || []) {
@@ -123,7 +119,7 @@ export async function onRequestGet({ env, request }) {
     is_done: Boolean(doneMap.get(`${weekScopeKey}::__ROSTER__::${t.key}`)),
   }));
 
-  const visibleMemberChars = (member?.characters || []).filter((c) => !hiddenSet.has(c.character_name));
+  const visibleMemberChars = member?.characters || [];
   const characters = visibleMemberChars.map((c, idx) => {
     const assignedRaids = [];
     for (const p of parties) {
