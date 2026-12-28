@@ -355,24 +355,73 @@
     const stage = bEl('div', 'beta-deck-center-track');
 
     let dragStartX = null;
+    let dragDx = 0;
     let movedDuringDrag = false;
+    let snapTimer = null;
+    const prefersReducedMotion = () =>
+      Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const isCompactNow = () => betaCharDeck.classList.contains('is-compact');
+    const getCardStepPx = () => (isCompactNow() ? 166 : 214);
+
     viewport.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
+      if (snapTimer) {
+        clearTimeout(snapTimer);
+        snapTimer = null;
+      }
       dragStartX = e.clientX;
+      dragDx = 0;
       movedDuringDrag = false;
+      stage.style.transition = 'none';
       viewport.classList.add('is-dragging');
+      try {
+        viewport.setPointerCapture(e.pointerId);
+      } catch {}
     });
     viewport.addEventListener('pointermove', (e) => {
       if (dragStartX === null) return;
-      if (Math.abs(e.clientX - dragStartX) > 10) movedDuringDrag = true;
+      dragDx = e.clientX - dragStartX;
+      if (Math.abs(dragDx) > 8) movedDuringDrag = true;
+      if (!prefersReducedMotion()) {
+        // 드래그 거리에 따라 트랙이 손/마우스를 실시간으로 따라옴
+        stage.style.transform = `translateX(${dragDx}px)`;
+      }
     });
     const endDrag = (e) => {
       if (dragStartX === null) return;
       const dx = (e.clientX ?? dragStartX) - dragStartX;
       dragStartX = null;
       viewport.classList.remove('is-dragging');
-      if (Math.abs(dx) >= 50) {
-        stepCharacter(dx < 0 ? 1 : -1);
+
+      const stepPx = getCardStepPx();
+      let delta = -Math.round(dx / stepPx);
+      // 짧은 플릭(45px 이상)도 1칸 이동으로 인식
+      if (delta === 0 && Math.abs(dx) >= 45) delta = dx < 0 ? 1 : -1;
+      // 한 번에 이동 가능한 범위 제한 (양옆 최대 2칸)
+      const maxStep = Math.max(1, Math.min(2, Math.floor(offsets.length / 2)));
+      delta = Math.max(-maxStep, Math.min(maxStep, delta));
+
+      if (prefersReducedMotion()) {
+        stage.style.transform = '';
+        if (delta !== 0) stepCharacter(delta);
+        return;
+      }
+
+      // 놓으면 가장 가까운 카드가 정중앙에 오도록 스냅 애니메이션
+      stage.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+      stage.style.transform = `translateX(${-delta * stepPx}px)`;
+
+      if (delta !== 0) {
+        snapTimer = setTimeout(() => {
+          snapTimer = null;
+          stepCharacter(delta);
+        }, 210);
+      } else {
+        snapTimer = setTimeout(() => {
+          snapTimer = null;
+          stage.style.transition = '';
+          stage.style.transform = '';
+        }, 220);
       }
     };
     viewport.addEventListener('pointerup', endDrag);
