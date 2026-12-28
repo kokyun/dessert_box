@@ -3602,3 +3602,13 @@ body.auth-page-body {
 .beta-deck-card.is-abs.is-center {
   margin: 0 !important;
 }
+
+.slot-info.slot-editable {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+}
+.slot-info.slot-editable:hover {
+  background: rgba(245, 197, 107, 0.12);
+}

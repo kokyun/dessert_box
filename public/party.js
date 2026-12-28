@@ -860,7 +860,17 @@ function renderPartiesList() {
         if (s) {
           const row = pEl('div', 'slot-row filled');
           row.appendChild(pEl('span', `role-tag ${s.role === '서포터' ? 'sup' : 'dps'}`, s.role === '서포터' ? '서폿' : '딜'));
-          const info = pEl('div', 'slot-info');
+          const info = pEl('div', 'slot-info slot-editable');
+          info.title = '클릭하여 캐릭터 변경';
+          info.setAttribute('role', 'button');
+          info.tabIndex = 0;
+          info.addEventListener('click', () => openSlotModal(party, t, s));
+          info.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openSlotModal(party, t, s);
+            }
+          });
           const topLine = pEl('div', 'slot-char-line');
           topLine.appendChild(pEl('span', 'slot-char', s.character_name));
           if (s.member_nickname) topLine.appendChild(makeRosterTag(s.member_nickname));
@@ -1369,14 +1379,18 @@ document.getElementById('member-search-form').addEventListener('submit', async (
 
 // ==================== 기존 파티 슬롯 추가 모달 (동일 규칙 적용) ====================
 const slotModal = document.getElementById('slot-modal');
-function openSlotModal(party, teamNo) {
+function openSlotModal(party, teamNo, replaceSlot = null) {
   partyState.activeSlotPartyId = party.id;
   partyState.activeSlotTeam = teamNo;
+  partyState.activeReplaceSlotId = replaceSlot ? replaceSlot.id : null;
+  partyState.activeReplaceSlotName = replaceSlot ? replaceSlot.character_name : '';
   const modalMeta = getRaidMeta(party.raid_name, party.difficulty);
   const cutSuffix = modalMeta?.diff
     ? ` (Lv.${modalMeta.diff.ilvl.toLocaleString('ko-KR')} · 최소 전투력 ${modalMeta.diff.cp.toLocaleString('ko-KR')})`
     : '';
-  document.getElementById('slot-modal-title').textContent = `${party.raid_name} (${party.difficulty}) · ${teamNo}파티 캐릭터 배치${cutSuffix}`;
+  document.getElementById('slot-modal-title').textContent = replaceSlot
+    ? `${party.raid_name} (${party.difficulty}) · ${teamNo}파티 캐릭터 변경 [${replaceSlot.character_name}]${cutSuffix}`
+    : `${party.raid_name} (${party.difficulty}) · ${teamNo}파티 캐릭터 배치${cutSuffix}`;
   document.getElementById('slot-team-select').value = String(teamNo);
   document.getElementById('slot-role-select').value = 'auto';
   document.getElementById('slot-filter-input').value = '';
@@ -1408,9 +1422,12 @@ function renderSlotPickerList() {
   const isCompanion = Number(activeParty.max_size) === 1;
   const otherParties = partyState.parties.filter((p) => p.id !== activeParty.id);
   const meta = getRaidMeta(activeParty.raid_name, activeParty.difficulty, isCompanion ? 'companion' : 'party');
+  const existingSlots = partyState.activeReplaceSlotId
+    ? (activeParty.slots || []).filter((sl) => sl.id !== partyState.activeReplaceSlotId)
+    : activeParty.slots || [];
   const evalRes = evaluateCandidates({
     allMembers: memberFilter ? partyState.members.filter((m) => m.nickname === memberFilter) : partyState.members,
-    existingSlots: activeParty.slots || [],
+    existingSlots,
     activeTeamNo: selectedTeam,
     meta,
     raidName: activeParty.raid_name,
@@ -1464,6 +1481,12 @@ function renderSlotPickerList() {
 
     btn.addEventListener('click', async () => {
       const selectedRole = document.getElementById('slot-role-select').value;
+      const replaceId = partyState.activeReplaceSlotId;
+      partyState.activeReplaceSlotId = null;
+      partyState.activeReplaceSlotName = '';
+      if (replaceId) {
+        await removeSlotFromParty(partyState.activeSlotPartyId, replaceId);
+      }
       await addSlotToParty(partyState.activeSlotPartyId, {
         team_no: selectedTeam,
         role: selectedRole === 'auto' ? c.role : selectedRole,
