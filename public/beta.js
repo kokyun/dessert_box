@@ -363,29 +363,41 @@
     const isCompactNow = () => betaCharDeck.classList.contains('is-compact');
     const getCardStepPx = () => (isCompactNow() ? 166 : 214);
 
-    // 각 카드와 캐러셀 정중앙 거리 기준으로 실시간 scale / opacity 보간
-    const updateCardDepth = (trackOffsetPx = 0, animate = false) => {
+    // 실제 화면 좌표(getBoundingClientRect) 기준으로 각 카드와 캐러셀 중앙 거리를 재서 실시간 scale / opacity 적용
+    const updateCardDepth = (animate = false) => {
       if (prefersReducedMotion()) return;
+      const vpRect = viewport.getBoundingClientRect();
+      const vpCenter = vpRect.left + vpRect.width / 2;
       const cards = stage.querySelectorAll('.beta-deck-card');
       const stepPx = getCardStepPx();
       const maxScale = isCompactNow() ? 1.06 : 1.5;
-      const minScale = isCompactNow() ? 0.94 : 0.92;
-      const nCards = cards.length;
-      const centerSlot = Math.floor(nCards / 2);
+      const minScale = isCompactNow() ? 0.92 : 0.88;
 
-      cards.forEach((card, i) => {
-        const baseOffset = (i - centerSlot) * stepPx;
-        const distPx = Math.abs(baseOffset + trackOffsetPx);
+      cards.forEach((card) => {
+        const r = card.getBoundingClientRect();
+        const cardCenter = r.left + r.width / 2;
+        const distPx = Math.abs(cardCenter - vpCenter);
         const norm1 = Math.min(1, distPx / stepPx);
         const norm2 = Math.min(1, distPx / (stepPx * 2));
         const scale = Math.max(minScale, maxScale - (maxScale - 1.0) * norm1);
         const opacity = 1 - 0.5 * norm2;
-        card.style.transition = animate
-          ? 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease'
-          : 'none';
-        card.style.transform = `scale(${scale.toFixed(3)})`;
-        card.style.opacity = opacity.toFixed(3);
+        card.style.setProperty(
+          'transition',
+          animate ? 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease' : 'none',
+          'important'
+        );
+        card.style.setProperty('transform', `scale(${scale.toFixed(3)})`, 'important');
+        card.style.setProperty('opacity', opacity.toFixed(3), 'important');
         card.style.zIndex = String(Math.round((1 - norm2) * 10));
+      });
+    };
+
+    const clearCardDepthStyles = () => {
+      stage.querySelectorAll('.beta-deck-card').forEach((card) => {
+        card.style.removeProperty('transition');
+        card.style.removeProperty('transform');
+        card.style.removeProperty('opacity');
+        card.style.zIndex = '';
       });
     };
 
@@ -409,9 +421,9 @@
       dragDx = e.clientX - dragStartX;
       if (Math.abs(dragDx) > 8) movedDuringDrag = true;
       if (!prefersReducedMotion()) {
-        // 드래그 거리에 따라 트랙 이동 + 중앙에 가까워질수록 실시간 확대/선명화
+        // 드래그 거리에 따라 트랙 이동 + 실제 화면 중앙 거리 기반 실시간 확대/축소
         stage.style.transform = `translateX(${dragDx}px)`;
-        updateCardDepth(dragDx, false);
+        updateCardDepth(false);
       }
     });
     const endDrag = (e) => {
@@ -422,9 +434,7 @@
 
       const stepPx = getCardStepPx();
       let delta = -Math.round(dx / stepPx);
-      // 짧은 플릭(45px 이상)도 1칸 이동으로 인식
       if (delta === 0 && Math.abs(dx) >= 45) delta = dx < 0 ? 1 : -1;
-      // 한 번에 이동 가능한 범위 제한 (양옆 최대 2칸)
       const maxStep = Math.max(1, Math.min(2, Math.floor(offsets.length / 2)));
       delta = Math.max(-maxStep, Math.min(maxStep, delta));
 
@@ -434,10 +444,22 @@
         return;
       }
 
-      // 놓으면 가장 가까운 카드가 정중앙에 오도록 스냅 + 확대/축소 보간 애니메이션
+      // 놓으면 목표 위치로 이동시킨 뒤 실제 좌표 기준으로 중앙 카드 확대 스냅
       stage.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
       stage.style.transform = `translateX(${-delta * stepPx}px)`;
-      updateCardDepth(-delta * stepPx, true);
+      const cards = stage.querySelectorAll('.beta-deck-card');
+      const centerSlot = Math.floor(cards.length / 2);
+      const targetIdx = Math.max(0, Math.min(cards.length - 1, centerSlot + delta));
+      const maxScale = isCompactNow() ? 1.06 : 1.5;
+      cards.forEach((card, i) => {
+        const dist = Math.abs(i - targetIdx);
+        const sc = dist === 0 ? maxScale : dist === 1 ? 1 : 0.92;
+        const op = dist === 0 ? 1 : dist === 1 ? 0.7 : 0.5;
+        card.style.setProperty('transition', 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease', 'important');
+        card.style.setProperty('transform', `scale(${sc})`, 'important');
+        card.style.setProperty('opacity', String(op), 'important');
+        card.style.zIndex = String(10 - dist);
+      });
 
       if (delta !== 0) {
         snapTimer = setTimeout(() => {
@@ -449,12 +471,7 @@
           snapTimer = null;
           stage.style.transition = '';
           stage.style.transform = '';
-          stage.querySelectorAll('.beta-deck-card').forEach((card) => {
-            card.style.transition = '';
-            card.style.transform = '';
-            card.style.opacity = '';
-            card.style.zIndex = '';
-          });
+          clearCardDepthStyles();
         }, 225);
       }
     };

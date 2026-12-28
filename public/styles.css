@@ -3558,3 +3558,13 @@ body.auth-page-body {
     transition: none;
   }
 }
+
+.beta-carousel-viewport.beta-carousel-center {
+  touch-action: pan-y;
+}
+.beta-deck-center-track {
+  will-change: transform;
+}
+.beta-deck-card {
+  will-change: transform, opacity;
+}
