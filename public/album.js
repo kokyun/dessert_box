@@ -55,6 +55,9 @@
     nextBtn.type = 'button';
     nextBtn.setAttribute('aria-label', '다음 사진');
 
+    const stack = aEl('div', 'polaroid-stack');
+    const backCard2 = aEl('div', 'polaroid-back-layer layer-2');
+    const backCard1 = aEl('div', 'polaroid-back-layer layer-1');
     const card = aEl('div', 'polaroid-card');
 
     const imgBox = aEl('div', 'polaroid-photo-wrap');
@@ -74,17 +77,20 @@
 
     chin.append(handWrap, dlBtn);
     card.append(imgBox, chin);
-    backdrop.append(closeBtn, prevBtn, card, nextBtn);
+    stack.append(backCard2, backCard1, card);
+    backdrop.append(closeBtn, prevBtn, stack, nextBtn);
     document.body.appendChild(backdrop);
 
-    function close() {
-      backdrop.hidden = true;
-      activeIndex = -1;
-      document.body.style.overflow = '';
+    let isAnimating = false;
+    const prefersReduced = () =>
+      Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    function syncStackLayers() {
+      backCard1.hidden = photos.length < 2;
+      backCard2.hidden = photos.length < 3;
     }
 
-    function showAt(idx) {
-      if (!photos.length) return;
+    function applyPhoto(idx) {
       activeIndex = (idx + photos.length) % photos.length;
       const p = photos[activeIndex];
 
@@ -104,16 +110,65 @@
       const showNav = photos.length > 1;
       prevBtn.hidden = !showNav;
       nextBtn.hidden = !showNav;
+      syncStackLayers();
+    }
+
+    function clearAnimClasses() {
+      card.classList.remove('anim-fly-out', 'anim-rise-in', 'anim-wind-in');
+      // 리플로우 트리거
+      void card.offsetWidth;
+    }
+
+    function showAt(idx, dir = 0) {
+      if (!photos.length || isAnimating) return;
+      if (dir === 0 || prefersReduced() || photos.length <= 1) {
+        clearAnimClasses();
+        applyPhoto(idx);
+        return;
+      }
+
+      isAnimating = true;
+      if (dir > 0) {
+        // 다음 사진: 현재 카드가 오른쪽 위로 날아가고, 다음 카드가 뒤에서 올라옴
+        clearAnimClasses();
+        card.classList.add('anim-fly-out');
+        setTimeout(() => {
+          applyPhoto(idx);
+          clearAnimClasses();
+          card.classList.add('anim-rise-in');
+          setTimeout(() => {
+            clearAnimClasses();
+            isAnimating = false;
+          }, 300);
+        }, 280);
+      } else {
+        // 이전 사진: 바람에 실려 왼쪽 위에서 내려앉듯 겹쳐짐
+        applyPhoto(idx);
+        clearAnimClasses();
+        card.classList.add('anim-wind-in');
+        setTimeout(() => {
+          clearAnimClasses();
+          isAnimating = false;
+        }, 460);
+      }
+    }
+
+    function close() {
+      backdrop.hidden = true;
+      activeIndex = -1;
+      isAnimating = false;
+      clearAnimClasses();
+      document.body.style.overflow = '';
     }
 
     closeBtn.addEventListener('click', close);
     prevBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      showAt(activeIndex - 1);
+      showAt(activeIndex - 1, -1);
     });
     nextBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      showAt(activeIndex + 1);
+      showAt(activeIndex + 1, 1);
     });
     backdrop.addEventListener('click', (e) => {
       if (e.target === backdrop) close();
@@ -121,8 +176,8 @@
     document.addEventListener('keydown', (e) => {
       if (backdrop.hidden) return;
       if (e.key === 'Escape') close();
-      else if (e.key === 'ArrowLeft' && photos.length > 1) showAt(activeIndex - 1);
-      else if (e.key === 'ArrowRight' && photos.length > 1) showAt(activeIndex + 1);
+      else if (e.key === 'ArrowLeft' && photos.length > 1) showAt(activeIndex - 1, -1);
+      else if (e.key === 'ArrowRight' && photos.length > 1) showAt(activeIndex + 1, 1);
     });
 
     modalEl = {
