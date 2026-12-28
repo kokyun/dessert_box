@@ -274,6 +274,36 @@ function evaluateCandidates({
           : '워로드-스커 추천'
         : '';
 
+      // 골드 2회 제한 알림: 주 1회 완료 상태(마지막 골드 슬롯)에서 더 높은 골드/상위 레이드가 남아있으면 경고
+      let goldWarning = '';
+      let nonGoldNote = '';
+      if (runs >= 2) {
+        nonGoldNote = '비골드 (재료/귀속)';
+      } else if (runs === 1 && meta?.diff) {
+        const curGold = (meta.diff.g1 || 0) + (meta.diff.g2 || 0);
+        const curCp = meta.diff.cp || 0;
+        const clearedList = Array.isArray(c.cleared_raids) ? c.cleared_raids : [];
+        let bestHigher = null;
+        for (const r of RAID_CATALOG) {
+          if (r.name === raidName || raidsDone.has(r.name)) continue;
+          const tk = /벨가/.test(r.name) ? 'raid_belga' : /세르카/.test(r.name) ? 'raid_serka' : /지평|성당/.test(r.name) ? 'raid_cathedral' : null;
+          if (tk && clearedList.includes(tk)) continue;
+          const dMap = isCompanion ? r.companionDifficulties || r.difficulties : r.difficulties;
+          for (const [dName, dInfo] of Object.entries(dMap || {})) {
+            if (ilvl < dInfo.ilvl) continue;
+            if (cp !== null && cp > 0 && cp < dInfo.cp) continue;
+            const dGold = (dInfo.g1 || 0) + (dInfo.g2 || 0);
+            const isHigher = dGold > curGold || (dGold === curGold && (dInfo.cp || 0) > curCp);
+            if (isHigher && (!bestHigher || dGold > bestHigher.gold || (dGold === bestHigher.gold && (dInfo.cp || 0) > bestHigher.cp))) {
+              bestHigher = { raid: r.name, diff: dName, gold: dGold, cp: dInfo.cp || 0 };
+            }
+          }
+        }
+        if (bestHigher) {
+          goldWarning = `⚠ 상위 골드 레이드 남음 (${bestHigher.diff} ${bestHigher.raid})`;
+        }
+      }
+
       candidates.push({
         ...c,
         member_nickname: m.nickname,
@@ -288,6 +318,8 @@ function evaluateCandidates({
         underCut,
         isSynergyRec,
         synergyReason,
+        goldWarning,
+        nonGoldNote,
       });
     }
   }
@@ -1295,6 +1327,11 @@ function renderWizardCandidateList(wrap, evalRes) {
     if (c.isSynergyRec) {
       nameLine.appendChild(pEl('span', 'badge gold', `★ ${c.synergyReason}`));
     }
+    if (c.goldWarning) {
+      nameLine.appendChild(pEl('span', 'badge warn', c.goldWarning));
+    } else if (c.nonGoldNote) {
+      nameLine.appendChild(pEl('span', 'badge', c.nonGoldNote));
+    }
     if (isSupHighlight) {
       nameLine.appendChild(pEl('span', 'badge warn', '서폿 먼저 선택 시 딜러셋 확인바람'));
     }
@@ -1493,6 +1530,8 @@ function renderSlotPickerList() {
     nameLine.appendChild(pEl('span', 'badge', `주 ${c.runs}/${MAX_RUNS_PER_CHAR}`));
     nameLine.appendChild(pEl('span', `badge ${c.alreadyCountedInRoster ? 'green' : ''}`, `원정대 ${c.rosterUsedChars}/${MAX_CHARS_PER_ROSTER}`));
     if (c.isSynergyRec) nameLine.appendChild(pEl('span', 'badge gold', `★ ${c.synergyReason}`));
+    if (c.goldWarning) nameLine.appendChild(pEl('span', 'badge warn', c.goldWarning));
+    else if (c.nonGoldNote) nameLine.appendChild(pEl('span', 'badge', c.nonGoldNote));
     if (isSupHighlight) nameLine.appendChild(pEl('span', 'badge warn', '딜러셋 확인바람'));
     mid.appendChild(nameLine);
     const cpLabel = c.cp !== null ? `전투력 ${c.cp.toLocaleString('ko-KR')}` : '전투력 미수신';
