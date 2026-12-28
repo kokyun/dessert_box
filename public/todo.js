@@ -107,8 +107,7 @@
       const rWeeklyDone = rosterWeekly.filter((t) => t.is_done).length;
       const advTotal = list.length * 5;
       const advDone = list.reduce((sum, c) => sum + c.advRequests.filter((r) => r.is_done).length, 0);
-      const totalRaids = list.reduce((sum, c) => sum + c.assignedRaids.length, 0);
-      const clearedRaids = list.reduce((sum, c) => sum + c.assignedRaids.filter((r) => r.is_cleared).length, 0);
+      const totalRaidsDone = list.reduce((sum, c) => sum + (c.fixedRaids || []).filter((r) => r.is_done).length, 0);
 
       const hints = [];
       if (data.isWorldBossDay) hints.push('🔥 오늘 월드 보스 날!');
@@ -121,7 +120,7 @@
         ['원정대 일일 숙제', `${rDailyDone} / ${rosterDaily.length}`, rDailyDone === rosterDaily.length ? 'green' : 'gold'],
         ['모험가 의뢰 (전체)', `${advDone} / ${advTotal}`, advDone === advTotal && advTotal > 0 ? 'green' : ''],
         ['원정대 주간 콘텐츠', `${rWeeklyDone} / ${rosterWeekly.length}`, rWeeklyDone === rosterWeekly.length ? 'green' : ''],
-        ['이번주 레이드 클리어', `${clearedRaids} / ${totalRaids}`, clearedRaids === totalRaids && totalRaids > 0 ? 'green' : ''],
+        ['이번주 레이드 체크', `${totalRaidsDone}회 완료`, totalRaidsDone > 0 ? 'green' : ''],
       ].forEach(([lbl, val, cls]) => {
         const box = tEl('div', 'kpi-box');
         box.appendChild(tEl('div', 'kpi-label', lbl));
@@ -184,7 +183,7 @@
       const table = tEl('table', 'todo-board-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      ['캐릭터', '모험가 의뢰 (5)', '가디언 프론티어', '이번주 레이드 (N/2)'].forEach((h) => hr.appendChild(tEl('th', '', h)));
+      ['캐릭터', '모험가 의뢰 (5)', '가디언 프론티어', '이번주 레이드 (벨가 · 세르카 · 지평)'].forEach((h) => hr.appendChild(tEl('th', '', h)));
       thead.appendChild(hr);
       table.appendChild(thead);
 
@@ -192,7 +191,7 @@
       for (const c of list) {
         const tr = document.createElement('tr');
         const cAdvDone = c.advRequests.filter((r) => r.is_done).length;
-        const cAllDone = cAdvDone === 5 && c.weeklyTasks.every((w) => w.is_done);
+        const cAllDone = cAdvDone === 5 && Boolean(c.guardianFrontier?.is_done);
         if (cAllDone) tr.classList.add('todo-row-done');
 
         // 1열: 직업아이콘 + 캐릭명 (+ 골드6/귀속)
@@ -227,46 +226,37 @@
 
         // 3열: 가디언 프론티어 (주간)
         const tdGf = document.createElement('td');
-        for (const w of c.weeklyTasks) {
-          const wLbl = tEl('label', `todo-board-check ${w.is_done ? 'done' : ''}`);
+        const gf = c.guardianFrontier;
+        if (gf) {
+          const wLbl = tEl('label', `todo-board-check ${gf.is_done ? 'done' : ''}`);
           const wCb = document.createElement('input');
           wCb.type = 'checkbox';
-          wCb.checked = Boolean(w.is_done);
+          wCb.checked = Boolean(gf.is_done);
           wCb.addEventListener('change', async () => {
-            w.is_done = wCb.checked;
+            gf.is_done = wCb.checked;
             wLbl.classList.toggle('done', wCb.checked);
-            await saveTodo(c.character_name, w.key, wCb.checked);
+            await saveTodo(c.character_name, gf.key, wCb.checked);
           });
           wLbl.append(wCb, tEl('span', '', '완료'));
           tdGf.appendChild(wLbl);
         }
         tr.appendChild(tdGf);
 
-        // 4열: 이번주 배정 레이드 (N/2)
+        // 4열: 고정 주간 레이드 (파티 연동/난이도 없음: 벨가 · 세르카 · 지평)
         const tdRaid = document.createElement('td');
         const raidBox = tEl('div', 'todo-board-raids');
-        if (!c.assignedRaids.length) {
-          raidBox.appendChild(tEl('span', 'muted', '배정 없음'));
-        } else {
-          for (const r of c.assignedRaids) {
-            const rLbl = tEl('label', `todo-board-raid-chip ${r.is_cleared ? 'done' : ''}`);
-            const cb = document.createElement('input');
-            cb.type = 'checkbox';
-            cb.checked = Boolean(r.is_cleared);
-            cb.addEventListener('change', async () => {
-              const next = cb.checked;
-              rLbl.classList.toggle('done', next);
-              await fetch(`/api/parties/${r.party_id}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ is_cleared: next }),
-              });
-              if (typeof loadPartyData === 'function') loadPartyData();
-            });
-            const kind = r.max_size === 1 ? '동료' : '파티';
-            rLbl.append(cb, tEl('span', '', `[${kind}] ${r.raid_name} ${r.difficulty}`));
-            raidBox.appendChild(rLbl);
-          }
+        for (const r of c.fixedRaids || []) {
+          const rLbl = tEl('label', `todo-board-raid-chip ${r.is_done ? 'done' : ''}`);
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = Boolean(r.is_done);
+          cb.addEventListener('change', async () => {
+            r.is_done = cb.checked;
+            rLbl.classList.toggle('done', cb.checked);
+            await saveTodo(c.character_name, r.key, cb.checked);
+          });
+          rLbl.append(cb, tEl('span', '', r.label));
+          raidBox.appendChild(rLbl);
         }
         tdRaid.appendChild(raidBox);
         tr.appendChild(tdRaid);
