@@ -23,14 +23,16 @@ function applyAdminUI() {
   const adminNavGroup = document.getElementById('nav-group-admin');
   if (adminNavGroup) adminNavGroup.hidden = !isAdmin;
 
-  // 프라이빗 회원(관리자 제외): 레이드 메뉴 숨김 (내 프로필 + 내 정보 + 놀이터만 사용 가능)
+  // 프라이빗 회원(관리자 제외): 레이드 메뉴 및 공대앨범 숨김 (내 프로필 + 내 정보 + 공대앨범 제외 놀이터만 사용 가능)
   const isPrivateOnly = Boolean(window.authState?.user?.is_private && !isAdmin);
   document.body.classList.toggle('is-private-user', isPrivateOnly);
   const raidNavBtn = document.querySelector('#nav-party')?.closest('.nav-group');
   if (raidNavBtn) raidNavBtn.hidden = isPrivateOnly;
+  const albumNavBtn = document.getElementById('nav-album');
+  if (albumNavBtn) albumNavBtn.hidden = isPrivateOnly;
   if (isPrivateOnly) {
     const activeView = document.querySelector('.view-section.active')?.id?.replace(/^view-/, '') || '';
-    if (['party', 'raid-beta', 'roster-beta'].includes(activeView) && typeof window.switchView === 'function') {
+    if (['party', 'raid-beta', 'roster-beta', 'album'].includes(activeView) && typeof window.switchView === 'function') {
       window.switchView('profile', { replace: true });
     }
   }

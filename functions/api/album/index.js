@@ -18,6 +18,9 @@ export async function onRequestGet({ env, request }) {
       )
       .all(),
   ]);
+  if (user?.is_private && !isAdmin) {
+    return Response.json({ error: '프라이빗 회원은 공대앨범을 이용할 수 없습니다.' }, { status: 403 });
+  }
   const viewerNames = [user?.member_nickname, user?.main_character_name, user?.username]
     .filter(Boolean)
     .map((s) => String(s).trim());
@@ -36,6 +39,9 @@ export async function onRequestPost({ env, request }) {
   const isAdmin = await isAdminRequest(request, env);
   if (!user && !isAdmin) {
     return Response.json({ error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+  if (user?.is_private && !isAdmin) {
+    return Response.json({ error: '프라이빗 회원은 공대앨범을 이용할 수 없습니다.' }, { status: 403 });
   }
   if (!env?.ALBUM_BUCKET) {
     return Response.json(
@@ -106,6 +112,9 @@ export async function onRequestDelete({ env, request }) {
   const isAdmin = await isAdminRequest(request, env).catch(() => false);
   if (!user && !isAdmin) {
     return Response.json({ error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+  if (user?.is_private && !isAdmin) {
+    return Response.json({ error: '프라이빗 회원은 공대앨범을 이용할 수 없습니다.' }, { status: 403 });
   }
   const db = requireDb(env);
   if (!db) return Response.json({ error: 'DB가 연결되지 않았습니다.' }, { status: 503 });
