@@ -148,8 +148,42 @@
     aiCard.appendChild(aiHead);
 
     const s = guide.summary || {};
+    const badgeRow = gEl('div', 'filter-pills');
+    badgeRow.style.marginBottom = '8px';
+    badgeRow.appendChild(
+      gEl(
+        'span',
+        `badge ${s.transcriptUsed ? 'green' : 'gold'}`,
+        s.transcriptUsed ? '자막 전문 기반 심층 분석' : '전체 설명란 기반 분석'
+      )
+    );
+    if (s.model) badgeRow.appendChild(gEl('span', 'badge', s.model));
+    aiCard.appendChild(badgeRow);
+
     if (s.headline) aiCard.appendChild(gEl('div', 'guide-ai-headline', s.headline));
     if (s.oneLiner) aiCard.appendChild(gEl('p', 'guide-ai-oneliner', s.oneLiner));
+
+    if (s.overview) {
+      aiCard.appendChild(gEl('div', 'guide-ai-sub', '전반적 이해 및 핵심 결론'));
+      aiCard.appendChild(gEl('p', 'guide-ai-overview', s.overview));
+    }
+
+    if (Array.isArray(s.sections) && s.sections.length) {
+      aiCard.appendChild(gEl('div', 'guide-ai-sub', '구간 · 주제별 상세 분석'));
+      const secWrap = gEl('div', 'guide-ai-sections');
+      for (const sec of s.sections) {
+        const box = gEl('div', 'guide-ai-section-box');
+        if (sec.title) box.appendChild(gEl('div', 'guide-ai-section-title', sec.title));
+        if (sec.summary) box.appendChild(gEl('p', 'guide-ai-section-summary', sec.summary));
+        if (Array.isArray(sec.bullets) && sec.bullets.length) {
+          const bul = gEl('ul', 'guide-ai-list');
+          for (const b of sec.bullets) bul.appendChild(gEl('li', '', b));
+          box.appendChild(bul);
+        }
+        secWrap.appendChild(box);
+      }
+      aiCard.appendChild(secWrap);
+    }
 
     if (Array.isArray(s.keyPoints) && s.keyPoints.length) {
       aiCard.appendChild(gEl('div', 'guide-ai-sub', '핵심 정리'));
@@ -158,14 +192,14 @@
       aiCard.appendChild(ul);
     }
     if (Array.isArray(s.tips) && s.tips.length) {
-      aiCard.appendChild(gEl('div', 'guide-ai-sub', '실전 팁'));
+      aiCard.appendChild(gEl('div', 'guide-ai-sub', '실전 팁 · 주의사항'));
       const ul = gEl('ul', 'guide-ai-list');
       for (const tip of s.tips) ul.appendChild(gEl('li', '', tip));
       aiCard.appendChild(ul);
     }
-    if (!s.keyPoints?.length && !s.tips?.length) {
+    if (!s.overview && !s.sections?.length && !s.keyPoints?.length && !s.tips?.length) {
       aiCard.appendChild(
-        gEl('p', 'message', '아직 상세 AI 정리가 없습니다. 우측 상단 "AI 분석 갱신" 버튼을 눌러 생성하세요.')
+        gEl('p', 'message', '아직 상세 AI 정리가 없습니다. 우측 상단 "AI 분석 갱신" 버튼을 눌러 자막·설명란 기반 상세 분석을 생성하세요.')
       );
     }
     guidesContent.appendChild(aiCard);

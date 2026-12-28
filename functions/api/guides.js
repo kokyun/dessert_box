@@ -112,35 +112,111 @@ async function fetchYoutubeLostArkGuides() {
     .slice(0, 12);
 }
 
+// 실제 유튜브 영상 페이지에서 전체 설명란 + 한국어 자막(있으면) 추출
+async function fetchVideoDetailContext(videoId) {
+  const out = { fullDescription: '', transcript: '', hasTranscript: false };
+  try {
+    const res = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'Accept-Language': 'ko-KR,ko;q=0.9,en-US;q=0.8',
+      },
+    });
+    if (!res.ok) return out;
+    const html = await res.text();
+    const pm =
+      html.match(/var\s+ytInitialPlayerResponse\s*=\s*(\{[\s\S]*?\});\s*(?:var\s|<\/script>)/) ||
+      html.match(/ytInitialPlayerResponse\s*=\s*(\{[\s\S]*?\});/);
+    if (!pm) return out;
+
+    const player = JSON.parse(pm[1]);
+    const shortDesc = String(player?.videoDetails?.shortDescription || '').trim();
+    if (shortDesc) out.fullDescription = shortDesc.slice(0, 6000);
+
+    const tracks = player?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+    const koTrack =
+      tracks.find((t) => t.languageCode === 'ko' && t.kind !== 'asr') ||
+      tracks.find((t) => t.languageCode === 'ko') ||
+      tracks[0];
+    if (koTrack?.baseUrl) {
+      const capUrl = `${koTrack.baseUrl}${koTrack.baseUrl.includes('?') ? '&' : '?'}fmt=json3`;
+      const capRes = await fetch(capUrl);
+      if (capRes.ok) {
+        const capText = await capRes.text();
+        if (capText.trim().startsWith('{')) {
+          const capJson = JSON.parse(capText);
+          const lines = [];
+          for (const ev of capJson.events || []) {
+            if (!Array.isArray(ev.segs)) continue;
+            const line = ev.segs.map((s) => s.utf8 || '').join('').replace(/\n/g, ' ').trim();
+            if (line) lines.push(line);
+          }
+          if (lines.length) {
+            out.transcript = lines.join(' ').slice(0, 12000);
+            out.hasTranscript = true;
+          }
+        }
+      }
+    }
+  } catch {
+    // 자막/상세 설명 추출 실패 시 기본 메타 정보만 사용
+  }
+  return out;
+}
+
 async function summarizeVideoWithAI(env, video) {
   if (!env?.GEMINI_API_KEY) {
     return {
       headline: video.title,
       oneLiner: video.description_snippet || 'AI 분석 키가 설정되지 않아 기본 정보만 표시됩니다.',
+      overview: '',
+      sections: [],
       keyPoints: [],
       tips: [],
+      transcriptUsed: false,
     };
   }
+
+  const ctx = await fetchVideoDetailContext(video.video_id);
+  const descText = ctx.fullDescription || video.description_snippet || '(없음)';
+
   try {
     const res = await callGemini(env, {
       json: true,
-      temperature: 0.2,
+      temperature: 0.25,
       system:
-        '너는 로스트아크 공략 유튜브 영상을 깔끔하게 핵심만 요약하는 도우미다. 확인된 제목/채널/설명 정보만 바탕으로 추측 없이 간결한 한국어 JSON으로 응답하라.',
+        '너는 로스트아크 전문 공략 분석가다. 제공된 영상 제목, 전체 설명란(타임스탬프 포함), 자막 스크립트를 바탕으로 영상 내용을 전반적으로 이해하고 실전 유저가 바로 따라 할 수 있게 상세하고 구조적으로 한국어 JSON 요약글을 작성하라. 자료에 없는 수치는 절대 지어내지 말 것.',
       prompt: `
-아래 로스트아크 공략 영상 정보를 분석해 요약 JSON을 만들어라.
-제목: ${video.title}
-채널: ${video.channel_name}
-조회수: ${video.view_text}
-업로드: ${video.published_text}
-설명 요약: ${video.description_snippet || '(없음)'}
+아래 로스트아크 공략 영상을 꼼꼼히 읽고 상세 분석 JSON을 작성하라.
+
+[메타 정보]
+- 제목: ${video.title}
+- 채널: ${video.channel_name}
+- 조회수: ${video.view_text}
+- 업로드: ${video.published_text}
+- 자막 추출 여부: ${ctx.hasTranscript ? '성공 (아래 자막 전문 기반 심층 분석)' : '없음 (전체 설명란 기반 분석)'}
+
+[전체 설명란]
+${descText}
+
+[자막 스크립트 (일부 또는 전체)]
+${ctx.transcript || '(자막 없음 — 위 설명란과 제목을 최대한 활용해 구조화)'}
 
 반환 JSON 스키마:
 {
-  "headline": "한 줄 핵심 제목",
-  "oneLiner": "이 영상이 다루는 핵심 내용 1~2문장 요약",
-  "keyPoints": ["핵심 포인트 1", "핵심 포인트 2", "핵심 포인트 3"],
-  "tips": ["실전 팁 또는 참고 사항"]
+  "headline": "영상의 핵심을 담은 제목",
+  "oneLiner": "전반적인 내용 2~3문장 핵심 요약",
+  "overview": "이 영상이 다루는 배경, 대상 유저(레벨/직업/스펙 등), 핵심 결론을 자연스러운 문단으로 자세히 정리",
+  "sections": [
+    {
+      "title": "구간/주제 제목 (타임스탬프가 있으면 포함)",
+      "summary": "해당 구간에서 설명하는 내용의 상세 요약 (2~4문장)",
+      "bullets": ["구체적 실행 방법/패턴/수치 1", "구체적 실행 방법/패턴/수치 2"]
+    }
+  ],
+  "keyPoints": ["꼭 기억해야 할 핵심 포인트 1", "핵심 포인트 2", "핵심 포인트 3", "핵심 포인트 4"],
+  "tips": ["실전 팁 / 주의사항 1", "실전 팁 / 주의사항 2"]
 }
 `.trim(),
     });
@@ -148,16 +224,28 @@ async function summarizeVideoWithAI(env, video) {
     return {
       headline: String(raw.headline || video.title),
       oneLiner: String(raw.oneLiner || video.description_snippet || ''),
-      keyPoints: Array.isArray(raw.keyPoints) ? raw.keyPoints.slice(0, 5) : [],
-      tips: Array.isArray(raw.tips) ? raw.tips.slice(0, 4) : [],
+      overview: String(raw.overview || ''),
+      sections: Array.isArray(raw.sections)
+        ? raw.sections.slice(0, 8).map((sec) => ({
+            title: String(sec?.title || ''),
+            summary: String(sec?.summary || ''),
+            bullets: Array.isArray(sec?.bullets) ? sec.bullets.slice(0, 6).map(String) : [],
+          }))
+        : [],
+      keyPoints: Array.isArray(raw.keyPoints) ? raw.keyPoints.slice(0, 6).map(String) : [],
+      tips: Array.isArray(raw.tips) ? raw.tips.slice(0, 5).map(String) : [],
+      transcriptUsed: Boolean(ctx.hasTranscript),
       model: res.model || '',
     };
   } catch {
     return {
       headline: video.title,
-      oneLiner: video.description_snippet || '영상 제목과 본문을 참고해 주세요.',
+      oneLiner: descText.slice(0, 220) || '영상 제목과 본문을 참고해 주세요.',
+      overview: '',
+      sections: [],
       keyPoints: [],
       tips: [],
+      transcriptUsed: false,
     };
   }
 }
