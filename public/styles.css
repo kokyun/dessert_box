@@ -3904,3 +3904,52 @@ body.auth-page-body {
   line-height: 1.55;
   color: #e2e8f0;
 }
+
+/* ==================== 부계정 전환 바 & 캐릭터 숨김(비활성화) ==================== */
+.account-switch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.sub-account-pill-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.sub-account-rm {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #fca5a5;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.account-add-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.beta-deck-drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.beta-deck-drawer-item.is-hidden-char {
+  opacity: 0.5;
+}
+.beta-deck-drawer-item > .beta-deck-drawer-btn {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.beta-hide-toggle {
+  flex-shrink: 0;
+  font-size: 11px;
+  padding: 4px 8px;
+}

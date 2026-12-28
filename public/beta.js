@@ -164,12 +164,17 @@
 
   function getDeckVisibleList(siblings, selectedName) {
     if (!Array.isArray(siblings) || !siblings.length) return { visible: [], folded: [] };
-    const over1700 = siblings.filter((c) => parseNum(c.ItemAvgLevel) >= 1700);
-    const base = over1700.length ? [...over1700] : siblings.slice(0, 6);
+    const isMyView = betaStage?.parentElement === profileMount || betaStage?.parentElement === dpsMount;
+    const hiddenSet = isMyView && window.userPrefs?.hiddenChars ? window.userPrefs.hiddenChars : new Set();
+    const activeSiblings = siblings.filter((c) => !hiddenSet.has(c.CharacterName));
+    const source = activeSiblings.length ? activeSiblings : siblings;
+
+    const over1700 = source.filter((c) => parseNum(c.ItemAvgLevel) >= 1700);
+    const base = over1700.length ? [...over1700] : source.slice(0, 6);
     const baseSet = new Set(base.map((c) => c.CharacterName));
-    // 접힌 캐릭터를 선택하면 그 캐릭터도 덱에 표시
-    if (selectedName && !baseSet.has(selectedName)) {
-      const picked = siblings.find((c) => c.CharacterName === selectedName);
+    // 접힌 캐릭터를 선택하면 그 캐릭터도 덱에 표시 (숨김 제외)
+    if (selectedName && !baseSet.has(selectedName) && !hiddenSet.has(selectedName)) {
+      const picked = source.find((c) => c.CharacterName === selectedName);
       if (picked) {
         base.push(picked);
         baseSet.add(picked.CharacterName);
@@ -254,15 +259,23 @@
   function renderDeckDrawer(siblings, selectedName) {
     if (!betaDeckDrawer) return;
     betaDeckDrawer.innerHTML = '';
-    betaDeckDrawer.appendChild(bEl('h3', 'card-title', `전체 원정대 (${siblings.length}명) · 클릭 시 전환`));
+    const isMyView = betaStage?.parentElement === profileMount || betaStage?.parentElement === dpsMount;
+    const hiddenSet = isMyView && window.userPrefs?.hiddenChars ? window.userPrefs.hiddenChars : new Set();
+    const head = bEl('h3', 'card-title', `전체 원정대 (${siblings.length}명) · 클릭 시 전환`);
+    if (isMyView && hiddenSet.size > 0) {
+      head.appendChild(bEl('span', 'badge warn', `숨김 ${hiddenSet.size}명`));
+    }
+    betaDeckDrawer.appendChild(head);
     const rGrid = bEl('div', 'roster-grid');
     for (const c of siblings) {
       const isCurrent = c.CharacterName === selectedName;
-      const btn = bEl('button', `char-card beta-deck-drawer-btn ${isCurrent ? 'selected' : ''}`);
+      const isHidden = hiddenSet.has(c.CharacterName);
+      const wrap = bEl('div', `char-card beta-deck-drawer-item ${isCurrent ? 'selected' : ''} ${isHidden ? 'is-hidden-char' : ''}`);
+      const btn = bEl('button', 'beta-deck-drawer-btn');
       btn.type = 'button';
       if (isCurrent) btn.setAttribute('aria-current', 'true');
       const top = bEl('div', 'char-card-top');
-      top.appendChild(bEl('div', 'char-name', `${isCurrent ? '★ ' : ''}${c.CharacterName}`));
+      top.appendChild(bEl('div', 'char-name', `${isCurrent ? '★ ' : ''}${isHidden ? '[숨김] ' : ''}${c.CharacterName}`));
       top.appendChild(bEl('div', 'char-ilvl', c.ItemAvgLevel));
       btn.appendChild(top);
       const metaRow = bEl('div', 'char-meta');
@@ -274,7 +287,19 @@
         betaDeckDrawer.hidden = true;
         loadBetaRoster(c.CharacterName);
       });
-      rGrid.appendChild(btn);
+      wrap.appendChild(btn);
+
+      if (isMyView && window.authState?.user && typeof window.toggleHiddenCharacter === 'function') {
+        const hideBtn = bEl('button', `mini-btn ${isHidden ? '' : 'danger'} beta-hide-toggle`, isHidden ? '복구' : '숨김');
+        hideBtn.type = 'button';
+        hideBtn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          await window.toggleHiddenCharacter(c.CharacterName, !isHidden);
+          renderCharDeck(siblings, selectedName);
+        });
+        wrap.appendChild(hideBtn);
+      }
+      rGrid.appendChild(wrap);
     }
     betaDeckDrawer.appendChild(rGrid);
   }

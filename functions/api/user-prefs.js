@@ -1,0 +1,130 @@
+import { getCurrentUser } from '../../lib/auth.js';
+import { requireDb, upsertMemberRoster } from '../../lib/store.js';
+import { parseItemLevel } from '../../lib/week.js';
+
+const LOSTARK_API_BASE = 'https://developer-lostark.game.onstove.com';
+
+async function enrichCombatPower(siblings, apiKey) {
+  if (!apiKey || !Array.isArray(siblings)) return siblings;
+  const targets = siblings.filter((c) => parseItemLevel(c.ItemAvgLevel ?? c.item_avg_level) >= 1700);
+  await Promise.all(
+    targets.map(async (c) => {
+      const name = c.CharacterName || c.character_name;
+      if (!name) return;
+      try {
+        const res = await fetch(
+          `${LOSTARK_API_BASE}/armories/characters/${encodeURIComponent(name)}/profiles`,
+          { headers: { accept: 'application/json', authorization: `bearer ${apiKey}` } }
+        );
+        if (!res.ok) return;
+        const profile = await res.json();
+        if (profile?.CombatPower) c.CombatPower = String(profile.CombatPower);
+      } catch {}
+    })
+  );
+  return siblings;
+}
+
+async function loadUserPrefs(db, userId) {
+  const [hidRes, subRes] = await Promise.all([
+    db.prepare('SELECT character_name FROM user_hidden_chars WHERE user_id = ?').bind(userId).all(),
+    db
+      .prepare('SELECT id, label, main_character_name, member_id, created_at FROM user_sub_accounts WHERE user_id = ? ORDER BY id ASC')
+      .bind(userId)
+      .all(),
+  ]);
+  return {
+    hiddenChars: (hidRes.results || []).map((r) => r.character_name),
+    subAccounts: subRes.results || [],
+  };
+}
+
+export async function onRequestGet({ env, request }) {
+  const user = await getCurrentUser(request, env);
+  if (!user) return Response.json({ error: '로그인이 필요합니다.' }, { status: 401 });
+  const db = requireDb(env);
+  if (!db) return Response.json({ error: 'DB가 연결되지 않았습니다.' }, { status: 503 });
+  const prefs = await loadUserPrefs(db, user.id);
+  return Response.json(prefs);
+}
+
+export async function onRequestPost({ env, request }) {
+  const user = await getCurrentUser(request, env);
+  if (!user) return Response.json({ error: '로그인이 필요합니다.' }, { status: 401 });
+  const db = requireDb(env);
+  if (!db) return Response.json({ error: 'DB가 연결되지 않았습니다.' }, { status: 503 });
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: '잘못된 요청입니다.' }, { status: 400 });
+  }
+
+  if (body.action === 'toggle_hide') {
+    const charName = String(body.character_name || '').trim();
+    if (!charName) return Response.json({ error: '캐릭터명이 필요합니다.' }, { status: 400 });
+    if (body.hidden) {
+      await db
+        .prepare('INSERT OR IGNORE INTO user_hidden_chars (user_id, character_name) VALUES (?, ?)')
+        .bind(user.id, charName)
+        .run();
+    } else {
+      await db
+        .prepare('DELETE FROM user_hidden_chars WHERE user_id = ? AND character_name = ?')
+        .bind(user.id, charName)
+        .run();
+    }
+    const prefs = await loadUserPrefs(db, user.id);
+    return Response.json({ ok: true, ...prefs });
+  }
+
+  if (body.action === 'add_sub') {
+    const charName = String(body.character_name || '').trim();
+    const label = String(body.label || '부계정').trim().slice(0, 20) || '부계정';
+    if (!charName) return Response.json({ error: '부계정 대표 캐릭터명을 입력하세요.' }, { status: 400 });
+
+    let memberId = null;
+    if (env.LOSTARK_API_KEY) {
+      const res = await fetch(
+        `${LOSTARK_API_BASE}/characters/${encodeURIComponent(charName)}/siblings`,
+        { headers: { accept: 'application/json', authorization: `bearer ${env.LOSTARK_API_KEY}` } }
+      );
+      if (!res.ok) {
+        return Response.json({ error: '로스트아크 API에서 해당 캐릭터를 찾지 못했습니다.' }, { status: 404 });
+      }
+      const siblings = await res.json();
+      if (!Array.isArray(siblings) || !siblings.length) {
+        return Response.json({ error: '원정대 목록이 비어 있습니다.' }, { status: 404 });
+      }
+      await enrichCombatPower(siblings, env.LOSTARK_API_KEY);
+      const member = await upsertMemberRoster(db, {
+        nickname: `${user.member_nickname || user.username}_${label}`,
+        mainCharacterName: charName,
+        siblings,
+      });
+      memberId = member?.id || null;
+    }
+
+    await db
+      .prepare('INSERT INTO user_sub_accounts (user_id, label, main_character_name, member_id) VALUES (?, ?, ?, ?)')
+      .bind(user.id, label, charName, memberId)
+      .run();
+
+    const prefs = await loadUserPrefs(db, user.id);
+    return Response.json({ ok: true, ...prefs });
+  }
+
+  if (body.action === 'remove_sub') {
+    const subId = Number(body.id);
+    if (!subId) return Response.json({ error: '유효한 부계정 ID가 필요합니다.' }, { status: 400 });
+    await db
+      .prepare('DELETE FROM user_sub_accounts WHERE id = ? AND user_id = ?')
+      .bind(subId, user.id)
+      .run();
+    const prefs = await loadUserPrefs(db, user.id);
+    return Response.json({ ok: true, ...prefs });
+  }
+
+  return Response.json({ error: '지원하지 않는 요청입니다.' }, { status: 400 });
+}
