@@ -2999,7 +2999,7 @@ body.auth-page-body {
 .nav-dropdown {
   display: none;
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 4px);
   left: 0;
   min-width: 158px;
   padding: 6px;
@@ -3011,8 +3011,18 @@ body.auth-page-body {
   gap: 3px;
   z-index: 60;
 }
+/* 버튼과 드롭다운 사이 빈틈 브릿지 — 마우스를 내릴 때 메뉴가 닫히지 않도록 유지 */
+.nav-dropdown::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 0;
+  right: 0;
+  height: 10px;
+}
 .nav-group:hover > .nav-dropdown,
-.nav-group.open > .nav-dropdown {
+.nav-group.open > .nav-dropdown,
+.nav-dropdown:hover {
   display: flex;
 }
 /* 한 네비 그룹을 클릭해 고정(.open)한 동안에는 옆 그룹 hover 드롭다운을 띄우지 않음 */
