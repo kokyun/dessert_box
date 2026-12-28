@@ -408,11 +408,18 @@
       });
 
       cardEls.forEach(({ el }) => {
-        const on = el === closestCard;
+        const on = !movedDuringDrag && el === closestCard;
         el.classList.toggle('active', on);
         el.classList.toggle('is-center', on);
-        if (on) el.setAttribute('aria-current', 'true');
-        else el.removeAttribute('aria-current');
+        if (on) {
+          el.setAttribute('aria-current', 'true');
+          el.style.borderColor = '';
+          el.style.boxShadow = '';
+        } else {
+          el.removeAttribute('aria-current');
+          el.style.borderColor = 'var(--border)';
+          el.style.boxShadow = 'none';
+        }
       });
 
       return closestName;
