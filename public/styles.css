@@ -5317,3 +5317,103 @@ body.auth-page-body {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* ==================== 놀이터 > 폭풍건의 (건의 게시판) ==================== */
+.suggest-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.suggest-form input,
+.suggest-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.suggest-form textarea {
+  resize: vertical;
+  min-height: 76px;
+}
+
+.suggest-form-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.suggest-board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.suggest-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.suggest-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.suggest-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.suggest-item-title {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.suggest-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.suggest-item-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-line;
+}
+
+.suggest-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.suggest-btn-done.active {
+  background: var(--green);
+  border-color: var(--green);
+  color: #0b101b;
+}
+
+.suggest-btn-reject.active {
+  background: var(--red);
+  border-color: var(--red);
+  color: #ffffff;
+}
