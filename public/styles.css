@@ -3483,3 +3483,78 @@ body.auth-page-body {
     margin: 0 18px;
   }
 }
+
+/* ==================== 스크롤 기반 확대 ↔ 요약(컴팩트) 캐러셀 ==================== */
+.beta-char-deck {
+  position: sticky;
+  top: 72px;
+  z-index: 25;
+  transition: padding 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+.beta-char-deck .beta-carousel-viewport.beta-carousel-center,
+.beta-char-deck .beta-deck-card,
+.beta-char-deck .beta-deck-thumb,
+.beta-char-deck .beta-carousel-arrow,
+.beta-char-deck .beta-deck-more {
+  transition: all 0.18s ease;
+}
+.beta-char-deck.is-compact {
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(14, 18, 28, 0.92);
+  border: 1px solid rgba(245, 197, 107, 0.28);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
+}
+.beta-char-deck.is-compact .beta-carousel-viewport.beta-carousel-center {
+  padding: 4px 0;
+  min-height: 0;
+}
+.beta-char-deck.is-compact .beta-deck-center-track {
+  gap: 8px;
+}
+.beta-char-deck.is-compact .beta-deck-card {
+  width: 158px;
+  min-height: 44px;
+  padding: 5px 8px;
+  gap: 7px;
+  border-radius: 9px;
+}
+.beta-char-deck.is-compact .beta-deck-card.is-center {
+  transform: scale(1.06);
+  margin: 0 8px;
+}
+.beta-char-deck.is-compact .beta-deck-thumb {
+  width: 28px;
+  height: 34px;
+  border-radius: 6px;
+}
+.beta-char-deck.is-compact .beta-deck-thumb img.beta-deck-thumb-emblem {
+  width: 18px;
+  height: 18px;
+}
+.beta-char-deck.is-compact .beta-deck-info {
+  gap: 1px;
+}
+.beta-char-deck.is-compact .beta-deck-info .beta-deck-name {
+  font-size: 12px;
+}
+.beta-char-deck.is-compact .beta-deck-class,
+.beta-char-deck.is-compact .beta-deck-stats {
+  font-size: 10.5px;
+}
+.beta-char-deck.is-compact .beta-carousel-arrow,
+.beta-char-deck.is-compact .beta-deck-more {
+  height: 44px;
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .beta-char-deck,
+  .beta-char-deck .beta-carousel-viewport.beta-carousel-center,
+  .beta-char-deck .beta-deck-card,
+  .beta-char-deck .beta-deck-thumb,
+  .beta-char-deck .beta-carousel-arrow,
+  .beta-char-deck .beta-deck-more {
+    transition: none;
+  }
+}

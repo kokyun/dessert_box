@@ -473,6 +473,34 @@
   betaPrevBtn?.addEventListener('click', () => stepCharacter(-1));
   betaNextBtn?.addEventListener('click', () => stepCharacter(1));
 
+  // 맨위 스크롤이면 확대 캐러셀, 아래로 스크롤하면 요약(컴팩트) 캐러셀로 자동 전환 (히스테리시스로 떨림 방지)
+  if (betaCharDeck) {
+    let isCompactDeck = false;
+    let scrollTicking = false;
+    const syncCompactDeck = () => {
+      scrollTicking = false;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      if (!isCompactDeck && y > 120) {
+        isCompactDeck = true;
+        betaCharDeck.classList.add('is-compact');
+      } else if (isCompactDeck && y < 40) {
+        isCompactDeck = false;
+        betaCharDeck.classList.remove('is-compact');
+      }
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!scrollTicking) {
+          scrollTicking = true;
+          requestAnimationFrame(syncCompactDeck);
+        }
+      },
+      { passive: true }
+    );
+    syncCompactDeck();
+  }
+
   // 모바일 좌우 스와이프 전환 (가로 스크롤 영역 내부 스와이프는 무시)
   if (betaStage) {
     let swipeStartX = 0;
