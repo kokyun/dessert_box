@@ -4025,18 +4025,49 @@ body.auth-page-body {
   overflow: hidden;
 }
 
-/* ==================== 공략 검색 최신 검색 내역 ==================== */
-.guide-history-bar {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed rgba(148, 163, 184, 0.2);
+/* ==================== 공략 검색 최신 검색 내역 (구글 검색창 드롭다운형) ==================== */
+.guide-search-form {
+  align-items: stretch;
+}
+
+.guide-search-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.guide-search-input-wrap > input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.guide-search-input-wrap > input.history-open {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-color: rgba(232, 198, 120, 0.55);
+}
+
+.guide-history-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  background: var(--card, #111827);
+  border: 1px solid rgba(232, 198, 120, 0.45);
+  border-top: 0;
+  border-bottom-left-radius: 10px;
+  border-bottom-right-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
 }
 
 .guide-history-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .guide-history-label {
@@ -4061,48 +4092,68 @@ body.auth-page-body {
 
 .guide-history-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  max-height: 280px;
+  overflow-y: auto;
 }
 
-.guide-history-chip {
-  display: inline-flex;
+.guide-history-row {
+  display: flex;
   align-items: center;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(15, 21, 34, 0.6);
-  overflow: hidden;
+  width: 100%;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.guide-history-row:last-child {
+  border-bottom: 0;
+}
+
+.guide-history-row:hover {
+  background: rgba(232, 198, 120, 0.08);
 }
 
 .guide-history-q {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
   background: transparent;
   border: 0;
   color: var(--text);
-  font-size: 12px;
-  padding: 4px 6px 4px 10px;
+  font-size: 13px;
+  text-align: left;
+  padding: 9px 8px 9px 12px;
   cursor: pointer;
-  max-width: 220px;
+}
+
+.guide-history-icon {
+  color: var(--muted);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.guide-history-text {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.guide-history-q:hover {
+.guide-history-q:hover .guide-history-text {
   color: var(--gold);
 }
 
 .guide-history-rm {
+  flex-shrink: 0;
   background: transparent;
   border: 0;
-  border-left: 1px solid rgba(148, 163, 184, 0.16);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1;
-  padding: 4px 8px 4px 6px;
+  padding: 9px 12px;
   cursor: pointer;
 }
 
 .guide-history-rm:hover {
   color: #f87171;
-  background: rgba(248, 113, 113, 0.12);
 }

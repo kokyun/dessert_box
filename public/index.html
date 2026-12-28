@@ -182,13 +182,17 @@
           <div class="card-title">
             <span>놀이터 · AI 공략 검색</span>
           </div>
-          <form id="guide-search-form" class="search-form">
-            <input
-              id="guide-search-input"
-              type="text"
-              placeholder="예: 1700 가디언프론티어 공략점, 세르카 마스터 패턴, 권왕 세팅"
-              required
-            />
+          <form id="guide-search-form" class="search-form guide-search-form">
+            <div class="guide-search-input-wrap">
+              <input
+                id="guide-search-input"
+                type="text"
+                autocomplete="off"
+                placeholder="예: 1700 가디언프론티어 공략점, 세르카 마스터 패턴, 권왕 세팅"
+                required
+              />
+              <div id="guide-search-history" class="guide-history-dropdown" hidden></div>
+            </div>
             <button id="guide-search-btn" type="submit">검색 · AI 요약</button>
           </form>
           <div class="filter-pills" style="margin-top:8px;">
@@ -197,7 +201,6 @@
             <button type="button" class="pill guide-quick-q" data-q="지평의 성당 공략 정리">지평의 성당</button>
             <button type="button" class="pill guide-quick-q" data-q="벨가르딘 공략">벨가르딘</button>
           </div>
-          <div id="guide-search-history" class="guide-history-bar" hidden></div>
           <p id="guide-search-status" class="message">궁금한 공략을 자연어로 입력하면 유튜브 영상 + 인벤 커뮤니티 글 + AI 요약을 한 번에 정리합니다.</p>
         </section>
         <div id="guide-search-results"></div>
