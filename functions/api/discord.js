@@ -592,6 +592,61 @@ export async function onRequestPost({ request, env, waitUntil }) {
       return Response.json({ type: 5 });
     }
 
+    // /p-help (디스코드 봇 명령어 전체 안내)
+    if (cmd === 'p-help' || cmd === 'help') {
+      return Response.json({
+        type: 4,
+        data: {
+          embeds: [
+            {
+              title: '📖 간식창고 디스코드 봇 명령어 안내',
+              description: `로스트아크 공대 관리 봇입니다. 아래 명령어를 입력해 바로 사용할 수 있습니다.`,
+              color: 0xf0c26b,
+              fields: [
+                {
+                  name: '⚔️ 레이드 파티 관리',
+                  value: [
+                    '`/pstart` — 이번주 레이드 파티 목록 조회 (동료 레이드 제외)',
+                    '`/pnext` — 클리어 버튼으로 다음 파티 진행 · 클리어 처리',
+                  ].join('\n'),
+                  inline: false,
+                },
+                {
+                  name: '💥 딜 계산기',
+                  value: '`/p-damage` — 캐릭터 · 스킬 · 서폿 상태(없/하/중/상) 입력 시 예상 데미지 조회',
+                  inline: false,
+                },
+                {
+                  name: '✨ AI 공략 검색',
+                  value: '`/p-guide query:<질문>` — 유튜브 자막·인벤 본문 기반 AI 공략 요약 답변 즉시 확인',
+                  inline: false,
+                },
+                {
+                  name: '📸 공대앨범',
+                  value: '`/p-upload image:<첨부> [caption:<메모>]` — 스크린샷 복붙/첨부로 공대앨범에 바로 업로드',
+                  inline: false,
+                },
+                {
+                  name: '📢 기타',
+                  value: [
+                    '`/p-release` — 간식창고 기능 릴리즈 노트 보기',
+                    '`/p-help` — 지금 보시는 명령어 안내 보기',
+                  ].join('\n'),
+                  inline: false,
+                },
+                {
+                  name: '\u200b',
+                  value: `🔗 [간식창고 웹사이트](${SITE_URL}) · [공대앨범](${SITE_URL}/album) · [AI 공략 검색](${SITE_URL}/guide-search)`,
+                  inline: false,
+                },
+              ],
+              footer: { text: `간식창고 · ${weekKey} 주차` },
+            },
+          ],
+        },
+      });
+    }
+
     return Response.json({
       type: 4,
       data: { content: `알 수 없는 명령어입니다: /${cmd}` },
