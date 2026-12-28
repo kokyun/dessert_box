@@ -222,7 +222,49 @@
           ],
         })
       );
+      if (stats.ai) {
+        grid.appendChild(
+          makeGaugeCard({
+            title: 'Gemini AI (실측 사용량)',
+            mainValue: `오늘 ${stats.ai.todayCalls.toLocaleString('ko-KR')}회`,
+            subValue: `오늘 ${stats.ai.todayTokens.toLocaleString('ko-KR')} 토큰 · 이번 달 ${stats.ai.monthCalls.toLocaleString('ko-KR')}회`,
+            pct: stats.ai.pct,
+            warnPct,
+            details: [
+              ['일일 참고 한도', `${stats.ai.limitDailyCalls.toLocaleString('ko-KR')}회`],
+              ['이번 달 총 토큰', `${stats.ai.monthTokens.toLocaleString('ko-KR')} tok`],
+              ['API 키 상태', stats.ai.configured ? '연결됨' : '미설정'],
+            ],
+          })
+        );
+      }
       contentEl.appendChild(grid);
+
+      // 2-1) AI 기능별 호출 통계
+      if (stats.ai?.byFeature?.length) {
+        const aiCard = uEl('section', 'card');
+        aiCard.appendChild(uEl('h3', 'card-title', 'Gemini AI 기능별 호출 통계 (이번 달)'));
+        const aiWrap = uEl('div', 'table-wrap');
+        const aiTbl = uEl('table', 'party-table');
+        const aiHead = document.createElement('thead');
+        const ahr = document.createElement('tr');
+        ['기능', '호출 수', '누적 토큰'].forEach((h) => ahr.appendChild(uEl('th', '', h)));
+        aiHead.appendChild(ahr);
+        const aiBody = document.createElement('tbody');
+        for (const f of stats.ai.byFeature) {
+          const tr = document.createElement('tr');
+          tr.append(
+            uEl('td', '', f.feature || 'general'),
+            uEl('td', '', `${Number(f.calls || 0).toLocaleString('ko-KR')}회`),
+            uEl('td', '', `${Number(f.tokens || 0).toLocaleString('ko-KR')} tok`)
+          );
+          aiBody.appendChild(tr);
+        }
+        aiTbl.append(aiHead, aiBody);
+        aiWrap.appendChild(aiTbl);
+        aiCard.appendChild(aiWrap);
+        contentEl.appendChild(aiCard);
+      }
 
       // 3) D1 테이블별 행 수 상세
       const tblCard = uEl('section', 'card');

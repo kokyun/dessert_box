@@ -14,6 +14,7 @@ const LIMITS = {
   r2ClassAMonthly: 1_000_000,
   r2ClassBMonthly: 10_000_000,
   pagesReqDailyFree: 100_000,
+  aiCallsDailyFree: 1_500, // Gemini Flash 무료 일일 요청 기준 참고치
 };
 
 async function ensureSettingsTable(db) {
@@ -144,9 +145,49 @@ async function collectUsageStats(env, db) {
   const activeUsers = Math.max(1, Number(tableCounts.users || 1));
   const estDailyReq = activeUsers * 180 + Number(tableCounts.album_photos || 0) * 10;
 
+  // 4) Gemini AI 사용량 (ai_usage_logs 실측)
+  let aiTodayCalls = 0;
+  let aiTodayTokens = 0;
+  let aiMonthCalls = 0;
+  let aiMonthTokens = 0;
+  let aiByFeature = [];
+  try {
+    const [todayRes, monthRes, featRes] = await Promise.all([
+      db
+        .prepare(
+          `SELECT COUNT(*) AS calls, COALESCE(SUM(total_tokens), 0) AS tokens
+           FROM ai_usage_logs
+           WHERE date(created_at) = date('now')`
+        )
+        .first(),
+      db
+        .prepare(
+          `SELECT COUNT(*) AS calls, COALESCE(SUM(total_tokens), 0) AS tokens
+           FROM ai_usage_logs
+           WHERE strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')`
+        )
+        .first(),
+      db
+        .prepare(
+          `SELECT feature, COUNT(*) AS calls, COALESCE(SUM(total_tokens), 0) AS tokens
+           FROM ai_usage_logs
+           WHERE strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')
+           GROUP BY feature
+           ORDER BY calls DESC`
+        )
+        .all(),
+    ]);
+    aiTodayCalls = Number(todayRes?.calls || 0);
+    aiTodayTokens = Number(todayRes?.tokens || 0);
+    aiMonthCalls = Number(monthRes?.calls || 0);
+    aiMonthTokens = Number(monthRes?.tokens || 0);
+    aiByFeature = featRes?.results || [];
+  } catch {}
+
   const d1Pct = Math.min(100, (d1Bytes / LIMITS.d1StorageBytes) * 100);
   const r2Pct = Math.min(100, (r2Bytes / LIMITS.r2StorageBytes) * 100);
   const pagesPct = Math.min(100, (estDailyReq / LIMITS.pagesReqDailyFree) * 100);
+  const aiPct = Math.min(100, (aiTodayCalls / LIMITS.aiCallsDailyFree) * 100);
 
   return {
     pages: {
@@ -176,7 +217,18 @@ async function collectUsageStats(env, db) {
       classAFree: LIMITS.r2ClassAMonthly,
       classBFree: LIMITS.r2ClassBMonthly,
     },
-    maxPct: Number(Math.max(d1Pct, r2Pct, pagesPct).toFixed(2)),
+    ai: {
+      label: 'Gemini AI (실측 호출/토큰)',
+      configured: Boolean(env?.GEMINI_API_KEY),
+      todayCalls: aiTodayCalls,
+      todayTokens: aiTodayTokens,
+      monthCalls: aiMonthCalls,
+      monthTokens: aiMonthTokens,
+      limitDailyCalls: LIMITS.aiCallsDailyFree,
+      pct: Number(aiPct.toFixed(2)),
+      byFeature: aiByFeature,
+    },
+    maxPct: Number(Math.max(d1Pct, r2Pct, pagesPct, aiPct).toFixed(2)),
   };
 }
 

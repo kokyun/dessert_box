@@ -350,6 +350,7 @@ export async function onRequestPost({ env, request }) {
 
     try {
       const res = await callGemini(env, {
+        feature: 'guide-search',
         json: true,
         temperature: 0.2,
         system: [

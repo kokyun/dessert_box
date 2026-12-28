@@ -1,6 +1,7 @@
 import { calculateSkillDamage, fmtKorDmg } from '../../lib/damage_calc.js';
 import { listPartiesByWeek, requireDb } from '../../lib/store.js';
 import { getLostArkWeekKey } from '../../lib/week.js';
+import { onRequestPost as guideSearchPost } from './guide-search.js';
 
 const LOSTARK_API_BASE = 'https://developer-lostark.game.onstove.com';
 
@@ -203,7 +204,7 @@ function buildPartyMessage(parties, weekKey, bannerText = '') {
   };
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   const publicKey = env.DISCORD_PUBLIC_KEY;
   if (!publicKey) {
     return Response.json({ error: 'DISCORD_PUBLIC_KEY가 설정되지 않았습니다.' }, { status: 500 });
@@ -482,6 +483,113 @@ export async function onRequestPost({ request, env }) {
           ],
         },
       });
+    }
+
+    // /p-guide (AI 공략 검색 -> 요약 답변만 반환, 3초 타임아웃 방지를 위해 Deferred 응답 사용)
+    if (cmd === 'p-guide' || cmd === 'guide') {
+      const opts = interaction.data?.options || [];
+      const optMap = Object.fromEntries(opts.map((o) => [o.name, o.value]));
+      const query = String(optMap.query || optMap.q || '').trim();
+      if (!query) {
+        return Response.json({
+          type: 4,
+          data: { content: '❌ 검색할 공략 질문을 입력해 주세요. 예: `/p-guide query:세르카 마스터 공략`' },
+        });
+      }
+
+      const appId = interaction.application_id;
+      const token = interaction.token;
+      const webhookUrl = `https://discord.com/api/v10/webhooks/${appId}/${token}/messages/@original`;
+
+      const job = (async () => {
+        try {
+          const fakeReq = new Request('https://laorskt.pages.dev/api/guide-search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query }),
+          });
+          const res = await guideSearchPost({ env, request: fakeReq });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data?.aiSummary) {
+            await fetch(webhookUrl, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                content: `❌ 공략 검색 실패: ${data?.error || '잠시 후 다시 시도해 주세요.'}`,
+              }),
+            });
+            return;
+          }
+
+          const ai = data.aiSummary;
+          const trim = (s, max) => {
+            const t = String(s || '').trim();
+            return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+          };
+
+          const fields = [];
+          if (Array.isArray(ai.highlights) && ai.highlights[0]?.content) {
+            fields.push({
+              name: trim(ai.highlights[0].title || '핵심 정리', 250),
+              value: '```\n' + trim(ai.highlights[0].content, 980) + '\n```',
+              inline: false,
+            });
+          } else if (Array.isArray(ai.steps) && ai.steps.length) {
+            const bullets = ai.steps
+              .slice(0, 4)
+              .map((st) => `• **${trim(st.title, 40)}**: ${trim(st.detail, 180)}`)
+              .join('\n');
+            if (bullets) {
+              fields.push({ name: '핵심 포인트', value: trim(bullets, 1000), inline: false });
+            }
+          }
+          if (Array.isArray(ai.tips) && ai.tips.length) {
+            fields.push({
+              name: '실전 팁',
+              value: trim(ai.tips.slice(0, 3).map((t) => `• ${t}`).join('\n'), 1000),
+              inline: false,
+            });
+          }
+          fields.push({
+            name: '\u200b',
+            value: `🔗 [웹에서 영상·인벤 원문 포함 자세히 보기](${SITE_URL}/guide-search)`,
+            inline: false,
+          });
+
+          await fetch(webhookUrl, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              embeds: [
+                {
+                  title: `✨ ${trim(ai.headline || `${data.keyword} 공략 요약`, 240)}`,
+                  description: trim(ai.overview || '', 1200),
+                  color: 0x6aa6ff,
+                  fields,
+                  footer: {
+                    text: `질문: ${trim(query, 80)}${data.model ? ` · ${data.model}` : ''}`,
+                  },
+                },
+              ],
+            }),
+          });
+        } catch (err) {
+          await fetch(webhookUrl, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content: `❌ AI 공략 검색 오류: ${err.message}` }),
+          });
+        }
+      })();
+
+      if (typeof waitUntil === 'function') {
+        waitUntil(job);
+      } else {
+        await job;
+      }
+
+      // 3초 타임아웃 방지를 위한 즉시 Deferred 응답 ("봇이 생각 중...")
+      return Response.json({ type: 5 });
     }
 
     return Response.json({
