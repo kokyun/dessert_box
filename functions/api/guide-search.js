@@ -324,6 +324,7 @@ export async function onRequestPost({ env, request }) {
     highlights: [],
     steps: [],
     tips: [],
+    naturalAnswer: '',
   };
   let model = '';
 
@@ -392,7 +393,8 @@ ${invenContextText}
       "source": "근거 출처 (예: 유튜브 #1 채널명 / 인벤 글 제목 일부)"
     }
   ],
-  "tips": ["실전 팁·주의사항 (구체적 스킬명/패턴명 포함)"]
+  "tips": ["실전 팁·주의사항 (구체적 스킬명/패턴명 포함)"],
+  "naturalAnswer": "수집된 유튜브·인벤 근거를 토대로 사용자 질문에 사람처럼 자연스럽고 친절하게 풀어 설명하는 상세 답변 (문단 2~4개, 줄바꿈 \\n\\n 사용, 불릿/표가 아니라 로아 고인물 친구가 대화하듯 자연스럽게 이유와 실전 팁까지 연결해서 설명)"
 }
 `.trim(),
       });
@@ -400,6 +402,7 @@ ${invenContextText}
       aiSummary = {
         headline: String(raw.headline || `${keyword} 공략 요약`),
         overview: String(raw.overview || ''),
+        naturalAnswer: String(raw.naturalAnswer || ''),
         highlights: Array.isArray(raw.highlights)
           ? raw.highlights
               .slice(0, 4)

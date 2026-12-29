@@ -6824,6 +6824,33 @@ body.is-private-user #view-album {
   }
 }
 
+/* AI 공략 검색 자연스러운 상세 답변 박스 */
+.guide-ai-natural-box {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 197, 107, 0.35);
+  background: rgba(245, 197, 107, 0.05);
+}
+
+.guide-ai-natural-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--gold, #f5c56b);
+  margin-bottom: 8px;
+}
+
+.guide-ai-natural-body {
+  white-space: pre-wrap;
+  line-height: 1.78;
+  font-size: 14px;
+  color: var(--text);
+}
+
+:root[data-theme='light'] .guide-ai-natural-title {
+  color: #b45309;
+}
+
 @media (max-width: 780px) {
   .growth-hero-card {
     flex-direction: column;

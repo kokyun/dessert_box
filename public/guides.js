@@ -518,6 +518,12 @@
         for (const tip of ai.tips) ul.appendChild(sEl('li', '', tip));
         aiCard.appendChild(ul);
       }
+      if (ai.naturalAnswer) {
+        const naBox = sEl('div', 'guide-ai-natural-box');
+        naBox.appendChild(sEl('div', 'guide-ai-natural-title', '💬 AI 자연스러운 상세 답변'));
+        naBox.appendChild(sEl('div', 'guide-ai-natural-body', ai.naturalAnswer));
+        aiCard.appendChild(naBox);
+      }
       resultsEl.appendChild(aiCard);
 
       // 2) 유튜브 관련 영상
