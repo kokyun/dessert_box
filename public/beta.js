@@ -1069,6 +1069,12 @@
           if (s.DamageGem) summaryGems.push({ slot: '피해', gem: s.DamageGem });
           if (s.HasteGem) summaryGems.push({ slot: '가속', gem: s.HasteGem });
         }
+        summaryGems.sort((a, b) => {
+          const lvDiff = Number(b.gem?.Level || 0) - Number(a.gem?.Level || 0);
+          if (lvDiff !== 0) return lvDiff;
+          if (a.slot !== b.slot) return a.slot === '피해' ? -1 : 1;
+          return 0;
+        });
         const sumCard = bEl('section', 'card profile-summary-card');
         tagSection(sumCard, 'profile', '프로필');
         const sumGrid = bEl('div', 'profile-summary-3');

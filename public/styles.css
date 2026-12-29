@@ -6133,6 +6133,36 @@ body.is-private-user #view-album {
   box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.35);
 }
 
+/* 등급별 배경색 (인게임 아이콘 스타일) */
+.sum-thumb-tile.grade-에스더 {
+  background: linear-gradient(135deg, #0d3b3b 0%, #14b8a6 100%);
+  border-color: #2dd4bf;
+}
+.sum-thumb-tile.grade-고대 {
+  background: linear-gradient(135deg, #3c3426 0%, #c8a878 100%);
+  border-color: #e3c79b;
+}
+.sum-thumb-tile.grade-유물 {
+  background: linear-gradient(135deg, #3f1907 0%, #d94e00 100%);
+  border-color: #fa5d00;
+}
+.sum-thumb-tile.grade-전설 {
+  background: linear-gradient(135deg, #3d2a05 0%, #d98a00 100%);
+  border-color: #f9ae00;
+}
+.sum-thumb-tile.grade-영웅 {
+  background: linear-gradient(135deg, #2d0d3d 0%, #9b2fd1 100%);
+  border-color: #ce43fc;
+}
+.sum-thumb-tile.grade-희귀 {
+  background: linear-gradient(135deg, #06283d 0%, #0284c7 100%);
+  border-color: #00b0fa;
+}
+.sum-thumb-tile.grade-고급 {
+  background: linear-gradient(135deg, #1b2e07 0%, #65a30d 100%);
+  border-color: #91fe02;
+}
+
 .sum-thumb-tile img {
   width: 100%;
   height: 100%;
