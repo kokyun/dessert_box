@@ -1,4 +1,4 @@
-import { isAdminRequest } from '../../../lib/auth.js';
+import { getCurrentUser, isAdminRequest } from '../../../lib/auth.js';
 import { listMembersWithCharacters, requireDb, upsertMemberRoster } from '../../../lib/store.js';
 import { parseItemLevel } from '../../../lib/week.js';
 
@@ -29,11 +29,26 @@ async function enrichCombatPower(siblings, apiKey) {
   return siblings;
 }
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ env, request }) {
   const db = requireDb(env);
   if (!db) {
     return Response.json({ error: 'DB가 연결되지 않았습니다.', code: 'DB_NOT_BOUND' }, { status: 503 });
   }
+  const [user, isAdmin] = await Promise.all([
+    getCurrentUser(request, env).catch(() => null),
+    isAdminRequest(request, env).catch(() => false),
+  ]);
+
+  if (user?.is_private && !isAdmin) {
+    // 프라이빗 회원은 본인 원정대 + imgcom 원정대만 조회/연동
+    const imgcomRow = await db
+      .prepare("SELECT member_id FROM users WHERE username = 'imgcom' LIMIT 1")
+      .first();
+    const allowedIds = new Set([user.member_id, imgcomRow?.member_id].filter(Boolean));
+    const allMembers = await listMembersWithCharacters(db, { excludeHidden: true, excludePrivate: false });
+    return Response.json({ members: allMembers.filter((m) => allowedIds.has(m.id)) });
+  }
+
   const members = await listMembersWithCharacters(db, { excludeHidden: true, excludePrivate: true });
   return Response.json({ members });
 }

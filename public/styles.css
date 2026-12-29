@@ -5492,12 +5492,8 @@ body.auth-page-body {
 }
 
 /* ==================== 프라이빗 회원 메뉴/뷰 강제 숨김 ==================== */
-body.is-private-user #nav-party,
-body.is-private-user #nav-raid-beta,
 body.is-private-user #nav-album,
 body.is-private-user #nav-group-admin,
-body.is-private-user #view-party,
-body.is-private-user #view-raid-beta,
 body.is-private-user #view-album {
   display: none !important;
 }
