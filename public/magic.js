@@ -125,19 +125,14 @@
       label = '애매 (비추)';
     }
 
-    // 등급은 예상 기대 시도수 기반이되, 최상 2개 단독 등 발사대(애매)/재주입은 B 이하로 제한
+    // 등급과 예상 가치는 항상 같은 방향으로 단조 일치 (SSS: 최상3+상3 이상 = 10만회+)
     let tier = 'C';
     let tierCls = 'tier-c';
-    if (t2Plus >= 6 || expectedRolls >= 5000) { tier = 'SSS'; tierCls = 'tier-sss'; }
-    else if (expectedRolls >= 1000) { tier = 'SS'; tierCls = 'tier-ss'; }
-    else if (expectedRolls >= 150) { tier = 'S'; tierCls = 'tier-s'; }
-    else if (expectedRolls >= 15) { tier = 'A'; tierCls = 'tier-a'; }
-    else if (expectedRolls >= 3) { tier = 'B'; tierCls = 'tier-b'; }
-
-    if ((verdict === 'maybe' || verdict === 'reinfuse') && ['SSS', 'SS', 'S', 'A'].includes(tier)) {
-      tier = 'B';
-      tierCls = 'tier-b';
-    }
+    if (expectedRolls >= 100000) { tier = 'SSS'; tierCls = 'tier-sss'; }
+    else if (expectedRolls >= 5000) { tier = 'SS'; tierCls = 'tier-ss'; }
+    else if (expectedRolls >= 250) { tier = 'S'; tierCls = 'tier-s'; }
+    else if (expectedRolls >= 30) { tier = 'A'; tierCls = 'tier-a'; }
+    else if (expectedRolls >= 7) { tier = 'B'; tierCls = 'tier-b'; }
 
     // 리롤 추천/애매 시: 뜨기 어려운 조건(옵션 11.5% > 등급 16.0%) 및 현재 낮은 티어 우선으로 리롤 추천 % 산출
     let rerollRecs = [];
