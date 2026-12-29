@@ -514,6 +514,34 @@
     }
 
     rootEl.appendChild(card);
+
+    // 3) 하단 참고용 확률표 (시선 분산 없도록 작고 차분하게 배치)
+    const probCard = mEl('section', 'card mi-prob-card');
+    probCard.appendChild(mEl('div', 'mi-prob-heading', '참고 · 마력주입 확률표'));
+    const probGrid = mEl('div', 'mi-prob-grid');
+
+    const buildProbTable = (title, rows) => {
+      const box = mEl('div', 'mi-prob-box');
+      box.appendChild(mEl('div', 'mi-prob-title', title));
+      const tbl = mEl('table', 'mi-prob-table');
+      const tbody = document.createElement('tbody');
+      for (const item of rows) {
+        const tr = document.createElement('tr');
+        const tdName = mEl('td', '', item.label);
+        const tdTag = document.createElement('td');
+        tdTag.appendChild(mEl('span', `mi-prob-tag ${item.cls}`, item.tag));
+        const tdPct = mEl('td', 'mi-prob-pct', `${(item.prob * 100).toFixed(1)}%`);
+        tr.append(tdName, tdTag, tdPct);
+        tbody.appendChild(tr);
+      }
+      tbl.appendChild(tbody);
+      box.appendChild(tbl);
+      return box;
+    };
+
+    probGrid.append(buildProbTable('옵션 확률', OPTIONS), buildProbTable('등급 확률', GRADES));
+    probCard.appendChild(probGrid);
+    rootEl.appendChild(probCard);
   }
 
   async function loadMagicView() {
