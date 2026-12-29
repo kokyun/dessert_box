@@ -6731,3 +6731,62 @@ body.is-private-user #view-album {
     padding: 0 4px;
   }
 }
+
+/* 테마(라이트/다크) 무관 고정 팔레트 — 마력주입 6칸 캡슐 박스 */
+:root[data-theme='light'] #magic-root .mi-drum-wrap,
+#magic-root .mi-drum-wrap {
+  background: radial-gradient(circle at 50% 45%, rgba(46, 36, 54, 0.92) 0%, rgba(16, 15, 22, 0.98) 100%) !important;
+  border: 2px solid #7d6741 !important;
+  color: #f1f5f9 !important;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] #magic-root .mi-drum-row,
+#magic-root .mi-drum-row {
+  background: linear-gradient(180deg, #3c342b 0%, #24201b 50%, #3a3127 100%) !important;
+  border-color: #967c4c !important;
+}
+
+:root[data-theme='light'] #magic-root .mi-drum-cell,
+#magic-root .mi-drum-cell {
+  background: linear-gradient(180deg, rgba(22, 20, 24, 0.95) 0%, rgba(34, 30, 34, 0.94) 50%, rgba(18, 17, 21, 0.97) 100%) !important;
+  border-color: rgba(150, 124, 76, 0.45) !important;
+}
+
+:root[data-theme='light'] #magic-root .mi-drum-cell.is-top-grade,
+#magic-root .mi-drum-cell.is-top-grade {
+  background: linear-gradient(90deg, rgba(8, 76, 68, 0.95) 0%, rgba(15, 134, 114, 0.9) 50%, rgba(8, 76, 68, 0.95) 100%) !important;
+  border-color: #2dd4bf !important;
+  box-shadow: inset 0 0 18px rgba(45, 212, 191, 0.55), 0 0 10px rgba(45, 212, 191, 0.35) !important;
+}
+
+:root[data-theme='light'] #magic-root .mi-drum-dial,
+#magic-root .mi-drum-dial {
+  background: radial-gradient(circle at 35% 30%, #3a3634, #141315) !important;
+  color: #a89a82 !important;
+  border-color: #6b5e4a !important;
+}
+
+:root[data-theme='light'] #magic-root .mi-drum-dial.is-top,
+#magic-root .mi-drum-dial.is-top {
+  color: #a7f3d0 !important;
+  border-color: #22c55e !important;
+}
+
+:root[data-theme='light'] #magic-root .mi-drum-select,
+#magic-root .mi-drum-select {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+:root[data-theme='light'] #magic-root .mi-drum-select.mi-t1 { color: #ffbe66 !important; }
+:root[data-theme='light'] #magic-root .mi-drum-select.mi-t2 { color: #e29bff !important; }
+:root[data-theme='light'] #magic-root .mi-drum-select.mi-t3 { color: #67d5ff !important; }
+:root[data-theme='light'] #magic-root .mi-drum-select.mi-t4 { color: #b7ff66 !important; }
+:root[data-theme='light'] #magic-root .mi-drum-select.mi-t5 { color: #e2e8f0 !important; }
+
+:root[data-theme='light'] #magic-root .mi-drum-select option,
+#magic-root .mi-drum-select option {
+  background: #14161f !important;
+  color: #f1f5f9 !important;
+}
