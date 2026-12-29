@@ -460,9 +460,9 @@
         });
       });
 
-    // 1) 슬롯 재련 누락(0단계, 허리띠 포함) 최우선 탐지
+    // 1) 슬롯 재련 누락(0단계, 허리띠 포함) — 부위별 1개씩 개별 표시
     const zeroHoneParts = polishable.filter((p) => p.g.honeLv === 0);
-    zeroHoneParts.slice(0, 3).forEach((z, idx) => {
+    zeroHoneParts.forEach((z, idx) => {
       items.push({
         id: `hone_zero_${z.Type}`,
         cat: 'hone',
@@ -475,7 +475,7 @@
         grade: z.Grade || '',
         cornerBadge: '0단',
         title: `${z.Type} · 슬롯 재련 0 → 1단계`,
-        meta: `0단계 누락 부위 (${zeroHoneParts.length}개)`,
+        meta: `${z.Type} 현재 0단계`,
         costGold: 15000,
         effScore: goalMode === 'ilvl' ? 40 - idx : 98 - idx,
       });
@@ -563,8 +563,9 @@
       });
     const avgPhase = magicParts.length ? magicParts.reduce((s, p) => s + p.phase, 0) / magicParts.length : 0;
 
+    // 미주입 슬롯 — 퉁치지 않고 부위별 1개씩 개별 표시
     const emptyParts = magicParts.filter((p) => p.lines.length === 0);
-    emptyParts.slice(0, 2).forEach((p, idx) => {
+    emptyParts.forEach((p, idx) => {
       const coreP = p.isRelic ? liveCorePrices.relic : liveCorePrices.accessory;
       items.push({
         id: `magic_empty_${p.label}`,
@@ -573,14 +574,14 @@
         menuPath: '인게임 [마력 주입]',
         effectTag: '전투력만',
         chanceTag: '확률',
-        scopeLabel: '빈칸',
+        scopeLabel: p.isRelic ? '보구 · 빈칸' : '장신구 · 빈칸',
         icon: p.icon,
         grade: p.grade,
         cornerBadge: '빈칸',
         title: `${p.label} · 마력주입 미주입`,
-        meta: `미주입 ${emptyParts.length}부위 · 마력핵 ${coreP.toLocaleString('ko-KR')}G`,
+        meta: `${p.label} 슬롯 · 마력핵 ${coreP.toLocaleString('ko-KR')}G`,
         costGold: Math.round(coreP * 10 + 3000),
-        effScore: goalMode === 'ilvl' ? 35 - idx : 99 - idx,
+        effScore: goalMode === 'ilvl' ? 35 - idx : 99 - idx * 0.5,
       });
     });
 
