@@ -973,6 +973,7 @@
         if (res.ok) {
           const data = await res.json();
           rosterChars = (Array.isArray(data?.siblings) ? data.siblings : [])
+            .filter((c) => parseNum(c.ItemAvgLevel) >= 1700)
             .slice()
             .sort((a, b) => parseNum(b.ItemAvgLevel) - parseNum(a.ItemAvgLevel));
         }
