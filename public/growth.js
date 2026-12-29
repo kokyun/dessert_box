@@ -108,7 +108,8 @@
     const cardEls = [];
     const prefersReducedMotion = () =>
       Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const getCardStepPx = () => (window.innerWidth <= 760 ? 174 : 254);
+    const isCompactNow = () => deck.classList.contains('is-compact') || window.innerWidth <= 760;
+    const getCardStepPx = () => (isCompactNow() ? 174 : 254);
 
     let dragStartX = null;
     let movedDuringDrag = false;
@@ -117,7 +118,7 @@
 
     const layoutInfinite = (offsetPx = 0, animate = false) => {
       const stepPx = getCardStepPx();
-      const isCompact = window.innerWidth <= 760;
+      const isCompact = isCompactNow();
       const maxScale = isCompact ? 1.06 : 1.5;
       const minScale = isCompact ? 0.9 : 0.86;
       const spanPx = n * stepPx;
@@ -270,13 +271,42 @@
       viewport.addEventListener('pointercancel', endDrag);
     }
 
+    const currentY = window.scrollY || document.documentElement.scrollTop || 0;
+    if (currentY > 260) deck.classList.add('is-compact');
     layoutInfinite(0, false);
+    deck._relayout = () => layoutInfinite(0, true);
+    activeDeckEl = deck;
     viewport.appendChild(stage);
     if (n > 1) wrap.append(leftBtn, viewport, rightBtn);
     else wrap.appendChild(viewport);
     deck.appendChild(wrap);
     return deck;
   }
+
+  let activeDeckEl = null;
+  let isCompactDeck = false;
+  let lastCompactToggleAt = 0;
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!activeDeckEl || !document.getElementById('view-growth')?.classList.contains('active')) return;
+      const now = Date.now();
+      if (now - lastCompactToggleAt < 220) return;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      if (!isCompactDeck && y > 260) {
+        isCompactDeck = true;
+        lastCompactToggleAt = now;
+        activeDeckEl.classList.add('is-compact');
+        activeDeckEl._relayout?.();
+      } else if (isCompactDeck && y < 40) {
+        isCompactDeck = false;
+        lastCompactToggleAt = now;
+        activeDeckEl.classList.remove('is-compact');
+        activeDeckEl._relayout?.();
+      }
+    },
+    { passive: true }
+  );
 
   let rosterChars = [];
   let selectedChar = '';
