@@ -44,6 +44,7 @@
             <div class="nav-dropdown" role="menu">
               <button id="nav-profile" class="nav-link active" data-view="profile" role="tab">원정대</button>
               <button id="nav-todo" class="nav-link" data-view="todo" role="tab" hidden>오늘 할일</button>
+              <button id="nav-growth" class="nav-link" data-view="growth" role="tab">성장 추천</button>
               <button id="nav-dps" class="nav-link" data-view="dps" role="tab">DPS 계산기</button>
               <button id="nav-updates" class="nav-link" data-view="updates" role="tab">업데이트 내용</button>
             </div>
@@ -105,6 +106,11 @@
       <!-- ==================== VIEW: 내 정보 > DPS 계산기 ==================== -->
       <section id="view-dps" class="view-section">
         <div id="dps-mount"></div>
+      </section>
+
+      <!-- ==================== VIEW: 내 정보 > 성장 추천 ==================== -->
+      <section id="view-growth" class="view-section">
+        <div id="growth-root"></div>
       </section>
 
       <!-- ==================== VIEW 1: 이번주 레이드 / 파티매칭 ==================== -->
@@ -542,6 +548,7 @@
     <script src="/album.js"></script>
     <script src="/suggestions.js"></script>
     <script src="/magic.js"></script>
+    <script src="/growth.js"></script>
     <script src="/admin-usage.js"></script>
     <script src="/admin-users.js"></script>
   </body>

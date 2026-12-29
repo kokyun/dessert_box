@@ -1019,6 +1019,7 @@ function renderRaw() {
 const VIEW_ROUTES = {
   profile: '/',
   todo: '/todo',
+  growth: '/growth',
   dps: '/dps',
   updates: '/updates',
   party: '/parties',
@@ -1131,6 +1132,8 @@ function switchView(viewName, opts = {}) {
     if (typeof window.loadSuggestionsView === 'function') window.loadSuggestionsView();
   } else if (viewName === 'magic') {
     if (typeof window.loadMagicView === 'function') window.loadMagicView();
+  } else if (viewName === 'growth') {
+    if (typeof window.loadGrowthView === 'function') window.loadGrowthView();
   } else if (viewName === 'admin-usage') {
     if (typeof window.loadAdminUsageView === 'function') window.loadAdminUsageView();
   } else if (viewName === 'admin-users') {
