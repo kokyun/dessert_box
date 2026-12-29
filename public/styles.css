@@ -6570,6 +6570,39 @@ body.is-private-user #view-album {
   color: #b45309;
 }
 
+.growth-menu-chip,
+.growth-effect-chip,
+.growth-chance-chip {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+}
+
+.growth-effect-chip.is-both {
+  border-color: rgba(168, 85, 247, 0.55);
+  background: rgba(168, 85, 247, 0.16);
+  color: #e9d5ff;
+}
+
+.growth-chance-chip.is-sure {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.16);
+  color: #a7f3d0;
+}
+
+:root[data-theme='light'] .growth-effect-chip.is-both {
+  color: #6b21a8;
+  background: #f3e8ff;
+}
+:root[data-theme='light'] .growth-chance-chip.is-sure {
+  color: #047857;
+  background: #d1fae5;
+}
+
 @media (max-width: 780px) {
   .growth-hero-card {
     flex-direction: column;
