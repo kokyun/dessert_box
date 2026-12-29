@@ -6658,15 +6658,15 @@ body.is-private-user #view-album {
   border-radius: 0 6px 6px 0;
 }
 
-/* 최상(tier 1)일 때만 인게임 연두/청록 발광 배경 */
+/* 최상(tier 1)일 때만 인게임 연두/청록 발광 배경 (눈부심 완화 · 톤다운) */
 .mi-drum-cell.is-top-grade {
-  background: linear-gradient(90deg, rgba(8, 76, 68, 0.92) 0%, rgba(15, 134, 114, 0.85) 50%, rgba(8, 76, 68, 0.92) 100%);
-  border-color: #2dd4bf;
-  box-shadow: inset 0 0 18px rgba(45, 212, 191, 0.52), 0 0 10px rgba(45, 212, 191, 0.35);
+  background: linear-gradient(90deg, rgba(14, 58, 53, 0.96) 0%, rgba(22, 88, 79, 0.92) 50%, rgba(14, 58, 53, 0.96) 100%);
+  border-color: rgba(45, 212, 191, 0.62);
+  box-shadow: inset 0 0 14px rgba(45, 212, 191, 0.28), 0 0 6px rgba(45, 212, 191, 0.16);
 }
 
 .mi-drum-cell.is-reroll-target {
-  box-shadow: inset 0 0 0 2px #4ade80, 0 0 12px rgba(74, 222, 128, 0.45);
+  box-shadow: inset 0 0 0 1.5px rgba(74, 222, 128, 0.85), 0 0 8px rgba(74, 222, 128, 0.28);
 }
 
 .mi-drum-select {
@@ -6691,11 +6691,11 @@ body.is-private-user #view-album {
   color: #f1f5f9;
 }
 
-.mi-drum-select.mi-t1 { color: #ffbe66; text-shadow: 0 0 8px rgba(254, 150, 0, 0.5); }
-.mi-drum-select.mi-t2 { color: #e29bff; text-shadow: 0 0 8px rgba(206, 67, 252, 0.4); }
-.mi-drum-select.mi-t3 { color: #67d5ff; }
-.mi-drum-select.mi-t4 { color: #b7ff66; }
-.mi-drum-select.mi-t5 { color: #e2e8f0; }
+.mi-drum-select.mi-t1 { color: #ffca7a; text-shadow: -1px -1px 0 rgba(0, 0, 0, 0.92), 1px -1px 0 rgba(0, 0, 0, 0.92), -1px 1px 0 rgba(0, 0, 0, 0.92), 1px 1px 0 rgba(0, 0, 0, 0.92), 0 2px 6px rgba(0, 0, 0, 0.9); }
+.mi-drum-select.mi-t2 { color: #dfa0f5; text-shadow: -1px -1px 0 rgba(0, 0, 0, 0.9), 1px -1px 0 rgba(0, 0, 0, 0.9), -1px 1px 0 rgba(0, 0, 0, 0.9), 1px 1px 0 rgba(0, 0, 0, 0.9), 0 2px 5px rgba(0, 0, 0, 0.85); }
+.mi-drum-select.mi-t3 { color: #72ccf2; text-shadow: -1px -1px 0 rgba(0, 0, 0, 0.88), 1px -1px 0 rgba(0, 0, 0, 0.88), -1px 1px 0 rgba(0, 0, 0, 0.88), 1px 1px 0 rgba(0, 0, 0, 0.88), 0 2px 5px rgba(0, 0, 0, 0.82); }
+.mi-drum-select.mi-t4 { color: #a9e67a; text-shadow: -1px -1px 0 rgba(0, 0, 0, 0.88), 1px -1px 0 rgba(0, 0, 0, 0.88), -1px 1px 0 rgba(0, 0, 0, 0.88), 1px 1px 0 rgba(0, 0, 0, 0.88), 0 2px 5px rgba(0, 0, 0, 0.82); }
+.mi-drum-select.mi-t5 { color: #dce3ec; text-shadow: -1px -1px 0 rgba(0, 0, 0, 0.85), 1px -1px 0 rgba(0, 0, 0, 0.85), -1px 1px 0 rgba(0, 0, 0, 0.85), 1px 1px 0 rgba(0, 0, 0, 0.85), 0 2px 4px rgba(0, 0, 0, 0.8); }
 
 .mi-drum-rec-tag {
   position: absolute;
@@ -6756,9 +6756,9 @@ body.is-private-user #view-album {
 
 :root[data-theme='light'] #magic-root .mi-drum-cell.is-top-grade,
 #magic-root .mi-drum-cell.is-top-grade {
-  background: linear-gradient(90deg, rgba(8, 76, 68, 0.95) 0%, rgba(15, 134, 114, 0.9) 50%, rgba(8, 76, 68, 0.95) 100%) !important;
-  border-color: #2dd4bf !important;
-  box-shadow: inset 0 0 18px rgba(45, 212, 191, 0.55), 0 0 10px rgba(45, 212, 191, 0.35) !important;
+  background: linear-gradient(90deg, rgba(14, 58, 53, 0.96) 0%, rgba(22, 88, 79, 0.92) 50%, rgba(14, 58, 53, 0.96) 100%) !important;
+  border-color: rgba(45, 212, 191, 0.62) !important;
+  box-shadow: inset 0 0 14px rgba(45, 212, 191, 0.28), 0 0 6px rgba(45, 212, 191, 0.16) !important;
 }
 
 :root[data-theme='light'] #magic-root .mi-drum-dial,
@@ -6780,11 +6780,11 @@ body.is-private-user #view-album {
   border: 0 !important;
 }
 
-:root[data-theme='light'] #magic-root .mi-drum-select.mi-t1 { color: #ffbe66 !important; }
-:root[data-theme='light'] #magic-root .mi-drum-select.mi-t2 { color: #e29bff !important; }
-:root[data-theme='light'] #magic-root .mi-drum-select.mi-t3 { color: #67d5ff !important; }
-:root[data-theme='light'] #magic-root .mi-drum-select.mi-t4 { color: #b7ff66 !important; }
-:root[data-theme='light'] #magic-root .mi-drum-select.mi-t5 { color: #e2e8f0 !important; }
+:root[data-theme='light'] #magic-root .mi-drum-select.mi-t1 { color: #ffca7a !important; }
+:root[data-theme='light'] #magic-root .mi-drum-select.mi-t2 { color: #dfa0f5 !important; }
+:root[data-theme='light'] #magic-root .mi-drum-select.mi-t3 { color: #72ccf2 !important; }
+:root[data-theme='light'] #magic-root .mi-drum-select.mi-t4 { color: #a9e67a !important; }
+:root[data-theme='light'] #magic-root .mi-drum-select.mi-t5 { color: #dce3ec !important; }
 
 :root[data-theme='light'] #magic-root .mi-drum-select option,
 #magic-root .mi-drum-select option {
