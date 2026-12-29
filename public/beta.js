@@ -1484,6 +1484,12 @@
           if (s.DamageGem) gems.push({ slot: '피해', cls: 'gem-damage', skill: s.Name, gem: s.DamageGem });
           if (s.HasteGem) gems.push({ slot: '가속', cls: 'gem-haste', skill: s.Name, gem: s.HasteGem });
         }
+        gems.sort((a, b) => {
+          const lvDiff = Number(b.gem?.Level || 0) - Number(a.gem?.Level || 0);
+          if (lvDiff !== 0) return lvDiff;
+          if (a.slot !== b.slot) return a.slot === '피해' ? -1 : 1;
+          return String(a.skill || '').localeCompare(String(b.skill || ''), 'ko');
+        });
         if (gems.length) {
           const gCard = bEl('section', 'card');
           tagSection(gCard, 'gems', '보석');
