@@ -23,18 +23,18 @@ function applyAdminUI() {
   const adminNavGroup = document.getElementById('nav-group-admin');
   if (adminNavGroup) adminNavGroup.hidden = !isAdmin;
 
-  // 프라이빗 회원(관리자 제외): 공대앨범·관리자 메뉴만 숨김 (레이드 파티/캐릭별 현황은 본인+imgcom 연동으로 허용)
+  // 프라이빗 회원(관리자 제외): 레이드 파티·공대앨범·관리자 메뉴 숨김 (캐릭별 현황은 본인+imgcom, 원정대 조회 허용)
   const isPrivateOnly = Boolean(window.authState?.user?.is_private && !isAdmin);
   document.body.classList.toggle('is-private-user', isPrivateOnly);
   const partyNavBtn = document.getElementById('nav-party');
-  if (partyNavBtn) partyNavBtn.hidden = false;
+  if (partyNavBtn) partyNavBtn.hidden = isPrivateOnly;
   const raidBetaNavBtn = document.getElementById('nav-raid-beta');
   if (raidBetaNavBtn) raidBetaNavBtn.hidden = false;
   const albumNavBtn = document.getElementById('nav-album');
   if (albumNavBtn) albumNavBtn.hidden = isPrivateOnly;
   if (isPrivateOnly) {
     const activeView = document.querySelector('.view-section.active')?.id?.replace(/^view-/, '') || '';
-    if (['album'].includes(activeView) && typeof window.switchView === 'function') {
+    if (['party', 'album'].includes(activeView) && typeof window.switchView === 'function') {
       window.switchView('profile', { replace: true });
     }
   }
