@@ -215,7 +215,6 @@
   function render() {
     if (!rootEl) return;
     rootEl.innerHTML = '';
-    if (!window.authState?.isAdmin) return;
 
     const p = prices[mode];
     const res = analyzeState(slots);
@@ -346,6 +345,54 @@
       grid.appendChild(row);
     });
     card.appendChild(grid);
+
+    // 관리자 전용: 리롤권 기준 가격 설정 (일반 회원은 숨김)
+    if (window.authState?.isAdmin) {
+      const adminBar = mEl('form', 'magic-load-bar');
+      adminBar.style.marginTop = '12px';
+      adminBar.style.marginBottom = '0';
+      adminBar.appendChild(mEl('span', 'badge green', '관리자'));
+
+      const mkAdminNum = (lbl, val) => {
+        const w = mEl('label', 'magic-num-field');
+        w.appendChild(mEl('span', 'muted', lbl));
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.min = '0';
+        inp.value = String(val);
+        inp.style.width = '104px';
+        w.appendChild(inp);
+        return { wrap: w, inp };
+      };
+      const accR = mkAdminNum('장신구 리롤권(G)', prices.accessory.rerollPrice);
+      const relR = mkAdminNum('보구 리롤권(G)', prices.relic.rerollPrice);
+      const saveBtn = mEl('button', 'btn-secondary', '기준가 저장');
+      saveBtn.type = 'submit';
+      adminBar.append(accR.wrap, relR.wrap, saveBtn);
+      adminBar.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const aVal = Math.max(0, Number(accR.inp.value) || 0);
+        const rVal = Math.max(0, Number(relR.inp.value) || 0);
+        saveBtn.disabled = true;
+        try {
+          const r = await fetch('/api/magic-prices', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ accessory_reroll: aVal, relic_reroll: rVal }),
+          });
+          if (r.ok) {
+            prices.accessory.rerollPrice = aVal;
+            prices.relic.rerollPrice = rVal;
+            render();
+          }
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+      card.appendChild(adminBar);
+    }
+
     rootEl.appendChild(card);
   }
 
@@ -364,6 +411,8 @@
           prices.relic.corePrice = data.relic.core.minPrice;
           prices.relic.live = !data.relic.core.fallback;
         }
+        if (data?.accessory?.rerollGold) prices.accessory.rerollPrice = Number(data.accessory.rerollGold);
+        if (data?.relic?.rerollGold) prices.relic.rerollPrice = Number(data.relic.rerollGold);
         render();
       }
     } catch {}

@@ -1,4 +1,23 @@
+import { isAdminRequest } from '../../lib/auth.js';
+import { requireDb } from '../../lib/store.js';
+
 const LOSTARK_API_BASE = 'https://developer-lostark.game.onstove.com';
+
+async function ensureConfigTable(db) {
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS magic_config (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        accessory_reroll INTEGER NOT NULL DEFAULT 50000,
+        relic_reroll INTEGER NOT NULL DEFAULT 150000,
+        updated_at TEXT DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+  await db
+    .prepare(`INSERT OR IGNORE INTO magic_config (id, accessory_reroll, relic_reroll) VALUES (1, 50000, 150000)`)
+    .run();
+}
 
 async function fetchMarketPrice(apiKey, itemName) {
   try {
@@ -46,16 +65,56 @@ export async function onRequestGet({ env }) {
     if (r?.minPrice > 0) relicCore = { ...r, fallback: false };
   }
 
+  let accReroll = 50000;
+  let relReroll = 150000;
+  const db = requireDb(env);
+  if (db) {
+    try {
+      await ensureConfigTable(db);
+      const cfg = await db.prepare('SELECT accessory_reroll, relic_reroll FROM magic_config WHERE id = 1').first();
+      if (cfg) {
+        accReroll = Number(cfg.accessory_reroll || 50000);
+        relReroll = Number(cfg.relic_reroll || 150000);
+      }
+    } catch {}
+  }
+
   return Response.json({
     ok: true,
     updatedAt: new Date().toISOString(),
     accessory: {
       core: accCore,
-      rerollGold: 50000,
+      rerollGold: accReroll,
     },
     relic: {
       core: relicCore,
-      rerollGold: 150000,
+      rerollGold: relReroll,
     },
   });
+}
+
+export async function onRequestPost({ env, request }) {
+  const isAdmin = await isAdminRequest(request, env);
+  if (!isAdmin) {
+    return Response.json({ error: '관리자만 기준 가격을 변경할 수 있습니다.' }, { status: 401 });
+  }
+  const db = requireDb(env);
+  if (!db) return Response.json({ error: 'DB가 연결되지 않았습니다.' }, { status: 503 });
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: '잘못된 요청입니다.' }, { status: 400 });
+  }
+
+  await ensureConfigTable(db);
+  const accReroll = Math.max(0, Number(body.accessory_reroll) || 50000);
+  const relReroll = Math.max(0, Number(body.relic_reroll) || 150000);
+  await db
+    .prepare(`UPDATE magic_config SET accessory_reroll = ?, relic_reroll = ?, updated_at = datetime('now') WHERE id = 1`)
+    .bind(accReroll, relReroll)
+    .run();
+
+  return Response.json({ ok: true, accessory_reroll: accReroll, relic_reroll: relReroll });
 }

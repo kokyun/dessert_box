@@ -1098,7 +1098,7 @@ function switchView(viewName, opts = {}) {
     if (isPrivateOnly && ['party', 'album'].includes(viewName)) {
       viewName = 'profile';
     }
-    if (!isAdmin && ['magic', 'admin-usage', 'admin-users'].includes(viewName)) {
+    if (!isAdmin && ['admin-usage', 'admin-users'].includes(viewName)) {
       viewName = 'profile';
     }
   }

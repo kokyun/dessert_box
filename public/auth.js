@@ -23,8 +23,6 @@ function applyAdminUI() {
   if (statusPill) statusPill.hidden = !isAdmin;
   const adminNavGroup = document.getElementById('nav-group-admin');
   if (adminNavGroup) adminNavGroup.hidden = !isAdmin;
-  const magicNavBtn = document.getElementById('nav-magic');
-  if (magicNavBtn) magicNavBtn.hidden = !isAdmin;
 
   // 프라이빗 회원(관리자 제외): 레이드 파티·공대앨범·관리자 메뉴 숨김 (캐릭별 현황은 본인+imgcom, 원정대 조회 허용)
   const isPrivateOnly = Boolean(window.authState?.user?.is_private && !isAdmin);
@@ -40,10 +38,10 @@ function applyAdminUI() {
   if (window.authState?.loaded) {
     const activeView = document.querySelector('.view-section.active')?.id?.replace(/^view-/, '') || '';
     const blockedForPrivate = isPrivateOnly && ['party', 'album'].includes(activeView);
-    const blockedForNonAdmin = !isAdmin && ['magic', 'admin-usage', 'admin-users'].includes(activeView);
+    const blockedForNonAdmin = !isAdmin && ['admin-usage', 'admin-users'].includes(activeView);
     if ((blockedForPrivate || blockedForNonAdmin) && typeof window.switchView === 'function') {
       window.switchView('profile', { replace: true });
-    } else if (activeView === 'magic' && isAdmin) {
+    } else if (activeView === 'magic') {
       window.loadMagicView?.();
     } else if (activeView === 'admin-usage' && isAdmin) {
       window.loadAdminUsageView?.();
