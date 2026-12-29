@@ -528,10 +528,8 @@
       for (const item of rows) {
         const tr = document.createElement('tr');
         const tdName = mEl('td', '', item.label);
-        const tdTag = document.createElement('td');
-        tdTag.appendChild(mEl('span', `mi-prob-tag ${item.cls}`, item.tag));
         const tdPct = mEl('td', 'mi-prob-pct', `${(item.prob * 100).toFixed(1)}%`);
-        tr.append(tdName, tdTag, tdPct);
+        tr.append(tdName, tdPct);
         tbody.appendChild(tr);
       }
       tbl.appendChild(tbody);
