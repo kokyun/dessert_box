@@ -1057,18 +1057,91 @@
           return { polish, hone, enchant, honeEffect, enchantEffect };
         };
 
-        const ACCESSORY_TYPES = new Set(['목걸이', '귀걸이', '반지', '팔찌', '어빌리티 스톤', '인장', '성물', '보주', '나침반', '부적', '문장']);
-        const gearList = d.equipment.filter((x) => !ACCESSORY_TYPES.has(x.Type));
+        const ACCESSORY_TYPES = new Set(['목걸이', '귀걸이', '반지', '팔찌', '어빌리티 스톤', '인장', '성물', '나침반', '부적', '문장']);
+        const RELIC_TYPES = new Set(['성물', '인장']);
+        const bojuList = d.equipment.filter((x) => x.Type === '보주');
+        const gearList = d.equipment.filter((x) => x.Type !== '보주' && !ACCESSORY_TYPES.has(x.Type));
         const accList = d.equipment.filter((x) => ACCESSORY_TYPES.has(x.Type));
 
-        const renderEquipGroup = (title, list, isAccessory) => {
-          if (!list.length) return;
-          const card = bEl('section', 'card');
-          tagSection(card, 'equipment', '장비 · 장신구');
-          card.appendChild(bEl('h3', 'card-title', `${title} (${list.length}개)`));
-          const grid = bEl('div', 'grid-3');
-          for (const item of list) {
-            const g = parseGrowth(item);
+        // 5-0) 프로필 전체 요약 (장비 · 장신구 · 보석 썸네일 3박스)
+        const summaryGems = [];
+        for (const s of d.combatSkills || []) {
+          if (s.DamageGem) summaryGems.push({ slot: '피해', gem: s.DamageGem });
+          if (s.HasteGem) summaryGems.push({ slot: '가속', gem: s.HasteGem });
+        }
+        const sumCard = bEl('section', 'card profile-summary-card');
+        tagSection(sumCard, 'profile', '프로필');
+        const sumGrid = bEl('div', 'profile-summary-3');
+
+        const mkThumbBox = (title, items, renderThumb) => {
+          const bx = bEl('div', 'profile-sum-box');
+          bx.appendChild(bEl('div', 'profile-sum-title', `${title} (${items.length})`));
+          const row = bEl('div', 'profile-sum-thumbs');
+          if (!items.length) {
+            row.appendChild(bEl('span', 'muted', '-'));
+          } else {
+            for (const it of items) row.appendChild(renderThumb(it));
+          }
+          bx.appendChild(row);
+          return bx;
+        };
+
+        sumGrid.appendChild(
+          mkThumbBox('장비', gearList, (it) => {
+            const ic = bEl('div', `sum-thumb-tile grade-${it.Grade || ''}`);
+            ic.title = `${it.Type} · ${it.Name}`;
+            if (it.Icon) {
+              const im = document.createElement('img');
+              im.src = it.Icon;
+              im.alt = it.Type;
+              ic.appendChild(im);
+            }
+            if (it.EnhanceLevel > 0) ic.appendChild(bEl('span', 'sum-thumb-badge', `+${it.EnhanceLevel}`));
+            return ic;
+          })
+        );
+
+        sumGrid.appendChild(
+          mkThumbBox('장신구', accList.filter((x) => ['목걸이', '귀걸이', '반지', '팔찌', '성물', '인장', '어빌리티 스톤'].includes(x.Type)), (it) => {
+            const isRelic = RELIC_TYPES.has(it.Type);
+            const ic = bEl('div', `sum-thumb-tile grade-${it.Grade || ''} ${isRelic ? 'is-relic' : ''}`);
+            ic.title = `${it.Type} · ${it.Name}`;
+            if (it.Icon) {
+              const im = document.createElement('img');
+              im.src = it.Icon;
+              im.alt = it.Type;
+              ic.appendChild(im);
+            }
+            if (it.EnchantLevel > 0) ic.appendChild(bEl('span', 'sum-thumb-badge', `위${it.EnchantLevel}`));
+            return ic;
+          })
+        );
+
+        sumGrid.appendChild(
+          mkThumbBox('보석', summaryGems, ({ slot, gem }) => {
+            const ic = bEl('div', `sum-thumb-tile grade-${gem.Grade || ''}`);
+            ic.title = `${slot} Lv.${gem.Level || ''} ${gem.Name || ''}`;
+            if (gem.Icon) {
+              const im = document.createElement('img');
+              im.src = gem.Icon;
+              im.alt = gem.Name || slot;
+              ic.appendChild(im);
+            }
+            if (gem.Level) ic.appendChild(bEl('span', 'sum-thumb-badge', `${gem.Level}`));
+            return ic;
+          })
+        );
+
+        sumCard.appendChild(sumGrid);
+        betaContent.appendChild(sumCard);
+
+        // 5-0b) 보주는 마력주입/장신구와 분리해서 프로필에 별도 표시
+        if (bojuList.length) {
+          const bojuCard = bEl('section', 'card beta-boju-card');
+          tagSection(bojuCard, 'profile', '프로필');
+          bojuCard.appendChild(bEl('h3', 'card-title', `보주 (${bojuList.length}개)`));
+          const bGrid = bEl('div', 'grid-3');
+          for (const item of bojuList) {
             const box = bEl('div', 'item-card beta-equip-card');
             box.style.alignItems = 'flex-start';
             const iconBox = bEl('div', `icon-box grade-${item.Grade || ''}`);
@@ -1077,8 +1150,37 @@
               img.src = item.Icon;
               iconBox.appendChild(img);
             }
+            box.appendChild(iconBox);
+            const body = bEl('div', 'item-body');
+            body.appendChild(bEl('div', 'item-type', `${item.Type} · ${item.Grade || ''}`));
+            body.appendChild(bEl('div', 'item-name', item.Name));
+            box.appendChild(body);
+            attachTip(box, item.Name, item.Tooltip);
+            bGrid.appendChild(box);
+          }
+          bojuCard.appendChild(bGrid);
+          betaContent.appendChild(bojuCard);
+        }
+
+        const renderEquipGroup = (title, list, isAccessory, tabKey, tabLabel) => {
+          if (!list.length) return;
+          const card = bEl('section', 'card');
+          tagSection(card, tabKey, tabLabel);
+          card.appendChild(bEl('h3', 'card-title', `${title} (${list.length}개)`));
+          const grid = bEl('div', 'grid-3');
+          for (const item of list) {
+            const g = parseGrowth(item);
+            const isRelic = RELIC_TYPES.has(item.Type);
+            const box = bEl('div', `item-card beta-equip-card ${isAccessory ? (isRelic ? 'is-relic-card' : 'is-acc-card') : ''}`);
+            box.style.alignItems = 'flex-start';
+            const iconBox = bEl('div', `icon-box grade-${item.Grade || ''}`);
+            if (item.Icon) {
+              const img = document.createElement('img');
+              img.src = item.Icon;
+              iconBox.appendChild(img);
+            }
             if (item.EnhanceLevel > 0) iconBox.appendChild(bEl('span', 'icon-badge', `+${item.EnhanceLevel}`));
-            else if (item.EnchantLevel > 0) iconBox.appendChild(bEl('span', 'icon-badge', `주입${item.EnchantLevel}`));
+            else if (item.EnchantLevel > 0) iconBox.appendChild(bEl('span', 'icon-badge', `위${item.EnchantLevel}`));
             box.appendChild(iconBox);
 
             const body = bEl('div', 'item-body');
@@ -1152,13 +1254,18 @@
           return { phase, baseEffect, lines };
         };
 
-        // 5-1) 프로필 전용 마력 주입 현황 카드 (위상 1~11단계 + 최상/상/중/하/최하 색상 배지)
+        // 5-1) 마력주입 탭 전용 현황 카드 (보구 2개 보랏빛 우선 -> 장신구 하늘빛 -> 보주 제외)
         const magicItems = accList
-          .map((item) => ({ item, mi: parseMagicInfusion(item) }))
-          .filter((x) => x.mi !== null);
+          .map((item) => ({ item, mi: parseMagicInfusion(item), isRelic: RELIC_TYPES.has(item.Type) }))
+          .filter((x) => x.mi !== null)
+          .sort((a, b) => {
+            if (a.isRelic !== b.isRelic) return a.isRelic ? -1 : 1;
+            const order = { 성물: 0, 인장: 1, 목걸이: 2, 귀걸이: 3, 반지: 4, 팔찌: 5 };
+            return (order[a.item.Type] ?? 9) - (order[b.item.Type] ?? 9);
+          });
         if (magicItems.length) {
           const miCard = bEl('section', 'card beta-magic-card');
-          tagSection(miCard, 'profile', '프로필');
+          tagSection(miCard, 'infusion', '마력주입');
           const miHead = bEl('h3', 'card-title', `마력 주입 현황 (${magicItems.length}부위)`);
           const legend = bEl('div', 'mi-legend');
           [
@@ -1172,8 +1279,8 @@
           miCard.appendChild(miHead);
 
           const miGrid = bEl('div', 'mi-grid');
-          for (const { item, mi } of magicItems) {
-            const box = bEl('div', 'mi-slot-box');
+          for (const { item, mi, isRelic } of magicItems) {
+            const box = bEl('div', `mi-slot-box ${isRelic ? 'is-relic' : 'is-acc'}`);
             const top = bEl('div', 'mi-slot-top');
             const left = bEl('div', 'mi-slot-left');
             if (item.Icon) {
@@ -1183,6 +1290,7 @@
               ic.className = 'mi-slot-icon';
               left.appendChild(ic);
             }
+            left.appendChild(bEl('span', `mi-kind-tag ${isRelic ? 'relic' : 'acc'}`, isRelic ? '보구' : '장신구'));
             left.appendChild(bEl('strong', 'mi-slot-type', item.Type));
             top.appendChild(left);
             top.appendChild(
@@ -1213,8 +1321,8 @@
           betaContent.appendChild(miCard);
         }
 
-        renderEquipGroup('장비 (슬롯 재련 · 연마)', gearList, false);
-        renderEquipGroup('장신구 · 특수 (마력 주입 · 연마)', accList, true);
+        renderEquipGroup('장비 (슬롯 재련 · 연마)', gearList, false, 'hone', '재련');
+        renderEquipGroup('보구 · 장신구 · 특수 (마력 주입 · 연마)', accList, true, 'infusion', '마력주입');
       }
 
       // 6) 스킬 + DamageGem / HasteGem 통합
