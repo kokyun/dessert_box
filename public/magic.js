@@ -128,18 +128,14 @@
     heroCard.appendChild(heroRow);
     rootEl.appendChild(heroCard);
 
-    // 2) 부위/시세 + 3줄 선택 카드
+    // 2) 부위 + 3줄 선택 카드 (군더더기 없이 추천·측정만)
     const card = mEl('section', 'card');
     const head = mEl('div', 'card-title');
     head.appendChild(mEl('span', '', '마력주입 리롤 추천 · 가치 측정'));
-    head.appendChild(mEl('span', `badge ${p.live ? 'green' : 'gold'}`, p.live ? 'API 시세' : '기본 시세'));
-    card.appendChild(head);
-
-    const topBar = mEl('div', 'magic-top-controls');
     const pills = mEl('div', 'filter-pills');
     [
-      ['accessory', '장신구 (리롤 5만G)'],
-      ['relic', '보구 (리롤 15만G)'],
+      ['accessory', '장신구'],
+      ['relic', '보구'],
     ].forEach(([k, txt]) => {
       const b = mEl('button', `pill ${mode === k ? 'active' : ''}`, txt);
       b.type = 'button';
@@ -149,29 +145,8 @@
       });
       pills.appendChild(b);
     });
-
-    const priceInputs = mEl('div', 'magic-price-inputs');
-    const mkNum = (lbl, val, onChg) => {
-      const w = mEl('label', 'magic-num-field');
-      w.appendChild(mEl('span', 'muted', lbl));
-      const inp = document.createElement('input');
-      inp.type = 'number';
-      inp.min = '0';
-      inp.value = String(val);
-      inp.style.width = '104px';
-      inp.addEventListener('change', () => {
-        onChg(Math.max(0, Number(inp.value) || 0));
-        render();
-      });
-      w.appendChild(inp);
-      return w;
-    };
-    priceInputs.append(
-      mkNum(mode === 'accessory' ? '장신구 마력핵(G)' : '보구 마력핵(G)', p.corePrice, (v) => (p.corePrice = v)),
-      mkNum('리롤권 가치(G)', p.rerollPrice, (v) => (p.rerollPrice = v))
-    );
-    topBar.append(pills, priceInputs);
-    card.appendChild(topBar);
+    head.appendChild(pills);
+    card.appendChild(head);
 
     const grid = mEl('div', 'magic-slots-grid');
     slots.forEach((sl, idx) => {
@@ -219,7 +194,6 @@
       grid.appendChild(row);
     });
     card.appendChild(grid);
-    card.appendChild(mEl('div', 'message', '기준: 리롤(최상 2+ / 상+ 3+ / 옵션 상상+) · 애매(옵션 1줄+상상최상) · 종결(상+ 6/6)'));
     rootEl.appendChild(card);
   }
 
