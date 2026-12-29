@@ -110,7 +110,46 @@
     else if (t2Plus >= 3 || t1 >= 2 || optT2Plus >= 2) { tier = 'A'; tierCls = 'tier-a'; }
     else if (t2Plus >= 2 || t1 >= 1 || optT2Plus >= 1) { tier = 'B'; tierCls = 'tier-b'; }
 
-    return { verdict, label, tier, tierCls, expectedValue };
+    // 리롤 추천/애매 시: 뜨기 어려운 조건(옵션 11.5% > 등급 16.0%) 및 현재 낮은 티어 우선으로 리롤 추천 % 산출
+    let rerollRecs = [];
+    if (verdict === 'reroll' || verdict === 'maybe') {
+      const pValidOpt = 0.045 + 0.07; // 11.5% (더 어려움)
+      const pValidGrd = 0.055 + 0.105; // 16.0%
+      const tierWeight = (t) => (t >= 5 ? 1.5 : t === 4 ? 1.25 : 1.0);
+      const raw = [];
+      curSlots.forEach((sl, idx) => {
+        const o = OPT_BY_KEY[sl.opt] || OPTIONS[6];
+        const g = GRD_BY_KEY[sl.grd] || GRADES[4];
+        if (o.tier >= 3) {
+          raw.push({
+            idx,
+            kind: 'opt',
+            label: `${idx + 1}줄 옵션`,
+            current: o.label,
+            hitPct: pValidOpt * 100,
+            weight: (1 / pValidOpt) * tierWeight(o.tier),
+          });
+        }
+        if (g.tier >= 3) {
+          raw.push({
+            idx,
+            kind: 'grd',
+            label: `${idx + 1}줄 등급`,
+            current: g.label,
+            hitPct: pValidGrd * 100,
+            weight: (1 / pValidGrd) * tierWeight(g.tier),
+          });
+        }
+      });
+      const totalW = raw.reduce((s, x) => s + x.weight, 0);
+      if (totalW > 0) {
+        rerollRecs = raw
+          .map((x) => ({ ...x, recPct: Math.round((x.weight / totalW) * 100) }))
+          .sort((a, b) => b.weight - a.weight);
+      }
+    }
+
+    return { verdict, label, tier, tierCls, expectedValue, rerollRecs };
   }
 
   const OPT_TEXT_MAP = [
@@ -308,16 +347,47 @@
     }
 
     const grid = mEl('div', 'magic-slots-grid');
+    const topRec = res.rerollRecs?.[0] || null;
+
+    // 리롤 대상 추천 요약 바 (가장 높은 %를 1순위로 선정)
+    if (res.rerollRecs?.length) {
+      const recBar = mEl('div', 'magic-rec-bar');
+      recBar.appendChild(
+        mEl(
+          'div',
+          'magic-rec-top',
+          `🎯 1순위 리롤 추천: ${topRec.label} (${topRec.current}) · 추천도 ${topRec.recPct}%`
+        )
+      );
+      const pillsRow = mEl('div', 'magic-rec-list');
+      res.rerollRecs.forEach((rc, rIdx) => {
+        pillsRow.appendChild(
+          mEl(
+            'span',
+            `badge ${rIdx === 0 ? 'green' : ''}`,
+            `${rIdx === 0 ? '★ ' : ''}${rc.label} ${rc.recPct}%`
+          )
+        );
+      });
+      recBar.appendChild(pillsRow);
+      card.appendChild(recBar);
+    }
+
     slots.forEach((sl, idx) => {
       const o = OPT_BY_KEY[sl.opt] || OPTIONS[0];
       const g = GRD_BY_KEY[sl.grd] || GRADES[0];
+      const isTopOpt = topRec && topRec.idx === idx && topRec.kind === 'opt';
+      const isTopGrd = topRec && topRec.idx === idx && topRec.kind === 'grd';
 
       const row = mEl('div', 'magic-slot-row');
       row.appendChild(mEl('div', 'magic-slot-idx', `${idx + 1}줄`));
 
-      const optWrap = mEl('div', 'magic-slot-cell');
+      const optWrap = mEl('div', `magic-slot-cell ${isTopOpt ? 'is-reroll-target' : ''}`);
       const optHead = mEl('div', 'magic-cell-head');
-      optHead.append(mEl('span', `mi-grade-pill ${o.cls}`, o.tag), mEl('span', 'muted', `${(o.prob * 100).toFixed(1)}%`));
+      const optLeft = mEl('span', 'magic-cell-badges');
+      optLeft.appendChild(mEl('span', `mi-grade-pill ${o.cls}`, o.tag));
+      if (isTopOpt) optLeft.appendChild(mEl('span', 'badge green', `1순위 ${topRec.recPct}%`));
+      optHead.append(optLeft, mEl('span', 'muted', `${(o.prob * 100).toFixed(1)}%`));
       const optSel = document.createElement('select');
       for (const item of OPTIONS) {
         const op = document.createElement('option');
@@ -332,9 +402,12 @@
       });
       optWrap.append(optHead, optSel);
 
-      const grdWrap = mEl('div', 'magic-slot-cell');
+      const grdWrap = mEl('div', `magic-slot-cell ${isTopGrd ? 'is-reroll-target' : ''}`);
       const grdHead = mEl('div', 'magic-cell-head');
-      grdHead.append(mEl('span', `mi-grade-pill ${g.cls}`, g.tag), mEl('span', 'muted', `${(g.prob * 100).toFixed(1)}%`));
+      const grdLeft = mEl('span', 'magic-cell-badges');
+      grdLeft.appendChild(mEl('span', `mi-grade-pill ${g.cls}`, g.tag));
+      if (isTopGrd) grdLeft.appendChild(mEl('span', 'badge green', `1순위 ${topRec.recPct}%`));
+      grdHead.append(grdLeft, mEl('span', 'muted', `${(g.prob * 100).toFixed(1)}%`));
       const grdSel = document.createElement('select');
       for (const item of GRADES) {
         const op = document.createElement('option');

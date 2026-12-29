@@ -5782,6 +5782,42 @@ body.is-private-user #view-album {
   font-size: 11px;
 }
 
+.magic-cell-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.magic-slot-cell.is-reroll-target {
+  padding: 6px;
+  border-radius: 9px;
+  border: 1.5px solid var(--green);
+  background: rgba(76, 212, 149, 0.08);
+}
+
+.magic-rec-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(76, 212, 149, 0.5);
+  background: rgba(76, 212, 149, 0.09);
+  margin-bottom: 10px;
+}
+
+.magic-rec-top {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--green);
+}
+
+.magic-rec-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .magic-slot-cell select {
   width: 100%;
   padding: 7px 8px;
