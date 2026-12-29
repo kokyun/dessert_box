@@ -49,6 +49,12 @@ export async function onRequestGet({ env, request }) {
     return Response.json({ members: allMembers.filter((m) => allowedIds.has(m.id)) });
   }
 
+  if (isAdmin) {
+    // 관리자는 퍼블릭·프라이빗 전체 원정대 조회 가능
+    const allMembers = await listMembersWithCharacters(db, { excludeHidden: true, excludePrivate: false });
+    return Response.json({ members: allMembers });
+  }
+
   const members = await listMembersWithCharacters(db, { excludeHidden: true, excludePrivate: true });
   return Response.json({ members });
 }
