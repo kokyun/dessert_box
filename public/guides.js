@@ -420,8 +420,35 @@
     closeHistory();
     addHistory(q);
     resultsEl.innerHTML = '';
-    if (statusEl) statusEl.textContent = `'${q}' 유튜브 · 인벤 커뮤니티 검색 및 AI 요약 중...`;
-    if (btn) btn.disabled = true;
+    const origBtnText = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '검색 중...';
+    }
+    if (statusEl) statusEl.textContent = `'${q}' 검색 중입니다...`;
+
+    const loadCard = sEl('section', 'card guide-loading-card');
+    const loadTop = sEl('div', 'guide-loading-head');
+    loadTop.appendChild(sEl('span', 'guide-spinner'));
+    const loadTitle = sEl('strong', 'guide-loading-title', `'${q}' 검색 중입니다...`);
+    loadTop.appendChild(loadTitle);
+    const loadSub = sEl('div', 'muted guide-loading-sub', '유튜브 영상 · 자막 찾는 중... (0초)');
+    const skel = sEl('div', 'guide-loading-bars');
+    skel.append(sEl('span', 'guide-skel-bar w90'), sEl('span', 'guide-skel-bar w75'), sEl('span', 'guide-skel-bar w55'));
+    loadCard.append(loadTop, loadSub, skel);
+    resultsEl.appendChild(loadCard);
+
+    const startAt = Date.now();
+    const phases = [
+      '유튜브 영상 · 자막 찾는 중...',
+      '인벤 커뮤니티 본문 읽는 중...',
+      'AI가 핵심 공략 정리하는 중...',
+    ];
+    const timerId = setInterval(() => {
+      const sec = Math.floor((Date.now() - startAt) / 1000);
+      const phase = phases[Math.min(phases.length - 1, Math.floor(sec / 3))];
+      loadSub.textContent = `${phase} (${sec}초)`;
+    }, 500);
 
     try {
       const res = await fetch('/api/guide-search', {
@@ -431,6 +458,8 @@
         body: JSON.stringify({ query: q }),
       });
       const data = await res.json();
+      clearInterval(timerId);
+      resultsEl.innerHTML = '';
       if (!res.ok) {
         if (statusEl) statusEl.textContent = data.error || '검색 실패';
         return;
@@ -563,7 +592,11 @@
     } catch (err) {
       if (statusEl) statusEl.textContent = `검색 오류: ${err.message}`;
     } finally {
-      if (btn) btn.disabled = false;
+      clearInterval(timerId);
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origBtnText || '검색';
+      }
     }
   }
 
