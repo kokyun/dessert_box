@@ -315,6 +315,9 @@
   let goalMode = 'cp'; // 'cp' (전투력) | 'ilvl' (템렙/입장컷)
   let budgetMax = 0; // 0 = 전체, otherwise max gold
   let liveCorePrices = { accessory: 239, relic: 683 };
+  let top6AllChars = [];
+  let engrUsageMap = {}; // { [engrName]: countAmongTop6 }
+  let engrLoadedFor = '';
   let loading = false;
   let statusMsg = '';
 
@@ -627,27 +630,35 @@
       });
     });
 
-    // 5) 유물 각인서 (원정대 공유, 확정 — 상위 2종)
+    // 5) 유물 각인서 (원정대 최상위 6캐릭 중복 수에 따라 비용 분할 · 효율 N배!)
     const arkEngr = Array.isArray(engravings?.ArkPassiveEffects) ? engravings.ArkPassiveEffects : [];
-    const incompleteEngr = arkEngr.filter((e) => Number(e.Level || 0) < 4);
-    incompleteEngr.slice(0, 2).forEach((e, idx) => {
-      const singleCost = 220000;
-      const eff = (1.1 / (singleCost / 100000)) * activeRosterCount;
+    const incompleteEngr = arkEngr
+      .filter((e) => Number(e.Level || 0) < 4)
+      .map((e) => {
+        const name = e.Name || '핵심 각인';
+        const shareCount = Math.max(1, engrUsageMap[name] || 1);
+        const totalCost = 220000;
+        const perCharCost = Math.round(totalCost / shareCount);
+        return { ...e, name, shareCount, totalCost, perCharCost };
+      })
+      .sort((a, b) => b.shareCount - a.shareCount);
+    incompleteEngr.slice(0, 3).forEach((e, idx) => {
+      const eff = (1.1 / (e.perCharCost / 100000));
       items.push({
-        id: `engrave_relic_${idx}`,
+        id: `engrave_relic_${e.name}`,
         cat: 'engrave',
         catLabel: '각인서',
         menuPath: '인게임 [각인]',
         effectTag: '전투력만',
         chanceTag: '확정',
-        scopeLabel: `원정대 ×${activeRosterCount}`,
+        scopeLabel: `상위6 중 ${e.shareCount}캐릭`,
         icon: '',
         grade: '유물',
-        cornerBadge: `×${activeRosterCount}`,
-        title: `유물 각인서 · ${e.Name || '핵심 각인'}`,
-        meta: `미완료 ${incompleteEngr.length}종`,
-        costGold: singleCost,
-        effScore: goalMode === 'ilvl' ? 20 - idx : Math.min(94, Math.round(52 + eff * 12)) - idx * 3,
+        cornerBadge: `×${e.shareCount}`,
+        title: `유물 각인서 · ${e.name}`,
+        meta: `효율 ${e.shareCount}배 · 1캐릭당 ${fmtGold(e.perCharCost)} (총 ${fmtGold(e.totalCost)} ÷ ${e.shareCount})`,
+        costGold: e.perCharCost,
+        effScore: goalMode === 'ilvl' ? 20 - idx : Math.min(97, Math.round(50 + eff * 14)) - idx,
       });
     });
 
@@ -963,17 +974,52 @@
     }
   }
 
+  async function loadTop6EngrUsage(allSiblings, mainName) {
+    if (engrLoadedFor === mainName && Object.keys(engrUsageMap).length > 0) return;
+    const top6 = (Array.isArray(allSiblings) ? allSiblings : [])
+      .slice()
+      .sort((a, b) => parseNum(b.ItemAvgLevel) - parseNum(a.ItemAvgLevel))
+      .slice(0, 6);
+    top6AllChars = top6;
+    if (!top6.length) return;
+    try {
+      const results = await Promise.all(
+        top6.map((c) =>
+          fetch(`/api/armory/${encodeURIComponent(c.CharacterName)}?t=${Date.now()}`, { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        )
+      );
+      const map = {};
+      for (const r of results) {
+        const list = Array.isArray(r?.data?.engravings?.ArkPassiveEffects) ? r.data.engravings.ArkPassiveEffects : [];
+        const seen = new Set();
+        for (const e of list) {
+          const name = String(e?.Name || '').trim();
+          if (!name || seen.has(name)) continue;
+          seen.add(name);
+          map[name] = (map[name] || 0) + 1;
+        }
+      }
+      engrUsageMap = map;
+      engrLoadedFor = mainName;
+      if (armoryData) render();
+    } catch {}
+  }
+
   async function loadGrowthView() {
     render();
     const mainName = window.authState?.user?.main_character_name;
     if (!mainName) return;
     statusMsg = '내 원정대 목록 불러오는 중...';
     render();
+    let allSiblings = [];
     try {
       const res = await fetch(`/api/roster/${encodeURIComponent(mainName)}?t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
-        rosterChars = (Array.isArray(data?.siblings) ? data.siblings : [])
+        allSiblings = Array.isArray(data?.siblings) ? data.siblings : [];
+        rosterChars = allSiblings
           .filter((c) => parseNum(c.ItemAvgLevel) >= 1700)
           .slice()
           .sort((a, b) => parseNum(b.ItemAvgLevel) - parseNum(a.ItemAvgLevel));
@@ -989,6 +1035,7 @@
       }
     } catch {}
     await loadChar(target);
+    loadTop6EngrUsage(allSiblings, mainName);
   }
 
   window.loadGrowthView = loadGrowthView;
