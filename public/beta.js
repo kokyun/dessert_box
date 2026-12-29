@@ -1202,12 +1202,11 @@
             for (const ln of mi.lines) {
               const row = bEl('div', 'mi-line-row');
               row.appendChild(bEl('span', `mi-grade-pill ${ln.cls}`, ln.grade));
-              row.appendChild(bEl('span', 'mi-line-stat', ln.statText));
+              row.appendChild(bEl('span', `mi-line-stat ${ln.cls}`, ln.statText));
               if (ln.valText) row.appendChild(bEl('strong', `mi-line-val ${ln.cls}`, ln.valText));
               linesWrap.appendChild(row);
             }
             box.appendChild(linesWrap);
-            attachTip(box, item.Name, item.Tooltip);
             miGrid.appendChild(box);
           }
           miCard.appendChild(miGrid);
