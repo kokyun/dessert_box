@@ -3,6 +3,281 @@
   const navBtn = document.getElementById('nav-growth');
   const rootEl = document.getElementById('growth-root');
 
+  const EMBLEM_BASE = 'https://cdn-lostark.game.onstove.com/2018/obt/assets/images/common/thumb/emblem_';
+  const CLASS_EMBLEMS = {
+    워로드: 'warlord',
+    버서커: 'berserker',
+    디스트로이어: 'destroyer',
+    홀리나이트: 'holyknight',
+    슬레이어: 'berserker_female',
+    발키리: 'holyknight_female',
+    가디언나이트: 'dragon_knight',
+    배틀마스터: 'battle_master',
+    인파이터: 'infighter',
+    기공사: 'force_master',
+    창술사: 'lance_master',
+    스트라이커: 'battle_master_male',
+    브레이커: 'infighter_male',
+    데빌헌터: 'devil_hunter',
+    블래스터: 'blaster',
+    호크아이: 'hawk_eye',
+    스카우터: 'scouter',
+    건슬링어: 'devil_hunter_female',
+    바드: 'bard',
+    서머너: 'summoner',
+    아르카나: 'arcana',
+    소서리스: 'elemental_master',
+    차원술사: 'dimension_master',
+    블레이드: 'blade',
+    데모닉: 'demonic',
+    리퍼: 'reaper',
+    소울이터: 'soul_eater',
+    도화가: 'yinyangshi',
+    기상술사: 'weather_artist',
+    환수사: 'alchemist',
+  };
+  const DECK_META_LS_KEY = 'laorskt_deck_meta_v1';
+
+  function loadDeckMetaMap() {
+    try {
+      return JSON.parse(localStorage.getItem(DECK_META_LS_KEY) || '{}') || {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveDeckMeta(profile) {
+    if (!profile?.CharacterName) return;
+    const map = loadDeckMetaMap();
+    map[profile.CharacterName] = {
+      img: profile.CharacterImage || map[profile.CharacterName]?.img || '',
+      cp: profile.CombatPower || map[profile.CharacterName]?.cp || '',
+    };
+    try {
+      localStorage.setItem(DECK_META_LS_KEY, JSON.stringify(map));
+    } catch {}
+  }
+
+  function makeClassBadge(className, size = 14) {
+    const wrap = gEl('span', 'beta-class-wrap');
+    const slug = CLASS_EMBLEMS[className];
+    if (slug) {
+      const img = document.createElement('img');
+      img.src = `${EMBLEM_BASE}${slug}.png`;
+      img.alt = className || '';
+      img.className = 'beta-class-emblem';
+      img.style.width = `${size}px`;
+      img.style.height = `${size}px`;
+      wrap.appendChild(img);
+    }
+    wrap.appendChild(gEl('span', '', className || ''));
+    return wrap;
+  }
+
+  function buildCharCarousel(siblings, currentName) {
+    const deck = gEl('div', 'beta-char-deck');
+    deck.setAttribute('role', 'group');
+    deck.setAttribute('aria-label', '성장 추천 캐릭터 선택');
+    if (!Array.isArray(siblings) || !siblings.length) return deck;
+
+    const metaMap = loadDeckMetaMap();
+    const n = siblings.length;
+    const curIdx = Math.max(0, siblings.findIndex((c) => c.CharacterName === currentName));
+
+    const stepChar = (delta) => {
+      if (n <= 1) return;
+      const nextIdx = (curIdx + delta + n) % n;
+      const nextName = siblings[nextIdx]?.CharacterName;
+      if (nextName && nextName !== selectedChar) loadChar(nextName);
+    };
+
+    const wrap = gEl('div', 'beta-carousel-wrap');
+    const leftBtn = gEl('button', 'beta-carousel-arrow left', '<');
+    leftBtn.type = 'button';
+    leftBtn.setAttribute('aria-label', '이전 캐릭터');
+    leftBtn.addEventListener('click', () => stepChar(-1));
+
+    const rightBtn = gEl('button', 'beta-carousel-arrow right', '>');
+    rightBtn.type = 'button';
+    rightBtn.setAttribute('aria-label', '다음 캐릭터');
+    rightBtn.addEventListener('click', () => stepChar(1));
+
+    const viewport = gEl('div', 'beta-carousel-viewport beta-carousel-center');
+    const stage = gEl('div', 'beta-deck-center-track is-infinite');
+
+    const cardEls = [];
+    const prefersReducedMotion = () =>
+      Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const getCardStepPx = () => (window.innerWidth <= 760 ? 174 : 254);
+
+    let dragStartX = null;
+    let movedDuringDrag = false;
+    let capturedPointerId = null;
+    let snapTimer = null;
+
+    const layoutInfinite = (offsetPx = 0, animate = false) => {
+      const stepPx = getCardStepPx();
+      const isCompact = window.innerWidth <= 760;
+      const maxScale = isCompact ? 1.06 : 1.5;
+      const minScale = isCompact ? 0.9 : 0.86;
+      const spanPx = n * stepPx;
+      let closestCard = null;
+      let closestName = '';
+      let minDist = Infinity;
+
+      cardEls.forEach(({ el, name }, i) => {
+        let rel = ((i - curIdx) * stepPx + offsetPx) % spanPx;
+        if (rel > spanPx / 2) rel -= spanPx;
+        if (rel < -spanPx / 2) rel += spanPx;
+
+        const distPx = Math.abs(rel);
+        if (distPx < minDist) {
+          minDist = distPx;
+          closestCard = el;
+          closestName = name;
+        }
+        const norm1 = Math.min(1, distPx / stepPx);
+        const norm2 = Math.min(1, distPx / (stepPx * 2));
+        const scale = Math.max(minScale, maxScale - (maxScale - 1.0) * norm1);
+        const opacity = distPx > stepPx * 2.6 ? 0 : Math.max(0.42, 1 - 0.5 * norm2);
+
+        el.style.setProperty(
+          'transition',
+          animate && !prefersReducedMotion()
+            ? 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease'
+            : 'none',
+          'important'
+        );
+        el.style.setProperty(
+          'transform',
+          `translate(-50%, -50%) translateX(${rel.toFixed(1)}px) scale(${scale.toFixed(3)})`,
+          'important'
+        );
+        el.style.setProperty('opacity', opacity.toFixed(3), 'important');
+        el.style.zIndex = String(Math.max(0, Math.round((1 - norm2) * 20)));
+        el.style.pointerEvents = distPx > stepPx * 2.6 ? 'none' : 'auto';
+      });
+
+      cardEls.forEach(({ el }) => {
+        const on = !movedDuringDrag && el === closestCard;
+        el.classList.toggle('active', on);
+        el.classList.toggle('is-center', on);
+        if (on) {
+          el.setAttribute('aria-current', 'true');
+          el.style.borderColor = '';
+          el.style.boxShadow = '';
+        } else {
+          el.removeAttribute('aria-current');
+          el.style.borderColor = 'var(--border)';
+          el.style.boxShadow = 'none';
+        }
+      });
+
+      return closestName;
+    };
+
+    for (const c of siblings) {
+      const isCenter = c.CharacterName === currentName;
+      const meta = metaMap[c.CharacterName] || {};
+      const card = gEl('button', `beta-deck-card is-abs ${isCenter ? 'active is-center' : ''}`);
+      card.type = 'button';
+      if (isCenter) card.setAttribute('aria-current', 'true');
+
+      const thumb = gEl('div', 'beta-deck-thumb');
+      if (meta.img) {
+        const img = document.createElement('img');
+        img.src = meta.img;
+        img.alt = c.CharacterName;
+        img.draggable = false;
+        thumb.appendChild(img);
+      } else {
+        const slug = CLASS_EMBLEMS[c.CharacterClassName];
+        if (slug) {
+          const emb = document.createElement('img');
+          emb.src = `${EMBLEM_BASE}${slug}.png`;
+          emb.alt = c.CharacterClassName || '';
+          emb.className = 'beta-deck-thumb-emblem';
+          emb.draggable = false;
+          thumb.appendChild(emb);
+        } else {
+          thumb.appendChild(gEl('span', 'beta-deck-thumb-fallback', String(c.CharacterClassName || '?').slice(0, 1)));
+        }
+      }
+      card.appendChild(thumb);
+
+      const info = gEl('div', 'beta-deck-info');
+      info.appendChild(gEl('div', 'beta-deck-name', c.CharacterName));
+      const clsLine = gEl('div', 'beta-deck-class');
+      clsLine.appendChild(makeClassBadge(c.CharacterClassName, 14));
+      info.appendChild(clsLine);
+      const statLine = gEl('div', 'beta-deck-stats');
+      statLine.appendChild(
+        gEl('span', 'beta-deck-cp', meta.cp ? `전투력 ${meta.cp}` : `Lv.${String(c.ItemAvgLevel || '').replace(/\.00$/, '')}`)
+      );
+      info.appendChild(statLine);
+      card.appendChild(info);
+
+      card.addEventListener('click', (e) => {
+        if (movedDuringDrag) {
+          e.preventDefault();
+          return;
+        }
+        if (c.CharacterName !== selectedChar) loadChar(c.CharacterName);
+      });
+      cardEls.push({ el: card, name: c.CharacterName });
+      stage.appendChild(card);
+    }
+
+    if (n > 1) {
+      viewport.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
+        dragStartX = e.clientX;
+        movedDuringDrag = false;
+        capturedPointerId = e.pointerId;
+        viewport.classList.add('is-dragging');
+      });
+      viewport.addEventListener('pointermove', (e) => {
+        if (dragStartX === null) return;
+        const dx = e.clientX - dragStartX;
+        if (Math.abs(dx) > 8) {
+          if (!movedDuringDrag && capturedPointerId !== null) {
+            try { viewport.setPointerCapture(capturedPointerId); } catch {}
+          }
+          movedDuringDrag = true;
+        }
+        layoutInfinite(dx, false);
+      });
+      const endDrag = (e) => {
+        if (dragStartX === null) return;
+        const dx = (e.clientX ?? dragStartX) - dragStartX;
+        dragStartX = null;
+        capturedPointerId = null;
+        viewport.classList.remove('is-dragging');
+        if (!movedDuringDrag) { layoutInfinite(0, false); return; }
+
+        const stepPx = getCardStepPx();
+        let delta = -Math.round(dx / stepPx);
+        if (delta === 0 && Math.abs(dx) >= 45) delta = dx < 0 ? 1 : -1;
+        const targetName = layoutInfinite(-delta * stepPx, true);
+        if (delta !== 0 && targetName && targetName !== selectedChar) {
+          snapTimer = setTimeout(() => { snapTimer = null; loadChar(targetName); }, 215);
+        } else {
+          snapTimer = setTimeout(() => { snapTimer = null; layoutInfinite(0, true); }, 220);
+        }
+      };
+      viewport.addEventListener('pointerup', endDrag);
+      viewport.addEventListener('pointercancel', endDrag);
+    }
+
+    layoutInfinite(0, false);
+    viewport.appendChild(stage);
+    if (n > 1) wrap.append(leftBtn, viewport, rightBtn);
+    else wrap.appendChild(viewport);
+    deck.appendChild(wrap);
+    return deck;
+  }
+
   let rosterChars = [];
   let selectedChar = '';
   let armoryData = null;
@@ -393,19 +668,6 @@
     titleRow.appendChild(gEl('span', '', '내 원정대 전투력 성장 추천'));
 
     const controls = gEl('div', 'growth-controls');
-    if (rosterChars.length) {
-      const sel = document.createElement('select');
-      sel.className = 'magic-char-select';
-      for (const c of rosterChars) {
-        const op = document.createElement('option');
-        op.value = c.CharacterName;
-        op.textContent = `${c.CharacterName} (${c.CharacterClassName} · ${c.ItemAvgLevel})`;
-        if (c.CharacterName === selectedChar) op.selected = true;
-        sel.appendChild(op);
-      }
-      sel.addEventListener('change', () => loadChar(sel.value));
-      controls.appendChild(sel);
-    }
     const refreshBtn = gEl('button', 'btn-secondary', '↻ 새로고침');
     refreshBtn.type = 'button';
     refreshBtn.addEventListener('click', () => loadChar(selectedChar || rosterChars[0]?.CharacterName));
@@ -427,6 +689,10 @@
       )
     );
     rootEl.appendChild(headCard);
+
+    if (rosterChars.length) {
+      rootEl.appendChild(buildCharCarousel(rosterChars, selectedChar || rosterChars[0].CharacterName));
+    }
 
     if (loading || !armoryData) return;
 
@@ -581,6 +847,7 @@
       } else {
         const json = await res.json();
         armoryData = json?.data || null;
+        if (armoryData?.profile) saveDeckMeta(armoryData.profile);
         statusMsg = '';
       }
     } catch {
