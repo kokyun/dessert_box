@@ -1278,23 +1278,56 @@
           miHead.appendChild(legend);
           miCard.appendChild(miHead);
 
-          const calcMagicTier = (lines) => {
-            let t1 = 0;
-            let t2Plus = 0;
-            let optT2Plus = 0;
-            for (const ln of lines || []) {
-              const isOptValid = /스킬\s*위력|스킬\s*피해/.test(ln.statText || '');
-              const isOptT1 = /스킬\s*위력/.test(ln.statText || '');
-              if (isOptT1) t1++;
-              if (isOptValid) { t2Plus++; optT2Plus++; }
-              if (ln.cls === 'mi-t1') t1++;
-              if (ln.cls === 'mi-t1' || ln.cls === 'mi-t2') t2Plus++;
+          const MI_OPT_P = { 1: 0.045, 2: 0.070, 3: 0.105, 4: 0.180, 5: 0.600 };
+          const MI_OPT_S = { 1: 4.0, 2: 3.0, 3: 1.5, 4: 0.7, 5: 0.0 };
+          const MI_GRD_P = { 1: 0.055, 2: 0.105, 3: 0.240, 4: 0.280, 5: 0.320 };
+          const MI_GRD_S = { 1: 3.5, 2: 2.5, 3: 1.0, 4: 0.4, 5: 0.0 };
+          const MI_SCORE_DIST = (() => {
+            const ld = new Map();
+            for (let ot = 1; ot <= 5; ot++) {
+              for (let gt = 1; gt <= 5; gt++) {
+                const sc = Math.round((MI_OPT_S[ot] + MI_GRD_S[gt]) * 10);
+                ld.set(sc, (ld.get(sc) || 0) + MI_OPT_P[ot] * MI_GRD_P[gt]);
+              }
             }
-            if (t2Plus >= 6) return { tier: 'SSS', cls: 'tier-sss' };
-            if (t2Plus >= 5 || (t1 >= 2 && optT2Plus >= 2)) return { tier: 'SS', cls: 'tier-ss' };
-            if (t2Plus >= 4 || optT2Plus >= 3 || (optT2Plus >= 2 && t2Plus >= 3)) return { tier: 'S', cls: 'tier-s' };
-            if (t2Plus >= 3 || t1 >= 2 || optT2Plus >= 2) return { tier: 'A', cls: 'tier-a' };
-            if (t2Plus >= 2 || t1 >= 1 || optT2Plus >= 1) return { tier: 'B', cls: 'tier-b' };
+            let d = new Map([[0, 1]]);
+            for (let k = 0; k < 3; k++) {
+              const nd = new Map();
+              for (const [s1, p1] of d.entries()) {
+                for (const [s2, p2] of ld.entries()) {
+                  nd.set(s1 + s2, (nd.get(s1 + s2) || 0) + p1 * p2);
+                }
+              }
+              d = nd;
+            }
+            return [...d.entries()];
+          })();
+
+          const calcMagicTier = (lines) => {
+            let t2Plus = 0;
+            let totalScoreInt = 0;
+            for (const ln of lines || []) {
+              const st = ln.statText || '';
+              let ot = 5;
+              if (/스킬\s*위력/.test(st)) ot = 1;
+              else if (/스킬\s*피해/.test(st)) ot = 2;
+              else if (/기본\s*공격력/.test(st)) ot = 3;
+              else if (/힘|민첩|지능/.test(st)) ot = 4;
+              const gt = ln.cls === 'mi-t1' ? 1 : ln.cls === 'mi-t2' ? 2 : ln.cls === 'mi-t3' ? 3 : ln.cls === 'mi-t4' ? 4 : 5;
+              if (ot <= 2) t2Plus++;
+              if (gt <= 2) t2Plus++;
+              totalScoreInt += Math.round((MI_OPT_S[ot] + MI_GRD_S[gt]) * 10);
+            }
+            let pAtLeast = 0;
+            for (const [s, p] of MI_SCORE_DIST) {
+              if (s >= totalScoreInt) pAtLeast += p;
+            }
+            const rolls = 1 / Math.max(1e-9, Math.min(1, pAtLeast));
+            if (t2Plus >= 6 || rolls >= 5000) return { tier: 'SSS', cls: 'tier-sss' };
+            if (rolls >= 1000) return { tier: 'SS', cls: 'tier-ss' };
+            if (rolls >= 150) return { tier: 'S', cls: 'tier-s' };
+            if (rolls >= 15) return { tier: 'A', cls: 'tier-a' };
+            if (rolls >= 3) return { tier: 'B', cls: 'tier-b' };
             return { tier: 'C', cls: 'tier-c' };
           };
 

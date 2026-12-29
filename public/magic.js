@@ -54,39 +54,57 @@
     return `${n.toLocaleString('ko-KR')} G`;
   }
 
+  // 정확한 3줄 누적 점수 분포 사전 계산 (옵션/등급 실제 확률 기반, 1회만 계산)
+  const OPT_P_BY_TIER = { 1: 0.045, 2: 0.070, 3: 0.105, 4: 0.180, 5: 0.600 };
+  const OPT_SCORE_BY_TIER = { 1: 4.0, 2: 3.0, 3: 1.5, 4: 0.7, 5: 0.0 };
+  const GRD_P_BY_TIER = { 1: 0.055, 2: 0.105, 3: 0.240, 4: 0.280, 5: 0.320 };
+  const GRD_SCORE_BY_TIER = { 1: 3.5, 2: 2.5, 3: 1.0, 4: 0.4, 5: 0.0 };
+
+  const SCORE_DIST = (() => {
+    const lineDist = new Map();
+    for (let ot = 1; ot <= 5; ot++) {
+      for (let gt = 1; gt <= 5; gt++) {
+        const sc = Math.round((OPT_SCORE_BY_TIER[ot] + GRD_SCORE_BY_TIER[gt]) * 10);
+        lineDist.set(sc, (lineDist.get(sc) || 0) + OPT_P_BY_TIER[ot] * GRD_P_BY_TIER[gt]);
+      }
+    }
+    let dist = new Map([[0, 1]]);
+    for (let k = 0; k < 3; k++) {
+      const next = new Map();
+      for (const [s1, p1] of dist.entries()) {
+        for (const [s2, p2] of lineDist.entries()) {
+          const ns = s1 + s2;
+          next.set(ns, (next.get(ns) || 0) + p1 * p2);
+        }
+      }
+      dist = next;
+    }
+    return [...dist.entries()];
+  })();
+
   function analyzeState(curSlots) {
     let t1 = 0;
     let t2Plus = 0;
     let optT2Plus = 0;
-    let optT1 = 0;
-    let grdT2Plus = 0;
-    let grdT1 = 0;
-
-    const pOptT2Plus = 0.045 + 0.07;
-    const pGrdT2Plus = 0.055 + 0.105;
+    let totalScoreInt = 0;
 
     for (const sl of curSlots) {
       const o = OPT_BY_KEY[sl.opt] || OPTIONS[6];
       const g = GRD_BY_KEY[sl.grd] || GRADES[4];
-      if (o.tier === 1) { t1++; optT1++; }
+      if (o.tier === 1) t1++;
       if (o.tier <= 2) { t2Plus++; optT2Plus++; }
-      if (g.tier === 1) { t1++; grdT1++; }
-      if (g.tier <= 2) { t2Plus++; grdT2Plus++; }
+      if (g.tier === 1) t1++;
+      if (g.tier <= 2) t2Plus++;
+      totalScoreInt += Math.round((OPT_SCORE_BY_TIER[o.tier] + GRD_SCORE_BY_TIER[g.tier]) * 10);
     }
 
-    const binomAtLeast = (p, k) => {
-      let sum = 0;
-      const fact = [1, 1, 2, 6];
-      for (let i = k; i <= 3; i++) {
-        sum += (fact[3] / (fact[i] * fact[3 - i])) * Math.pow(p, i) * Math.pow(1 - p, 3 - i);
-      }
-      return sum;
-    };
-
-    const pOpt = binomAtLeast(pOptT2Plus, optT2Plus) * (optT1 > 0 ? Math.pow(0.045 / pOptT2Plus, optT1) : 1);
-    const pGrd = binomAtLeast(pGrdT2Plus, grdT2Plus) * (grdT1 > 0 ? Math.pow(0.055 / pGrdT2Plus, grdT1) : 1);
-    const equivProb = Math.max(1e-9, Math.min(1, pOpt * pGrd));
-    const expectedValue = (1 / equivProb) * Math.max(1, prices[mode].corePrice);
+    let pAtLeast = 0;
+    for (const [s, p] of SCORE_DIST) {
+      if (s >= totalScoreInt) pAtLeast += p;
+    }
+    const equivProb = Math.max(1e-9, Math.min(1, pAtLeast));
+    const expectedRolls = 1 / equivProb;
+    const expectedValue = expectedRolls * Math.max(1, prices[mode].corePrice);
 
     let verdict = 'reinfuse';
     let label = '재주입';
@@ -101,14 +119,14 @@
       label = '리롤 추천';
     }
 
-    // 프로필과 동일한 6단계 등급 (SSS / SS / S / A / B / C)
+    // 등급은 예상 기대 시도수(가치)와 완전히 단조 일치시켜 역전 방지 (프로필과 동일 기준)
     let tier = 'C';
     let tierCls = 'tier-c';
-    if (t2Plus >= 6) { tier = 'SSS'; tierCls = 'tier-sss'; }
-    else if (t2Plus >= 5 || (t1 >= 2 && optT2Plus >= 2)) { tier = 'SS'; tierCls = 'tier-ss'; }
-    else if (t2Plus >= 4 || optT2Plus >= 3 || (optT2Plus >= 2 && t2Plus >= 3)) { tier = 'S'; tierCls = 'tier-s'; }
-    else if (t2Plus >= 3 || t1 >= 2 || optT2Plus >= 2) { tier = 'A'; tierCls = 'tier-a'; }
-    else if (t2Plus >= 2 || t1 >= 1 || optT2Plus >= 1) { tier = 'B'; tierCls = 'tier-b'; }
+    if (t2Plus >= 6 || expectedRolls >= 5000) { tier = 'SSS'; tierCls = 'tier-sss'; }
+    else if (expectedRolls >= 1000) { tier = 'SS'; tierCls = 'tier-ss'; }
+    else if (expectedRolls >= 150) { tier = 'S'; tierCls = 'tier-s'; }
+    else if (expectedRolls >= 15) { tier = 'A'; tierCls = 'tier-a'; }
+    else if (expectedRolls >= 3) { tier = 'B'; tierCls = 'tier-b'; }
 
     // 리롤 추천/애매 시: 뜨기 어려운 조건(옵션 11.5% > 등급 16.0%) 및 현재 낮은 티어 우선으로 리롤 추천 % 산출
     let rerollRecs = [];
