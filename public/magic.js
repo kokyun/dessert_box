@@ -88,6 +88,9 @@
     if (t2Plus === 6) {
       verdict = 'bis';
       label = '종결';
+    } else if (optT2Plus === 1 && t1 >= 1 && t2Plus >= 3 && t1 < 2) {
+      verdict = 'maybe';
+      label = '애매 (비추)';
     } else if (t1 >= 2 || t2Plus >= 3 || optT2Plus >= 2) {
       verdict = 'reroll';
       label = '리롤 추천';
@@ -216,7 +219,7 @@
       grid.appendChild(row);
     });
     card.appendChild(grid);
-    card.appendChild(mEl('div', 'message', '기준: 리롤(최상 2+ / 상+ 3+ / 옵션 상상+) · 종결(상+ 6/6)'));
+    card.appendChild(mEl('div', 'message', '기준: 리롤(최상 2+ / 상+ 3+ / 옵션 상상+) · 애매(옵션 1줄+상상최상) · 종결(상+ 6/6)'));
     rootEl.appendChild(card);
   }
 

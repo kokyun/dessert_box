@@ -5546,6 +5546,22 @@ body.is-private-user #view-album {
   background: rgba(76, 212, 149, 0.1);
 }
 
+.magic-verdict-card.is-maybe {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.magic-big-verdict.is-maybe {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+:root[data-theme='light'] .magic-big-verdict.is-maybe {
+  color: #b45309;
+  background: #fef3c7;
+}
+
 .magic-verdict-card.is-reinfuse {
   border-color: var(--border-strong);
 }
