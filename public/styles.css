@@ -5644,6 +5644,46 @@ body.is-private-user #view-album {
   color: var(--text);
 }
 
+.magic-verdict-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mi-tier-badge.magic-hero-tier {
+  font-size: 20px;
+  min-width: 58px;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+
+.magic-value-text {
+  font-size: 28px;
+  font-weight: 900;
+}
+
+.magic-value-text.tier-sss {
+  background: linear-gradient(135deg, #fbbf24 0%, #f97316 50%, #c084fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.magic-value-text.tier-ss { color: #fe9600; }
+.magic-value-text.tier-s { color: #d66aff; }
+.magic-value-text.tier-a { color: #38c6ff; }
+.magic-value-text.tier-b { color: #4ade80; }
+.magic-value-text.tier-c { color: var(--muted); }
+
+.magic-value-box.tier-sss { border-color: rgba(245, 158, 11, 0.7); }
+.magic-value-box.tier-ss { border-color: rgba(254, 150, 0, 0.6); }
+.magic-value-box.tier-s { border-color: rgba(206, 67, 252, 0.55); }
+.magic-value-box.tier-a { border-color: rgba(56, 189, 248, 0.5); }
+.magic-value-box.tier-b { border-color: rgba(74, 222, 128, 0.45); }
+
+:root[data-theme='light'] .magic-value-text.tier-s { color: #86198f; }
+:root[data-theme='light'] .magic-value-text.tier-a { color: #0369a1; }
+:root[data-theme='light'] .magic-value-text.tier-b { color: #15803d; }
+
 .magic-hero-kpis {
   display: flex;
   flex-wrap: wrap;

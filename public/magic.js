@@ -101,7 +101,16 @@
       label = '리롤 추천';
     }
 
-    return { verdict, label, t1, t2Plus, optT2Plus, expectedValue };
+    // 프로필과 동일한 6단계 등급 (SSS / SS / S / A / B / C)
+    let tier = 'C';
+    let tierCls = 'tier-c';
+    if (t2Plus >= 6) { tier = 'SSS'; tierCls = 'tier-sss'; }
+    else if (t2Plus >= 5 || (t1 >= 2 && optT2Plus >= 2)) { tier = 'SS'; tierCls = 'tier-ss'; }
+    else if (t2Plus >= 4 || optT2Plus >= 3 || (optT2Plus >= 2 && t2Plus >= 3)) { tier = 'S'; tierCls = 'tier-s'; }
+    else if (t2Plus >= 3 || t1 >= 2 || optT2Plus >= 2) { tier = 'A'; tierCls = 'tier-a'; }
+    else if (t2Plus >= 2 || t1 >= 1 || optT2Plus >= 1) { tier = 'B'; tierCls = 'tier-b'; }
+
+    return { verdict, label, tier, tierCls, expectedValue };
   }
 
   const OPT_TEXT_MAP = [
@@ -223,20 +232,19 @@
     const heroCard = mEl('section', `card magic-verdict-card is-${res.verdict}`);
     const heroRow = mEl('div', 'magic-hero-row');
 
-    const badgeBox = mEl('div', `magic-big-verdict is-${res.verdict}`, res.label);
+    const verdictWrap = mEl('div', 'magic-verdict-group');
+    verdictWrap.appendChild(mEl('span', `mi-tier-badge magic-hero-tier ${res.tierCls}`, res.tier));
+    verdictWrap.appendChild(mEl('div', `magic-big-verdict is-${res.verdict}`, res.label));
 
     const kpis = mEl('div', 'magic-hero-kpis');
-    const vBox = mEl('div', 'magic-kpi-box');
-    vBox.append(mEl('div', 'magic-kpi-lbl', '현재 가치'), mEl('div', 'magic-kpi-val', fmtGold(res.expectedValue)));
-    const sBox = mEl('div', 'magic-kpi-box');
-    sBox.append(
-      mEl('div', 'magic-kpi-lbl', '핵심 개수'),
-      mEl('div', 'magic-kpi-val', `상+ ${res.t2Plus}/6`),
-      mEl('div', 'magic-kpi-sub', `최상 ${res.t1} · 옵션 상+ ${res.optT2Plus}`)
+    const vBox = mEl('div', `magic-kpi-box magic-value-box ${res.tierCls}`);
+    vBox.append(
+      mEl('div', 'magic-kpi-lbl', '현재 가치'),
+      mEl('div', `magic-kpi-val magic-value-text ${res.tierCls}`, fmtGold(res.expectedValue))
     );
-    kpis.append(vBox, sBox);
+    kpis.appendChild(vBox);
 
-    heroRow.append(badgeBox, kpis);
+    heroRow.append(verdictWrap, kpis);
     heroCard.appendChild(heroRow);
     rootEl.appendChild(heroCard);
 
