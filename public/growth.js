@@ -281,7 +281,7 @@
   let rosterChars = [];
   let selectedChar = '';
   let armoryData = null;
-  let activeFilter = 'all'; // 'all' | 'hone' | 'gem' | 'magic' | 'engrave'
+  let activeFilter = 'all'; // 'all' | 'hone' | 'magic' | 'engrave'
   let loading = false;
   let statusMsg = '';
 
@@ -380,7 +380,6 @@
   function analyzeCharacter(data, siblings) {
     const profile = data?.profile || {};
     const equip = Array.isArray(data?.equipment) ? data.equipment : [];
-    const gems = Array.isArray(data?.gems?.Gems) ? data.gems.Gems : Array.isArray(data?.gems) ? data.gems : [];
     const engravings = data?.engravings || {};
 
     const rosterCount = Math.max(1, Array.isArray(siblings) ? siblings.length : 1);
@@ -447,45 +446,7 @@
       });
     }
 
-    // 3) 보석 레벨업 (가장 레벨 낮은 보석 우선, 딜보석 우선 tie-break)
-    const sortedGems = gems
-      .filter((g) => Number(g.Level) > 0)
-      .slice()
-      .sort((a, b) => {
-        const diff = (Number(a.Level) || 0) - (Number(b.Level) || 0);
-        if (diff !== 0) return diff;
-        const aDmg = /피해/.test(a.Name || '') ? 0 : 1;
-        const bDmg = /피해/.test(b.Name || '') ? 0 : 1;
-        return aDmg - bDmg;
-      });
-    if (sortedGems.length > 0 && Number(sortedGems[0].Level) < 10) {
-      const g0 = sortedGems[0];
-      const lv = Number(g0.Level) || 0;
-      const nextLv = lv + 1;
-      const isDmg = /피해/.test(g0.Name || '');
-      const cost = nextLv <= 6 ? 25000 : nextLv === 7 ? 75000 : nextLv === 8 ? 220000 : nextLv === 9 ? 650000 : 1800000;
-      const gain = nextLv <= 7 ? (isDmg ? 1.0 : 0.7) : nextLv === 8 ? (isDmg ? 1.2 : 0.9) : nextLv === 9 ? (isDmg ? 1.3 : 1.0) : (isDmg ? 1.5 : 1.1);
-      const eff = gain / (cost / 100000);
-      const gName = stripHtml(g0.Name || '').replace(/\d+레벨\s*/, '');
-      items.push({
-        id: 'gem_up',
-        cat: 'gem',
-        catLabel: '보석',
-        scopeLabel: '유동 자산',
-        icon: g0.Icon || '',
-        grade: g0.Grade || '',
-        cornerBadge: `${lv}`,
-        title: `${gName || '보석'} ${lv} → ${nextLv}레벨`,
-        current: `최저 레벨 보석`,
-        target: `되팔기·이동 가능`,
-        costGold: cost,
-        gainText: `딜 약 +${gain}%`,
-        effScore: Math.max(42, Math.min(92, Math.round(46 + eff * 20))),
-        tier: eff >= 1.1 ? 'SS' : eff >= 0.7 ? 'S' : eff >= 0.35 ? 'A' : 'B',
-      });
-    }
-
-    // 4) 마력주입 (빈 슬롯 / 8단계 미만 위상 균등화 / 옵션 개선)
+    // 3) 마력주입 (빈 슬롯 / 8단계 미만 위상 균등화 / 옵션 개선)
     const miTypes = new Set(['성물', '인장', '목걸이', '귀걸이', '반지', '팔찌']);
     const magicParts = equip
       .filter((e) => miTypes.has(e.Type))
@@ -655,7 +616,7 @@
     headCard.appendChild(titleRow);
 
     if (!window.authState?.user) {
-      headCard.appendChild(gEl('p', 'muted', '로그인하면 내 원정대 캐릭터의 실제 장비·보석·마력주입·각인서를 분석해 효율 순으로 추천합니다.'));
+      headCard.appendChild(gEl('p', 'muted', '로그인하면 내 원정대 캐릭터의 재련 · 마력주입 · 유물 각인서를 분석해 효율 순으로 추천합니다.'));
       rootEl.appendChild(headCard);
       return;
     }
@@ -710,9 +671,8 @@
     [
       ['all', '전체'],
       ['hone', '재련'],
-      ['gem', '보석'],
       ['magic', '마력주입'],
-      ['engrave', '각인서'],
+      ['engrave', '유물 각인서'],
     ].forEach(([k, txt]) => {
       const b = gEl('button', `pill ${activeFilter === k ? 'active' : ''}`, txt);
       b.type = 'button';
