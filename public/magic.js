@@ -370,7 +370,7 @@
       card.appendChild(loadBar);
     }
 
-    const grid = mEl('div', 'magic-slots-grid');
+    const grid = mEl('div', 'mi-drum-wrap');
     const topRec = res.rerollRecs?.[0] || null;
 
     // 리롤 대상 추천 요약 바 (가장 높은 %를 1순위로 선정)
@@ -402,23 +402,23 @@
       const g = GRD_BY_KEY[sl.grd] || GRADES[0];
       const isTopOpt = topRec && topRec.idx === idx && topRec.kind === 'opt';
       const isTopGrd = topRec && topRec.idx === idx && topRec.kind === 'grd';
-
-      const row = mEl('div', 'magic-slot-row');
-      row.appendChild(mEl('div', 'magic-slot-idx', `${idx + 1}줄`));
-
       const optRec = (res.rerollRecs || []).find((r) => r.idx === idx && r.kind === 'opt');
       const grdRec = (res.rerollRecs || []).find((r) => r.idx === idx && r.kind === 'grd');
 
-      const optWrap = mEl('div', `magic-slot-cell ${isTopOpt ? 'is-reroll-target' : ''}`);
-      const optHead = mEl('div', 'magic-cell-head');
-      const optLeft = mEl('span', 'magic-cell-badges');
-      optLeft.appendChild(mEl('span', `mi-grade-pill ${o.cls}`, o.tag));
-      if (isTopOpt) optLeft.appendChild(mEl('span', 'badge green', `1순위 ${optRec.recPct}%`));
-      optHead.append(
-        optLeft,
-        optRec && !isTopOpt ? mEl('span', 'muted', `리롤 ${optRec.recPct}%`) : mEl('span', '', '')
+      const row = mEl('div', 'mi-drum-row');
+
+      // 왼쪽 리롤 원형 아이콘 (옵션)
+      const optDial = mEl('div', `mi-drum-dial ${isTopOpt ? 'is-top' : optRec ? 'is-cand' : ''}`, '↻');
+      if (isTopOpt) optDial.title = `1순위 리롤 추천 (${optRec.recPct}%)`;
+      else if (optRec) optDial.title = `리롤 후보 (${optRec.recPct}%)`;
+
+      // 왼쪽 칸 (옵션) — 최상(tier 1)일 때만 연두색/청록 발광 배경!
+      const optCell = mEl(
+        'div',
+        `mi-drum-cell is-opt ${o.tier === 1 ? 'is-top-grade' : ''} ${isTopOpt ? 'is-reroll-target' : ''}`
       );
       const optSel = document.createElement('select');
+      optSel.className = `mi-drum-select ${o.cls}`;
       for (const item of OPTIONS) {
         const op = document.createElement('option');
         op.value = item.key;
@@ -430,18 +430,17 @@
         slots[idx].opt = optSel.value;
         render();
       });
-      optWrap.append(optHead, optSel);
+      optCell.appendChild(optSel);
+      if (isTopOpt) optCell.appendChild(mEl('span', 'mi-drum-rec-tag is-top', `1순위 ${optRec.recPct}%`));
+      else if (optRec) optCell.appendChild(mEl('span', 'mi-drum-rec-tag', `${optRec.recPct}%`));
 
-      const grdWrap = mEl('div', `magic-slot-cell ${isTopGrd ? 'is-reroll-target' : ''}`);
-      const grdHead = mEl('div', 'magic-cell-head');
-      const grdLeft = mEl('span', 'magic-cell-badges');
-      grdLeft.appendChild(mEl('span', `mi-grade-pill ${g.cls}`, g.tag));
-      if (isTopGrd) grdLeft.appendChild(mEl('span', 'badge green', `1순위 ${grdRec.recPct}%`));
-      grdHead.append(
-        grdLeft,
-        grdRec && !isTopGrd ? mEl('span', 'muted', `리롤 ${grdRec.recPct}%`) : mEl('span', '', '')
+      // 오른쪽 칸 (등급) — 최상(tier 1)일 때만 연두색/청록 발광 배경!
+      const grdCell = mEl(
+        'div',
+        `mi-drum-cell is-grd ${g.tier === 1 ? 'is-top-grade' : ''} ${isTopGrd ? 'is-reroll-target' : ''}`
       );
       const grdSel = document.createElement('select');
+      grdSel.className = `mi-drum-select ${g.cls}`;
       for (const item of GRADES) {
         const op = document.createElement('option');
         op.value = item.key;
@@ -453,9 +452,16 @@
         slots[idx].grd = grdSel.value;
         render();
       });
-      grdWrap.append(grdHead, grdSel);
+      grdCell.appendChild(grdSel);
+      if (isTopGrd) grdCell.appendChild(mEl('span', 'mi-drum-rec-tag is-top', `1순위 ${grdRec.recPct}%`));
+      else if (grdRec) grdCell.appendChild(mEl('span', 'mi-drum-rec-tag', `${grdRec.recPct}%`));
 
-      row.append(optWrap, grdWrap);
+      // 오른쪽 리롤 원형 아이콘 (등급)
+      const grdDial = mEl('div', `mi-drum-dial ${isTopGrd ? 'is-top' : grdRec ? 'is-cand' : ''}`, '↻');
+      if (isTopGrd) grdDial.title = `1순위 리롤 추천 (${grdRec.recPct}%)`;
+      else if (grdRec) grdDial.title = `리롤 후보 (${grdRec.recPct}%)`;
+
+      row.append(optDial, optCell, grdCell, grdDial);
       grid.appendChild(row);
     });
     card.appendChild(grid);

@@ -6581,3 +6581,153 @@ body.is-private-user #view-album {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==================== 인게임 스타일 마력주입 6칸 캡슐 UI ==================== */
+.mi-drum-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 14px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 45%, rgba(46, 36, 54, 0.72) 0%, rgba(16, 15, 22, 0.94) 100%);
+  border: 2px solid #7d6741;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.7), 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.mi-drum-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr 44px;
+  align-items: center;
+  gap: 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3c342b 0%, #24201b 50%, #3a3127 100%);
+  border: 1.5px solid #967c4c;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+.mi-drum-dial {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 800;
+  color: #a89a82;
+  background: radial-gradient(circle at 35% 30%, #3a3634, #141315);
+  border: 2px solid #6b5e4a;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.8);
+  user-select: none;
+}
+
+.mi-drum-dial.is-top {
+  color: #a7f3d0;
+  border-color: #22c55e;
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.65), inset 0 0 8px rgba(16, 185, 129, 0.45);
+}
+
+.mi-drum-dial.is-cand {
+  color: #e2d4bc;
+  border-color: #9e885d;
+}
+
+.mi-drum-cell {
+  position: relative;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, rgba(22, 20, 24, 0.92) 0%, rgba(34, 30, 34, 0.9) 50%, rgba(18, 17, 21, 0.95) 100%);
+  border: 1px solid rgba(150, 124, 76, 0.45);
+  transition: background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  overflow: hidden;
+}
+
+.mi-drum-cell.is-opt {
+  margin-left: 6px;
+  border-radius: 6px 0 0 6px;
+}
+
+.mi-drum-cell.is-grd {
+  margin-right: 6px;
+  border-left: 2px solid rgba(168, 140, 88, 0.65);
+  border-radius: 0 6px 6px 0;
+}
+
+/* 최상(tier 1)일 때만 인게임 연두/청록 발광 배경 */
+.mi-drum-cell.is-top-grade {
+  background: linear-gradient(90deg, rgba(8, 76, 68, 0.92) 0%, rgba(15, 134, 114, 0.85) 50%, rgba(8, 76, 68, 0.92) 100%);
+  border-color: #2dd4bf;
+  box-shadow: inset 0 0 18px rgba(45, 212, 191, 0.52), 0 0 10px rgba(45, 212, 191, 0.35);
+}
+
+.mi-drum-cell.is-reroll-target {
+  box-shadow: inset 0 0 0 2px #4ade80, 0 0 12px rgba(74, 222, 128, 0.45);
+}
+
+.mi-drum-select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  text-align-last: center;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 12px;
+  outline: none;
+  color: #f1f5f9;
+}
+
+.mi-drum-select option {
+  background: #14161f;
+  color: #f1f5f9;
+}
+
+.mi-drum-select.mi-t1 { color: #ffbe66; text-shadow: 0 0 8px rgba(254, 150, 0, 0.5); }
+.mi-drum-select.mi-t2 { color: #e29bff; text-shadow: 0 0 8px rgba(206, 67, 252, 0.4); }
+.mi-drum-select.mi-t3 { color: #67d5ff; }
+.mi-drum-select.mi-t4 { color: #b7ff66; }
+.mi-drum-select.mi-t5 { color: #e2e8f0; }
+
+.mi-drum-rec-tag {
+  position: absolute;
+  right: 6px;
+  bottom: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  pointer-events: none;
+}
+
+.mi-drum-rec-tag.is-top {
+  background: rgba(22, 163, 74, 0.92);
+  color: #f0fdf4;
+}
+
+@media (max-width: 600px) {
+  .mi-drum-row {
+    grid-template-columns: 32px 1fr 1fr 32px;
+  }
+  .mi-drum-dial {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+  .mi-drum-cell {
+    height: 40px;
+  }
+  .mi-drum-select {
+    font-size: 13px;
+    padding: 0 4px;
+  }
+}
