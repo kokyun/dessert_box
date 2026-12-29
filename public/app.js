@@ -1095,6 +1095,9 @@ function switchView(viewName, opts = {}) {
   if (isPrivateOnly && ['party', 'album'].includes(viewName)) {
     viewName = 'profile';
   }
+  if (viewName === 'magic' && !window.authState?.isAdmin) {
+    viewName = 'profile';
+  }
   document.querySelectorAll('.nav-link').forEach((b) => {
     b.classList.toggle('active', b.dataset.view === viewName);
   });

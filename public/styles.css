@@ -5550,6 +5550,56 @@ body.is-private-user #view-album {
   border-color: var(--border-strong);
 }
 
+.magic-hero-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.magic-big-verdict {
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  padding: 12px 26px;
+  border-radius: 14px;
+  border: 2px solid var(--border-strong);
+  background: var(--bg-elev);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.magic-big-verdict.is-bis {
+  border-color: var(--gold);
+  background: rgba(240, 194, 107, 0.2);
+  color: var(--gold);
+}
+
+.magic-big-verdict.is-reroll {
+  border-color: var(--green);
+  background: rgba(76, 212, 149, 0.18);
+  color: var(--green);
+}
+
+.magic-big-verdict.is-reinfuse {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.magic-hero-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1;
+  min-width: 240px;
+}
+
+.magic-hero-kpis .magic-kpi-box {
+  flex: 1;
+  min-width: 140px;
+}
+
 .magic-verdict-title {
   font-size: 20px;
   font-weight: 800;
