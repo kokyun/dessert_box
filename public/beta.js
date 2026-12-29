@@ -1108,6 +1108,112 @@
           betaContent.appendChild(card);
         };
 
+        const parseMagicInfusion = (item) => {
+          let phase = item.EnchantLevel > 0 ? Number(item.EnchantLevel) : 0;
+          let baseEffect = '';
+          const lines = [];
+          const COLOR_GRADE_MAP = {
+            '#fe9600': { grade: '최상', cls: 'mi-t1' },
+            '#ce43fc': { grade: '상', cls: 'mi-t2' },
+            '#00b5ff': { grade: '중', cls: 'mi-t3' },
+            '#91fe02': { grade: '하', cls: 'mi-t4' },
+            '#ffffff': { grade: '최하', cls: 'mi-t5' },
+          };
+          try {
+            const tip = JSON.parse(item.Tooltip || '{}');
+            for (const v of Object.values(tip)) {
+              if (!v || v.type !== 'ItemPartBox') continue;
+              const rawH = String(v.value?.Element_000 || '');
+              const rawB = String(v.value?.Element_001 || '');
+              const h = rawH.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+              if (h.includes('[마력 주입]')) {
+                const pm = h.match(/위상\s*(\d+)\s*단계/);
+                if (pm) phase = Number(pm[1]);
+              }
+              if (h.includes('위상 기본 효과') && !h.includes('마력 주입 효과')) {
+                baseEffect = rawB.replace(/<br\s*\/?>/gi, ' · ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+              }
+              if (h.includes('마력 주입 효과')) {
+                const parts = rawB.split(/<br\s*\/?>/i);
+                for (const part of parts) {
+                  const colorM = part.match(/<FONT[^>]*COLOR=['"](#[0-9a-fA-F]{6})['"][^>]*>([^<]+)<\/FONT>/i);
+                  const cleanText = part.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                  if (!cleanText) continue;
+                  const hex = colorM ? colorM[1].toLowerCase() : '#ffffff';
+                  const mapped = COLOR_GRADE_MAP[hex] || { grade: '최하', cls: 'mi-t5' };
+                  const valText = colorM ? colorM[2].trim() : '';
+                  const statText = colorM ? cleanText.replace(valText, '').trim() : cleanText;
+                  lines.push({ statText, valText, grade: mapped.grade, cls: mapped.cls, hex });
+                }
+              }
+            }
+          } catch {}
+          if (!phase && !lines.length) return null;
+          return { phase, baseEffect, lines };
+        };
+
+        // 5-1) 프로필 전용 마력 주입 현황 카드 (위상 1~11단계 + 최상/상/중/하/최하 색상 배지)
+        const magicItems = accList
+          .map((item) => ({ item, mi: parseMagicInfusion(item) }))
+          .filter((x) => x.mi !== null);
+        if (magicItems.length) {
+          const miCard = bEl('section', 'card beta-magic-card');
+          tagSection(miCard, 'profile', '프로필');
+          const miHead = bEl('h3', 'card-title', `마력 주입 현황 (${magicItems.length}부위)`);
+          const legend = bEl('div', 'mi-legend');
+          [
+            ['최상', 'mi-t1'],
+            ['상', 'mi-t2'],
+            ['중', 'mi-t3'],
+            ['하', 'mi-t4'],
+            ['최하', 'mi-t5'],
+          ].forEach(([lbl, cls]) => legend.appendChild(bEl('span', `mi-grade-pill ${cls}`, lbl)));
+          miHead.appendChild(legend);
+          miCard.appendChild(miHead);
+
+          const miGrid = bEl('div', 'mi-grid');
+          for (const { item, mi } of magicItems) {
+            const box = bEl('div', 'mi-slot-box');
+            const top = bEl('div', 'mi-slot-top');
+            const left = bEl('div', 'mi-slot-left');
+            if (item.Icon) {
+              const ic = document.createElement('img');
+              ic.src = item.Icon;
+              ic.alt = item.Type;
+              ic.className = 'mi-slot-icon';
+              left.appendChild(ic);
+            }
+            left.appendChild(bEl('strong', 'mi-slot-type', item.Type));
+            top.appendChild(left);
+            top.appendChild(
+              bEl(
+                'span',
+                `mi-phase-badge ${mi.phase >= 8 ? 'high' : mi.phase >= 4 ? 'mid' : ''}`,
+                `위상 ${mi.phase}단계`
+              )
+            );
+            box.appendChild(top);
+
+            if (mi.baseEffect) {
+              box.appendChild(bEl('div', 'mi-base-effect', mi.baseEffect));
+            }
+
+            const linesWrap = bEl('div', 'mi-lines');
+            for (const ln of mi.lines) {
+              const row = bEl('div', 'mi-line-row');
+              row.appendChild(bEl('span', `mi-grade-pill ${ln.cls}`, ln.grade));
+              row.appendChild(bEl('span', 'mi-line-stat', ln.statText));
+              if (ln.valText) row.appendChild(bEl('strong', `mi-line-val ${ln.cls}`, ln.valText));
+              linesWrap.appendChild(row);
+            }
+            box.appendChild(linesWrap);
+            attachTip(box, item.Name, item.Tooltip);
+            miGrid.appendChild(box);
+          }
+          miCard.appendChild(miGrid);
+          betaContent.appendChild(miCard);
+        }
+
         renderEquipGroup('장비 (슬롯 재련 · 연마)', gearList, false);
         renderEquipGroup('장신구 · 특수 (마력 주입 · 연마)', accList, true);
       }

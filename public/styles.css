@@ -5661,3 +5661,177 @@ body.is-private-user #view-album {
     text-align: left;
   }
 }
+
+/* ==================== 프로필 > 마력 주입 현황 (위상 1~11 · 최상/상/중/하/최하 색상) ==================== */
+.beta-magic-card .card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mi-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+}
+
+.mi-slot-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 0.15s ease;
+}
+
+.mi-slot-box:hover {
+  border-color: var(--gold);
+}
+
+.mi-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mi-slot-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.mi-slot-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.mi-slot-type {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.mi-phase-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gold-dim);
+  border: 1px solid rgba(240, 194, 107, 0.45);
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.mi-phase-badge.mid {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.5);
+  color: #60a5fa;
+}
+
+.mi-phase-badge.high {
+  background: rgba(254, 150, 0, 0.18);
+  border-color: rgba(254, 150, 0, 0.65);
+  color: #fe9600;
+}
+
+.mi-base-effect {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.mi-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mi-line-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.mi-line-stat {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mi-grade-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+/* 최상(주황), 상(보라), 중(파랑), 하(초록), 최하(흰색) */
+.mi-grade-pill.mi-t1 {
+  background: rgba(254, 150, 0, 0.2);
+  border: 1px solid #fe9600;
+  color: #fe9600;
+}
+.mi-grade-pill.mi-t2 {
+  background: rgba(206, 67, 252, 0.2);
+  border: 1px solid #ce43fc;
+  color: #d66aff;
+}
+.mi-grade-pill.mi-t3 {
+  background: rgba(0, 181, 255, 0.18);
+  border: 1px solid #00b5ff;
+  color: #38c6ff;
+}
+.mi-grade-pill.mi-t4 {
+  background: rgba(145, 254, 2, 0.16);
+  border: 1px solid #91fe02;
+  color: #91fe02;
+}
+.mi-grade-pill.mi-t5 {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  color: #f8fafc;
+}
+
+.mi-line-val.mi-t1 { color: #fe9600; }
+.mi-line-val.mi-t2 { color: #d66aff; }
+.mi-line-val.mi-t3 { color: #38c6ff; }
+.mi-line-val.mi-t4 { color: #91fe02; }
+.mi-line-val.mi-t5 { color: #f8fafc; }
+
+:root[data-theme='light'] .mi-grade-pill.mi-t4,
+:root[data-theme='light'] .mi-line-val.mi-t4 {
+  color: #3f7d00;
+  border-color: #65a30d;
+}
+:root[data-theme='light'] .mi-grade-pill.mi-t5,
+:root[data-theme='light'] .mi-line-val.mi-t5 {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #334155;
+}
