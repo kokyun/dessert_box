@@ -1278,6 +1278,26 @@
           miHead.appendChild(legend);
           miCard.appendChild(miHead);
 
+          const calcMagicTier = (lines) => {
+            let t1 = 0;
+            let t2Plus = 0;
+            let optT2Plus = 0;
+            for (const ln of lines || []) {
+              const isOptValid = /스킬\s*위력|스킬\s*피해/.test(ln.statText || '');
+              const isOptT1 = /스킬\s*위력/.test(ln.statText || '');
+              if (isOptT1) t1++;
+              if (isOptValid) { t2Plus++; optT2Plus++; }
+              if (ln.cls === 'mi-t1') t1++;
+              if (ln.cls === 'mi-t1' || ln.cls === 'mi-t2') t2Plus++;
+            }
+            if (t2Plus >= 6) return { tier: 'SSS', cls: 'tier-sss' };
+            if (t2Plus >= 5 || (t1 >= 2 && optT2Plus >= 2)) return { tier: 'SS', cls: 'tier-ss' };
+            if (t2Plus >= 4 || optT2Plus >= 3 || (optT2Plus >= 2 && t2Plus >= 3)) return { tier: 'S', cls: 'tier-s' };
+            if (t2Plus >= 3 || t1 >= 2 || optT2Plus >= 2) return { tier: 'A', cls: 'tier-a' };
+            if (t2Plus >= 2 || t1 >= 1 || optT2Plus >= 1) return { tier: 'B', cls: 'tier-b' };
+            return { tier: 'C', cls: 'tier-c' };
+          };
+
           const miGrid = bEl('div', 'mi-grid');
           for (const { item, mi, isRelic } of magicItems) {
             const box = bEl('div', `mi-slot-box ${isRelic ? 'is-relic' : 'is-acc'}`);
@@ -1293,13 +1313,18 @@
             left.appendChild(bEl('span', `mi-kind-tag ${isRelic ? 'relic' : 'acc'}`, isRelic ? '보구' : '장신구'));
             left.appendChild(bEl('strong', 'mi-slot-type', item.Type));
             top.appendChild(left);
-            top.appendChild(
+
+            const rightBadges = bEl('div', 'mi-slot-right');
+            const mt = calcMagicTier(mi.lines);
+            rightBadges.appendChild(bEl('span', `mi-tier-badge ${mt.cls}`, mt.tier));
+            rightBadges.appendChild(
               bEl(
                 'span',
                 `mi-phase-badge ${mi.phase >= 8 ? 'high' : mi.phase >= 4 ? 'mid' : ''}`,
                 `위상 ${mi.phase}단계`
               )
             );
+            top.appendChild(rightBadges);
             box.appendChild(top);
 
             if (mi.baseEffect) {
