@@ -661,7 +661,6 @@
       const badges = gEl('div', 'growth-item-top');
       badges.append(
         gEl('span', 'growth-rank', '1순위 추천'),
-        gEl('span', `mi-tier-badge ${tierBadgeCls(topItem.tier)}`, topItem.tier),
         gEl('span', `growth-scope-chip ${topItem.cat === 'engrave' ? 'is-roster' : ''}`, topItem.scopeLabel)
       );
       heroInfo.append(
@@ -715,7 +714,6 @@
       const top = gEl('div', 'growth-item-top');
       top.append(
         gEl('span', 'growth-rank', `${idx + 1}순위`),
-        gEl('span', `mi-tier-badge ${tierBadgeCls(it.tier)}`, it.tier),
         gEl('span', `growth-scope-chip ${it.cat === 'engrave' ? 'is-roster' : ''}`, it.scopeLabel)
       );
       body.append(
