@@ -428,53 +428,55 @@
 
     const items = [];
 
-    // 0) 장비 연마 (템렙 + 전투력 동시 상승 — 2부 입장컷은 연마로만!)
+    // 0) 장비 연마 (템렙 + 전투력 동시 상승 — 최저 2부위)
     const polishable = equip
       .filter((e) => ['무기', '투구', '어깨', '상의', '하의', '장갑', '허리띠'].includes(e.Type))
-      .map((item) => ({ ...item, g: parseGearGrowth(item) }));
-    const lowestPolish = polishable.slice().sort((a, b) => a.g.polishLv - b.g.polishLv)[0];
-    if (lowestPolish && lowestPolish.g.polishLv < 20) {
-      const pLv = lowestPolish.g.polishLv;
-      const cost = pLv < 6 ? 25000 : pLv < 12 ? 60000 : 140000;
-      items.push({
-        id: 'polish_low',
-        cat: 'polish',
-        catLabel: '연마',
-        menuPath: '인게임 [연마]',
-        effectTag: '전투력+템렙',
-        chanceTag: '확정',
-        scopeLabel: '캐릭',
-        icon: lowestPolish.Icon || '',
-        grade: lowestPolish.Grade || '',
-        cornerBadge: `연마${pLv}`,
-        title: `${lowestPolish.Type} · 연마 ${pLv} → ${pLv + 1}단계`,
-        meta: `현재 연마 ${pLv}단계`,
-        costGold: cost,
-        effScore: goalMode === 'ilvl' ? 100 : 88,
+      .map((item) => ({ ...item, g: parseGearGrowth(item) }))
+      .sort((a, b) => a.g.polishLv - b.g.polishLv);
+    polishable
+      .filter((p) => p.g.polishLv < 20)
+      .slice(0, 2)
+      .forEach((p, idx) => {
+        const pLv = p.g.polishLv;
+        const cost = pLv < 6 ? 25000 : pLv < 12 ? 60000 : 140000;
+        items.push({
+          id: `polish_${p.Type}`,
+          cat: 'polish',
+          catLabel: '연마',
+          menuPath: '인게임 [연마]',
+          effectTag: '전투력+템렙',
+          chanceTag: '확정',
+          scopeLabel: '캐릭',
+          icon: p.Icon || '',
+          grade: p.Grade || '',
+          cornerBadge: `연마${pLv}`,
+          title: `${p.Type} · 연마 ${pLv} → ${pLv + 1}단계`,
+          meta: `현재 연마 ${pLv}단계`,
+          costGold: cost,
+          effScore: goalMode === 'ilvl' ? 100 - idx * 3 : 89 - idx * 3,
+        });
       });
-    }
 
     // 1) 슬롯 재련 누락(0단계, 허리띠 포함) 최우선 탐지
     const zeroHoneParts = polishable.filter((p) => p.g.honeLv === 0);
-    if (zeroHoneParts.length > 0) {
-      const z0 = zeroHoneParts[0];
+    zeroHoneParts.slice(0, 3).forEach((z, idx) => {
       items.push({
-        id: 'hone_zero',
+        id: `hone_zero_${z.Type}`,
         cat: 'hone',
         catLabel: '재련',
         menuPath: '인게임 [재련]',
         effectTag: '전투력만',
         chanceTag: '확률',
         scopeLabel: '누락 0단',
-        icon: z0.Icon || '',
-        grade: z0.Grade || '',
+        icon: z.Icon || '',
+        grade: z.Grade || '',
         cornerBadge: '0단',
-        title: `${z0.Type} · 슬롯 재련 0 → 1단계`,
-        meta: `0단계 부위 ${zeroHoneParts.length}개 (${zeroHoneParts.map((x) => x.Type).join(', ')})`,
+        title: `${z.Type} · 슬롯 재련 0 → 1단계`,
+        meta: `0단계 누락 부위 (${zeroHoneParts.length}개)`,
         costGold: 15000,
-        effScore: goalMode === 'ilvl' ? 40 : 98,
+        effScore: goalMode === 'ilvl' ? 40 - idx : 98 - idx,
       });
-    }
+    });
 
     // 2) 무기 슬롯 재련 (2부 대격변 기준 — 품질 없음, 프로필 [재련] 단계와 동일)
     const weapon = equip.find((e) => e.Type === '무기');
@@ -503,46 +505,49 @@
       }
     }
 
-    // 3) 방어구/허리띠 슬롯 재련 (1단계 이상 중 최저 부위)
+    // 3) 방어구/허리띠 슬롯 재련 (1단계 이상 중 최저 2부위)
     const armors = equip
       .filter((e) => ['투구', '어깨', '상의', '하의', '장갑', '허리띠'].includes(e.Type))
       .map((a) => ({ ...a, g: parseGearGrowth(a) }))
       .filter((a) => a.g.honeLv > 0)
       .sort((a, b) => a.g.honeLv - b.g.honeLv);
-    if (armors.length > 0) {
-      const a0 = armors[0];
-      const nextLv = a0.g.honeLv + 1;
-      const cost = a0.g.honeLv < 10 ? 55000 : a0.g.honeLv < 16 ? 130000 : 280000;
+    armors.slice(0, 2).forEach((a, idx) => {
+      const nextLv = a.g.honeLv + 1;
+      const cost = a.g.honeLv < 10 ? 55000 : a.g.honeLv < 16 ? 130000 : 280000;
       const eff = 0.7 / (cost / 100000);
       items.push({
-        id: 'hone_armor',
+        id: `hone_armor_${a.Type}`,
         cat: 'hone',
         catLabel: '재련',
         menuPath: '인게임 [재련]',
         effectTag: '전투력만',
         chanceTag: '확률',
         scopeLabel: '캐릭',
-        icon: a0.Icon || '',
-        grade: a0.Grade || '',
-        cornerBadge: `${a0.g.honeLv}단`,
-        title: `${a0.Type} · 슬롯 재련 ${a0.g.honeLv} → ${nextLv}단계`,
-        meta: a0.g.polishLv > 0 ? `연마 ${a0.g.polishLv}단계 · 최저 부위` : `슬롯 재련 ${a0.g.honeLv}단계`,
+        icon: a.Icon || '',
+        grade: a.Grade || '',
+        cornerBadge: `${a.g.honeLv}단`,
+        title: `${a.Type} · 슬롯 재련 ${a.g.honeLv} → ${nextLv}단계`,
+        meta: a.g.polishLv > 0 ? `연마 ${a.g.polishLv}단계 · 슬롯 재련 ${a.g.honeLv}단계` : `슬롯 재련 ${a.g.honeLv}단계`,
         costGold: cost,
-        effScore: goalMode === 'ilvl' ? 24 : Math.max(30, Math.min(72, Math.round(34 + eff * 17))),
+        effScore: goalMode === 'ilvl' ? 24 - idx : Math.max(30, Math.min(72, Math.round(34 + eff * 17))) - idx * 2,
       });
-    }
+    });
 
     // 4) 마력주입 (빈 슬롯 / 8단계 미만 위상 균등화 / 옵션 개선) — 실시간 마력핵 시세 반영
     const miTypes = new Set(['성물', '인장', '목걸이', '귀걸이', '반지', '팔찌']);
+    const miCounts = {};
     const magicParts = equip
       .filter((e) => miTypes.has(e.Type))
       .map((item) => {
+        miCounts[item.Type] = (miCounts[item.Type] || 0) + 1;
+        const label = ['귀걸이', '반지'].includes(item.Type) ? `${item.Type}${miCounts[item.Type]}` : item.Type;
         const mi = parseMagicInfo(item);
         const t1 = mi.lines.filter((l) => l.ot === 1).length + mi.lines.filter((l) => l.gt === 1).length;
         const t2Plus = mi.lines.filter((l) => l.ot <= 2).length + mi.lines.filter((l) => l.gt <= 2).length;
         const optT2Plus = mi.lines.filter((l) => l.ot <= 2).length;
         return {
           type: item.Type,
+          label,
           icon: item.Icon || '',
           grade: item.Grade || '',
           isRelic: item.Type === '성물' || item.Type === '인장',
@@ -556,84 +561,80 @@
     const avgPhase = magicParts.length ? magicParts.reduce((s, p) => s + p.phase, 0) / magicParts.length : 0;
 
     const emptyParts = magicParts.filter((p) => p.lines.length === 0);
-    if (emptyParts.length > 0) {
-      const p0 = emptyParts[0];
-      const coreP = p0.isRelic ? liveCorePrices.relic : liveCorePrices.accessory;
+    emptyParts.slice(0, 2).forEach((p, idx) => {
+      const coreP = p.isRelic ? liveCorePrices.relic : liveCorePrices.accessory;
       items.push({
-        id: 'magic_empty',
+        id: `magic_empty_${p.label}`,
         cat: 'magic',
         catLabel: '마력주입',
         menuPath: '인게임 [마력 주입]',
         effectTag: '전투력만',
         chanceTag: '확률',
         scopeLabel: '빈칸',
-        icon: p0.icon,
-        grade: p0.grade,
+        icon: p.icon,
+        grade: p.grade,
         cornerBadge: '빈칸',
-        title: `${p0.type} · 마력주입 미주입`,
+        title: `${p.label} · 마력주입 미주입`,
         meta: `미주입 ${emptyParts.length}부위 · 마력핵 ${coreP.toLocaleString('ko-KR')}G`,
         costGold: Math.round(coreP * 10 + 3000),
-        effScore: goalMode === 'ilvl' ? 35 : 99,
+        effScore: goalMode === 'ilvl' ? 35 - idx : 99 - idx,
       });
-    }
+    });
 
     const lowPhaseParts = magicParts
       .filter((p) => p.lines.length > 0 && p.phase < 8)
       .sort((a, b) => a.phase - b.phase);
-    if (lowPhaseParts.length > 0) {
-      const p0 = lowPhaseParts[0];
-      const coreP = p0.isRelic ? liveCorePrices.relic : liveCorePrices.accessory;
+    lowPhaseParts.slice(0, 3).forEach((p, idx) => {
+      const coreP = p.isRelic ? liveCorePrices.relic : liveCorePrices.accessory;
       items.push({
-        id: 'magic_phase',
+        id: `magic_phase_${p.label}`,
         cat: 'magic',
         catLabel: '마력주입',
         menuPath: '인게임 [마력 주입]',
         effectTag: '전투력만',
         chanceTag: '확률',
-        scopeLabel: p0.isRelic ? '보구' : '장신구',
-        icon: p0.icon,
-        grade: p0.grade,
-        cornerBadge: `${p0.phase}단`,
-        title: `${p0.type} · 위상 ${p0.phase} → ${Math.min(8, p0.phase + 1)}단계`,
+        scopeLabel: p.isRelic ? '보구' : '장신구',
+        icon: p.icon,
+        grade: p.grade,
+        cornerBadge: `${p.phase}단`,
+        title: `${p.label} · 위상 ${p.phase} → ${Math.min(8, p.phase + 1)}단계`,
         meta: `평균 위상 ${avgPhase.toFixed(1)}단계 · 마력핵 ${coreP.toLocaleString('ko-KR')}G`,
-        costGold: Math.round(coreP * (p0.isRelic ? 100 : 120)),
-        effScore: goalMode === 'ilvl' ? 25 : 86,
+        costGold: Math.round(coreP * (p.isRelic ? 100 : 120)),
+        effScore: goalMode === 'ilvl' ? 25 - idx : 85 - idx * 3,
       });
-    }
+    });
 
     const weakParts = magicParts
       .filter((p) => p.lines.length > 0 && !(p.t2Plus >= 3 && (p.t1 >= 2 || p.optT2Plus >= 2)))
       .sort((a, b) => a.t2Plus - b.t2Plus || a.t1 - b.t1);
-    if (weakParts.length > 0) {
-      const p0 = weakParts[0];
-      const coreP = p0.isRelic ? liveCorePrices.relic : liveCorePrices.accessory;
+    weakParts.slice(0, 2).forEach((p, idx) => {
+      const coreP = p.isRelic ? liveCorePrices.relic : liveCorePrices.accessory;
       items.push({
-        id: 'magic_opt',
+        id: `magic_opt_${p.label}`,
         cat: 'magic',
         catLabel: '마력주입',
         menuPath: '인게임 [마력 주입]',
         effectTag: '전투력만',
         chanceTag: '확률',
-        scopeLabel: p0.isRelic ? '보구' : '장신구',
-        icon: p0.icon,
-        grade: p0.grade,
-        cornerBadge: `${p0.t2Plus}/6`,
-        title: `${p0.type} · 마력주입 옵션`,
-        meta: `유효 ${p0.t2Plus}/6 · 최상 ${p0.t1}`,
-        costGold: Math.round(coreP * (p0.isRelic ? 160 : 180)),
-        effScore: goalMode === 'ilvl' ? 15 : 54,
+        scopeLabel: p.isRelic ? '보구' : '장신구',
+        icon: p.icon,
+        grade: p.grade,
+        cornerBadge: `${p.t2Plus}/6`,
+        title: `${p.label} · 마력주입 옵션`,
+        meta: `유효 ${p.t2Plus}/6 · 최상 ${p.t1}`,
+        costGold: Math.round(coreP * (p.isRelic ? 160 : 180)),
+        effScore: goalMode === 'ilvl' ? 15 - idx : 56 - idx * 4,
       });
-    }
+    });
 
-    // 5) 유물 각인서 (원정대 공유, 확정)
+    // 5) 유물 각인서 (원정대 공유, 확정 — 상위 2종)
     const arkEngr = Array.isArray(engravings?.ArkPassiveEffects) ? engravings.ArkPassiveEffects : [];
     const incompleteEngr = arkEngr.filter((e) => Number(e.Level || 0) < 4);
-    if (incompleteEngr.length > 0) {
-      const e0 = incompleteEngr[0];
+    incompleteEngr.slice(0, 2).forEach((e, idx) => {
       const singleCost = 220000;
       const eff = (1.1 / (singleCost / 100000)) * activeRosterCount;
       items.push({
-        id: 'engrave_relic',
+        id: `engrave_relic_${idx}`,
         cat: 'engrave',
         catLabel: '각인서',
         menuPath: '인게임 [각인]',
@@ -643,14 +644,15 @@
         icon: '',
         grade: '유물',
         cornerBadge: `×${activeRosterCount}`,
-        title: `유물 각인서 · ${e0.Name || '핵심 각인'}`,
+        title: `유물 각인서 · ${e.Name || '핵심 각인'}`,
         meta: `미완료 ${incompleteEngr.length}종`,
         costGold: singleCost,
-        effScore: goalMode === 'ilvl' ? 20 : Math.min(94, Math.round(52 + eff * 12)),
+        effScore: goalMode === 'ilvl' ? 20 - idx : Math.min(94, Math.round(52 + eff * 12)) - idx * 3,
       });
-    }
+    });
 
     items.sort((a, b) => b.effScore - a.effScore);
+    const top10 = items.slice(0, 10);
 
     return {
       profile,
@@ -659,7 +661,7 @@
       rosterCount,
       activeRosterCount,
       avgPhase,
-      items,
+      items: top10,
     };
   }
 
@@ -942,7 +944,7 @@
     statusMsg = `${charName} 스펙 분석 중...`;
     render();
     try {
-      const res = await fetch(`/api/armory/${encodeURIComponent(charName)}`, { cache: 'no-store' });
+      const res = await fetch(`/api/armory/${encodeURIComponent(charName)}?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) {
         statusMsg = '전투정보실 조회 실패';
         armoryData = null;
@@ -965,23 +967,21 @@
     render();
     const mainName = window.authState?.user?.main_character_name;
     if (!mainName) return;
-    if (!rosterChars.length) {
-      statusMsg = '내 원정대 목록 불러오는 중...';
-      render();
-      try {
-        const res = await fetch(`/api/roster/${encodeURIComponent(mainName)}`, { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          rosterChars = (Array.isArray(data?.siblings) ? data.siblings : [])
-            .filter((c) => parseNum(c.ItemAvgLevel) >= 1700)
-            .slice()
-            .sort((a, b) => parseNum(b.ItemAvgLevel) - parseNum(a.ItemAvgLevel));
-        }
-      } catch {}
-    }
+    statusMsg = '내 원정대 목록 불러오는 중...';
+    render();
+    try {
+      const res = await fetch(`/api/roster/${encodeURIComponent(mainName)}?t=${Date.now()}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        rosterChars = (Array.isArray(data?.siblings) ? data.siblings : [])
+          .filter((c) => parseNum(c.ItemAvgLevel) >= 1700)
+          .slice()
+          .sort((a, b) => parseNum(b.ItemAvgLevel) - parseNum(a.ItemAvgLevel));
+      }
+    } catch {}
     const target = selectedChar || rosterChars[0]?.CharacterName || mainName;
     try {
-      const pr = await fetch('/api/magic-prices', { cache: 'no-store' });
+      const pr = await fetch(`/api/magic-prices?t=${Date.now()}`, { cache: 'no-store' });
       if (pr.ok) {
         const pd = await pr.json();
         if (pd?.accessory?.core?.minPrice) liveCorePrices.accessory = Number(pd.accessory.core.minPrice);
