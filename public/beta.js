@@ -1310,7 +1310,9 @@
           })();
 
           const calcMagicTier = (lines) => {
+            let t1 = 0;
             let t2Plus = 0;
+            let optT2Plus = 0;
             let totalScoreInt = 0;
             for (const ln of lines || []) {
               const st = ln.statText || '';
@@ -1320,7 +1322,9 @@
               else if (/기본\s*공격력/.test(st)) ot = 3;
               else if (/힘|민첩|지능/.test(st)) ot = 4;
               const gt = ln.cls === 'mi-t1' ? 1 : ln.cls === 'mi-t2' ? 2 : ln.cls === 'mi-t3' ? 3 : ln.cls === 'mi-t4' ? 4 : 5;
-              if (ot <= 2) t2Plus++;
+              if (ot === 1) t1++;
+              if (ot <= 2) { t2Plus++; optT2Plus++; }
+              if (gt === 1) t1++;
               if (gt <= 2) t2Plus++;
               totalScoreInt += Math.round((MI_OPT_S[ot] + MI_GRD_S[gt]) * 10);
             }
@@ -1329,12 +1333,21 @@
               if (s >= totalScoreInt) pAtLeast += p;
             }
             const rolls = 1 / Math.max(1e-9, Math.min(1, pAtLeast));
-            if (t2Plus >= 6 || rolls >= 5000) return { tier: 'SSS', cls: 'tier-sss' };
-            if (rolls >= 1000) return { tier: 'SS', cls: 'tier-ss' };
-            if (rolls >= 150) return { tier: 'S', cls: 'tier-s' };
-            if (rolls >= 15) return { tier: 'A', cls: 'tier-a' };
-            if (rolls >= 3) return { tier: 'B', cls: 'tier-b' };
-            return { tier: 'C', cls: 'tier-c' };
+            const isBis = t2Plus >= 6;
+            const isStrongReroll = t2Plus >= 3 && (t1 >= 2 || optT2Plus >= 2);
+            let tier = 'C';
+            let cls = 'tier-c';
+            if (isBis || rolls >= 5000) { tier = 'SSS'; cls = 'tier-sss'; }
+            else if (rolls >= 1000) { tier = 'SS'; cls = 'tier-ss'; }
+            else if (rolls >= 150) { tier = 'S'; cls = 'tier-s'; }
+            else if (rolls >= 15) { tier = 'A'; cls = 'tier-a'; }
+            else if (rolls >= 3) { tier = 'B'; cls = 'tier-b'; }
+            // 최상 2개 단독 등 발사대(애매)/재주입은 B 이하로 제한
+            if (!isBis && !isStrongReroll && ['SSS', 'SS', 'S', 'A'].includes(tier)) {
+              tier = 'B';
+              cls = 'tier-b';
+            }
+            return { tier, cls };
           };
 
           const miGrid = bEl('div', 'mi-grid');

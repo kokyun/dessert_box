@@ -108,18 +108,24 @@
 
     let verdict = 'reinfuse';
     let label = '재주입';
+    const isStrongReroll = t2Plus >= 3 && (t1 >= 2 || optT2Plus >= 2);
+    const isMaybe =
+      (t1 >= 2 && t2Plus < 3) ||
+      (optT2Plus >= 2 && t2Plus < 3) ||
+      (optT2Plus === 1 && t1 >= 1 && t2Plus >= 3);
+
     if (t2Plus === 6) {
       verdict = 'bis';
       label = '종결';
-    } else if (optT2Plus === 1 && t1 >= 1 && t2Plus >= 3 && t1 < 2) {
-      verdict = 'maybe';
-      label = '애매 (비추)';
-    } else if (t1 >= 2 || t2Plus >= 3 || optT2Plus >= 2) {
+    } else if (isStrongReroll) {
       verdict = 'reroll';
       label = '리롤 추천';
+    } else if (isMaybe) {
+      verdict = 'maybe';
+      label = '애매 (비추)';
     }
 
-    // 등급은 예상 기대 시도수(가치)와 완전히 단조 일치시켜 역전 방지 (프로필과 동일 기준)
+    // 등급은 예상 기대 시도수 기반이되, 최상 2개 단독 등 발사대(애매)/재주입은 B 이하로 제한
     let tier = 'C';
     let tierCls = 'tier-c';
     if (t2Plus >= 6 || expectedRolls >= 5000) { tier = 'SSS'; tierCls = 'tier-sss'; }
@@ -127,6 +133,11 @@
     else if (expectedRolls >= 150) { tier = 'S'; tierCls = 'tier-s'; }
     else if (expectedRolls >= 15) { tier = 'A'; tierCls = 'tier-a'; }
     else if (expectedRolls >= 3) { tier = 'B'; tierCls = 'tier-b'; }
+
+    if ((verdict === 'maybe' || verdict === 'reinfuse') && ['SSS', 'SS', 'S', 'A'].includes(tier)) {
+      tier = 'B';
+      tierCls = 'tier-b';
+    }
 
     // 리롤 추천/애매 시: 뜨기 어려운 조건(옵션 11.5% > 등급 16.0%) 및 현재 낮은 티어 우선으로 리롤 추천 % 산출
     let rerollRecs = [];
