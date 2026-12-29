@@ -2,9 +2,154 @@ import { callGemini } from '../../lib/gemini.js';
 
 function cleanSearchKeyword(raw) {
   return String(raw || '')
+    .replace(/\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일\s*(이후|부터|이상)?/g, '')
+    .replace(/\d{1,2}\s*월\s*\d{1,2}\s*일\s*(이후|부터|이상)?/g, '')
+    .replace(/\d{4}[-./]\d{1,2}[-./]\d{1,2}\s*(이후|부터)?/g, '')
+    .replace(/(최근\s*)?(일주일|한\s*달|\d+\s*일)\s*(이내|동안|전부터|안)?/g, '')
+    .replace(/(이번\s*주|이번\s*달|오늘|어제)/g, '')
     .replace(/(공략\s*좀|공략점|알려\s*줘|알려주세요|찾아\s*줘|정리해\s*줘|부탁|좀|해\s*줘)\s*$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function toIsoDate(d) {
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+
+function detectDateRange(rawQuery) {
+  const s = String(rawQuery || '');
+  const nowKst = new Date(Date.now() + 9 * 3600 * 1000);
+  const y = nowKst.getUTCFullYear();
+
+  // 1) YYYY년 M월 D일
+  let m = s.match(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+  if (m) {
+    const afterDate = `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+    return { afterDate, label: `${afterDate} 이후`, days: null };
+  }
+  // 2) YYYY-MM-DD / YYYY.MM.DD / YYYY/MM/DD
+  m = s.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+  if (m) {
+    const afterDate = `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+    return { afterDate, label: `${afterDate} 이후`, days: null };
+  }
+  // 3) M월 D일
+  m = s.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+  if (m) {
+    const afterDate = `${y}-${pad2(m[1])}-${pad2(m[2])}`;
+    return { afterDate, label: `${afterDate} 이후`, days: null };
+  }
+  // 4) 상대 기간
+  if (/오늘/.test(s)) {
+    const afterDate = toIsoDate(nowKst);
+    return { afterDate, label: '오늘', days: 1 };
+  }
+  if (/어제/.test(s)) {
+    const d = new Date(nowKst.getTime() - 1 * 86400 * 1000);
+    return { afterDate: toIsoDate(d), label: '어제 이후', days: 2 };
+  }
+  m = s.match(/(\d{1,3})\s*일\s*(이내|동안|전|이후)?/);
+  if (m) {
+    const days = Math.max(1, Math.min(365, Number(m[1])));
+    const d = new Date(nowKst.getTime() - days * 86400 * 1000);
+    return { afterDate: toIsoDate(d), label: `최근 ${days}일`, days };
+  }
+  if (/일주일|이번\s*주|1주/.test(s)) {
+    const d = new Date(nowKst.getTime() - 7 * 86400 * 1000);
+    return { afterDate: toIsoDate(d), label: '최근 7일', days: 7 };
+  }
+  if (/한\s*달|이번\s*달|1달|30일/.test(s)) {
+    const d = new Date(nowKst.getTime() - 30 * 86400 * 1000);
+    return { afterDate: toIsoDate(d), label: '최근 30일', days: 30 };
+  }
+  return null;
+}
+
+function decodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+async function searchGoogle(env, keyword, dateRange) {
+  const qBase = `로스트아크 ${keyword}`.trim();
+  const qWithDate = dateRange?.afterDate ? `${qBase} after:${dateRange.afterDate}` : qBase;
+  const afterMs = dateRange?.afterDate ? Date.parse(`${dateRange.afterDate}T00:00:00+09:00`) : 0;
+
+  // 1) Google Custom Search API (환경변수 설정 시)
+  if (env?.GOOGLE_SEARCH_API_KEY && env?.GOOGLE_SEARCH_CX) {
+    try {
+      const params = new URLSearchParams({
+        key: env.GOOGLE_SEARCH_API_KEY,
+        cx: env.GOOGLE_SEARCH_CX,
+        q: qBase,
+        num: '6',
+        hl: 'ko',
+        gl: 'kr',
+      });
+      if (dateRange?.afterDate) {
+        const compact = dateRange.afterDate.replace(/-/g, '');
+        params.set('sort', `date:r:${compact}:`);
+      }
+      const res = await fetch(`https://www.googleapis.com/customsearch/v1?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        const items = Array.isArray(data?.items) ? data.items : [];
+        return items.slice(0, 6).map((it) => ({
+          title: String(it.title || ''),
+          url: String(it.link || ''),
+          snippet: String(it.snippet || ''),
+          source: String(it.displayLink || 'Google'),
+          published_text: '',
+        }));
+      }
+    } catch {}
+  }
+
+  // 2) 공식 Google News RSS 검색 (API 키 없이도 안정적 · CAPTCHA 없음)
+  try {
+    const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(qWithDate)}&hl=ko&gl=KR&ceid=KR:ko`;
+    const res = await fetch(rssUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (!res.ok) return [];
+    const xml = await res.text();
+    const out = [];
+    const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+    let m;
+    while ((m = itemRe.exec(xml)) && out.length < 6) {
+      const block = m[1];
+      const title = decodeXmlEntities((block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || '').trim();
+      const link = decodeXmlEntities((block.match(/<link>([\s\S]*?)<\/link>/i) || [])[1] || '').trim();
+      const pubDate = decodeXmlEntities((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1] || '').trim();
+      const src = decodeXmlEntities((block.match(/<source[^>]*>([\s\S]*?)<\/source>/i) || [])[1] || 'Google').trim();
+      if (!title || !link) continue;
+      if (afterMs && pubDate) {
+        const ts = Date.parse(pubDate);
+        if (!Number.isNaN(ts) && ts < afterMs) continue;
+      }
+      const pubIso = pubDate ? (() => {
+        const d = new Date(Date.parse(pubDate) + 9 * 3600 * 1000);
+        return Number.isNaN(d.getTime()) ? '' : toIsoDate(d);
+      })() : '';
+      out.push({
+        title,
+        url: link,
+        snippet: '',
+        source: src || 'Google',
+        published_text: pubIso,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 function stripTags(html) {
@@ -318,6 +463,10 @@ export async function onRequestPost({ env, request }) {
     }
   }
 
+  // 유튜브 · 인벤 이후 구글 검색 수행 (질문에 기간 조건이 있으면 기간 필터 자동 적용)
+  const dateRange = detectDateRange(rawQuery);
+  const googleResults = await searchGoogle(env, keyword, dateRange);
+
   let aiSummary = {
     headline: `${keyword} 공략 요약`,
     overview: '수집된 유튜브 영상과 커뮤니티 글을 참고해 주세요.',
@@ -349,6 +498,10 @@ export async function onRequestPost({ env, request }) {
       })
       .join('\n\n') || '(검색 결과 없음)';
 
+    const googleContextText = googleResults
+      .map((g, i) => `${i + 1}. [${g.source}${g.published_text ? ` · ${g.published_text}` : ''}] ${g.title}${g.snippet ? `\n   요약: ${g.snippet}` : ''}`)
+      .join('\n') || '(검색 결과 없음)';
+
     try {
       const res = await callGemini(env, {
         feature: 'guide-search',
@@ -356,7 +509,8 @@ export async function onRequestPost({ env, request }) {
         temperature: 0.2,
         system: [
           '너는 로스트아크(2부 신들의 전쟁 포함) 실전 공략 전문가다.',
-          '반드시 아래 제공된 [유튜브 설명란/자막]과 [인벤 글 본문]의 실제 내용을 우선 근거로 삼아 구체적으로 작성하라.',
+          '반드시 아래 제공된 [유튜브 설명란/자막], [인벤 글 본문], [구글 검색 결과]의 실제 내용을 우선 근거로 삼아 구체적으로 작성하라.',
+          dateRange ? `질문에 기간 조건("${dateRange.label}")이 있으므로, 해당 기간 이후의 자료를 최우선으로 반영하라.` : '',
           '절대 "스킬을 잘 돌리세요", "기믹을 숙지하세요" 같은 뻔한 요약만 쓰지 마라.',
           '질문 유형에 맞게 실제 정보를 최대한 자세히 적어라:',
           '- 스킬 사이클 질문: 실제 스킬 순서(예: A → B → C), 오프너/주력 딜사이클/아덴(버스트) 타이밍, 쿨감/시너지 연계',
@@ -368,13 +522,16 @@ export async function onRequestPost({ env, request }) {
         ].join('\n'),
         prompt: `
 유저 질문: "${rawQuery}"
-검색 키워드: "${keyword}"
+검색 키워드: "${keyword}"${dateRange ? `\n기간 필터: ${dateRange.label} (${dateRange.afterDate} 이후)` : ''}
 
 [수집된 유튜브 영상 (상위 ${analyzedYt}개 설명란/자막 분석)]
 ${ytContextText}
 
 [수집된 인벤 커뮤니티 글 (상위 ${analyzedInven}개 본문 분석)]
 ${invenContextText}
+
+[구글 검색 결과 (${googleResults.length}개)]
+${googleContextText}
 
 반환 JSON 스키마:
 {
@@ -429,10 +586,12 @@ ${invenContextText}
     ok: true,
     query: rawQuery,
     keyword,
+    dateRange,
     model,
-    analyzed: { youtube: analyzedYt, inven: analyzedInven },
+    analyzed: { youtube: analyzedYt, inven: analyzedInven, google: googleResults.length },
     aiSummary,
     youtubeVideos,
     communityPosts,
+    googleResults,
   });
 }

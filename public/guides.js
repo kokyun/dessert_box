@@ -442,6 +442,7 @@
     const phases = [
       '유튜브 영상 · 자막 찾는 중...',
       '인벤 커뮤니티 본문 읽는 중...',
+      '구글 검색 결과 수집 중...',
       'AI가 핵심 공략 정리하는 중...',
     ];
     const timerId = setInterval(() => {
@@ -467,13 +468,15 @@
 
       const yt = Array.isArray(data.youtubeVideos) ? data.youtubeVideos : [];
       const cm = Array.isArray(data.communityPosts) ? data.communityPosts : [];
+      const gg = Array.isArray(data.googleResults) ? data.googleResults : [];
       const analyzed = data.analyzed || {};
       if (statusEl) {
         const extra = [];
         if (analyzed.youtube) extra.push(`유튜브 본문/자막 ${analyzed.youtube}개`);
         if (analyzed.inven) extra.push(`인벤 본문 ${analyzed.inven}개`);
-        statusEl.textContent = `'${data.keyword}' 검색 완료 · 유튜브 ${yt.length}개 · 커뮤니티 글 ${cm.length}개${
-          extra.length ? ` (정밀 분석: ${extra.join(', ')})` : ''
+        if (data.dateRange?.label) extra.push(`기간: ${data.dateRange.label}`);
+        statusEl.textContent = `'${data.keyword}' 검색 완료 · 유튜브 ${yt.length}개 · 인벤 ${cm.length}개 · 구글 ${gg.length}개${
+          extra.length ? ` (${extra.join(', ')})` : ''
         }`;
       }
 
@@ -595,6 +598,33 @@
         cmCard.appendChild(list);
       }
       resultsEl.appendChild(cmCard);
+
+      // 4) 구글 검색 결과 (유튜브·인벤 이후)
+      if (gg.length) {
+        const gCard = sEl('section', 'card');
+        const gHead = sEl('div', 'card-title');
+        gHead.appendChild(sEl('span', '', `구글 검색 결과 (${gg.length}개)${data.dateRange?.label ? ` · ${data.dateRange.label}` : ''}`));
+        gCard.appendChild(gHead);
+        const list = sEl('div', 'todo-roster-list');
+        for (const g of gg) {
+          const a = sEl('a', 'todo-check-item guide-community-row');
+          a.href = g.url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.style.textDecoration = 'none';
+          a.style.color = 'inherit';
+          a.appendChild(sEl('span', 'badge', g.source || 'Google'));
+          const textWrap = sEl('div', 'guide-community-text');
+          textWrap.appendChild(sEl('span', 'todo-item-label', g.title));
+          const sub = [g.published_text, g.snippet].filter(Boolean).join(' · ');
+          if (sub) textWrap.appendChild(sEl('span', 'guide-community-snippet', sub));
+          a.appendChild(textWrap);
+          a.appendChild(sEl('span', 'todo-tag', '보기 ↗'));
+          list.appendChild(a);
+        }
+        gCard.appendChild(list);
+        resultsEl.appendChild(gCard);
+      }
     } catch (err) {
       if (statusEl) statusEl.textContent = `검색 오류: ${err.message}`;
     } finally {
