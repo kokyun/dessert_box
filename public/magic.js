@@ -34,6 +34,11 @@
     { opt: 'skill_dmg', grd: 't2' },
     { opt: 'base_atk', grd: 't4' },
   ];
+  let rosterChars = [];
+  let selectedChar = '';
+  let loadedParts = []; // [{ label, type, isRelic, lines: [{ opt, grd }] }]
+  let selectedPartIdx = -1;
+  let loadStatus = '';
 
   function mEl(tag, cls, text) {
     const n = document.createElement(tag);
@@ -99,6 +104,114 @@
     return { verdict, label, t1, t2Plus, optT2Plus, expectedValue };
   }
 
+  const OPT_TEXT_MAP = [
+    [/스킬\s*위력/, 'skill_power'],
+    [/스킬\s*피해/, 'skill_dmg'],
+    [/기본\s*공격력/, 'base_atk'],
+    [/힘|민첩|지능/, 'main_stat'],
+    [/최대\s*마나/, 'max_mp'],
+    [/물리\s*방어력/, 'pdef'],
+    [/마법\s*방어력/, 'mdef'],
+  ];
+  const COLOR_GRD_MAP = {
+    '#fe9600': 't1',
+    '#ce43fc': 't2',
+    '#00b5ff': 't3',
+    '#91fe02': 't4',
+    '#ffffff': 't5',
+  };
+
+  function parseArmoryMagicParts(equipment) {
+    const out = [];
+    const counts = {};
+    const validTypes = new Set(['성물', '인장', '목걸이', '귀걸이', '반지', '팔찌']);
+    for (const item of equipment || []) {
+      if (!validTypes.has(item.Type)) continue;
+      let lines = [];
+      try {
+        const tip = JSON.parse(item.Tooltip || '{}');
+        for (const v of Object.values(tip)) {
+          if (!v || v.type !== 'ItemPartBox') continue;
+          const h = String(v.value?.Element_000 || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          if (!h.includes('마력 주입 효과')) continue;
+          const rawB = String(v.value?.Element_001 || '');
+          for (const part of rawB.split(/<br\s*\/?>/i)) {
+            const clean = part.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            if (!clean) continue;
+            const cm = part.match(/COLOR=['"](#[0-9a-fA-F]{6})['"]/i);
+            const grd = (cm && COLOR_GRD_MAP[cm[1].toLowerCase()]) || 't5';
+            let opt = 'max_mp';
+            for (const [re, key] of OPT_TEXT_MAP) {
+              if (re.test(clean)) { opt = key; break; }
+            }
+            lines.push({ opt, grd });
+          }
+        }
+      } catch {}
+      if (!lines.length) continue;
+      while (lines.length < 3) lines.push({ opt: 'max_mp', grd: 't5' });
+      counts[item.Type] = (counts[item.Type] || 0) + 1;
+      const dupIdx = counts[item.Type];
+      const label = ['귀걸이', '반지'].includes(item.Type) ? `${item.Type}${dupIdx}` : item.Type;
+      out.push({
+        label,
+        type: item.Type,
+        isRelic: item.Type === '성물' || item.Type === '인장',
+        lines: lines.slice(0, 3),
+      });
+    }
+    const order = { 성물: 0, 인장: 1, 목걸이: 2, 귀걸이: 3, 반지: 4, 팔찌: 5 };
+    out.sort((a, b) => (order[a.type] ?? 9) - (order[b.type] ?? 9));
+    return out;
+  }
+
+  async function loadCharacterParts(charName) {
+    if (!charName) return;
+    selectedChar = charName;
+    loadStatus = '불러오는 중...';
+    loadedParts = [];
+    selectedPartIdx = -1;
+    render();
+    try {
+      const res = await fetch(`/api/armory/${encodeURIComponent(charName)}`, { cache: 'no-store' });
+      if (!res.ok) {
+        loadStatus = '조회 실패';
+        render();
+        return;
+      }
+      const json = await res.json();
+      const equip = json?.data?.equipment || [];
+      loadedParts = parseArmoryMagicParts(equip);
+      loadStatus = loadedParts.length ? '' : '마력주입 부위 없음';
+      if (loadedParts.length) {
+        selectedPartIdx = 0;
+        slots = loadedParts[0].lines.map((l) => ({ ...l }));
+        mode = loadedParts[0].isRelic ? 'relic' : 'accessory';
+      }
+    } catch {
+      loadStatus = '오류';
+    }
+    render();
+  }
+
+  async function loadRosterChars() {
+    const mainName = window.authState?.user?.main_character_name;
+    if (!mainName) return;
+    try {
+      const res = await fetch(`/api/roster/${encodeURIComponent(mainName)}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const parseI = (v) => parseFloat(String(v || '0').replace(/,/g, '')) || 0;
+      rosterChars = (Array.isArray(data?.siblings) ? data.siblings : [])
+        .slice()
+        .sort((a, b) => parseI(b.ItemAvgLevel) - parseI(a.ItemAvgLevel));
+      if (!selectedChar && rosterChars.length) {
+        selectedChar = rosterChars[0].CharacterName;
+      }
+      render();
+    } catch {}
+  }
+
   function render() {
     if (!rootEl) return;
     rootEl.innerHTML = '';
@@ -147,6 +260,45 @@
     });
     head.appendChild(pills);
     card.appendChild(head);
+
+    // 내 원정대 캐릭터 불러오기 바
+    if (rosterChars.length || loadStatus) {
+      const loadBar = mEl('div', 'magic-load-bar');
+      if (rosterChars.length) {
+        const cSel = document.createElement('select');
+        cSel.className = 'magic-char-select';
+        for (const c of rosterChars) {
+          const op = document.createElement('option');
+          op.value = c.CharacterName;
+          op.textContent = `${c.CharacterName} (${c.CharacterClassName} · ${c.ItemAvgLevel})`;
+          if (c.CharacterName === selectedChar) op.selected = true;
+          cSel.appendChild(op);
+        }
+        cSel.addEventListener('change', () => loadCharacterParts(cSel.value));
+        const loadBtn = mEl('button', 'btn-secondary', '불러오기');
+        loadBtn.type = 'button';
+        loadBtn.addEventListener('click', () => loadCharacterParts(cSel.value));
+        loadBar.append(cSel, loadBtn);
+      }
+      if (loadedParts.length) {
+        const pWrap = mEl('div', 'filter-pills');
+        loadedParts.forEach((pt, idx) => {
+          const pb = mEl('button', `pill ${idx === selectedPartIdx ? 'active' : ''}`, pt.label);
+          pb.type = 'button';
+          pb.addEventListener('click', () => {
+            selectedPartIdx = idx;
+            slots = pt.lines.map((l) => ({ ...l }));
+            mode = pt.isRelic ? 'relic' : 'accessory';
+            render();
+          });
+          pWrap.appendChild(pb);
+        });
+        loadBar.appendChild(pWrap);
+      } else if (loadStatus) {
+        loadBar.appendChild(mEl('span', 'muted', loadStatus));
+      }
+      card.appendChild(loadBar);
+    }
 
     const grid = mEl('div', 'magic-slots-grid');
     slots.forEach((sl, idx) => {
@@ -199,6 +351,7 @@
 
   async function loadMagicView() {
     render();
+    loadRosterChars();
     try {
       const res = await fetch('/api/magic-prices', { cache: 'no-store' });
       if (res.ok) {
