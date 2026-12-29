@@ -1028,6 +1028,7 @@ const VIEW_ROUTES = {
   'guide-search': '/guide-search',
   album: '/album',
   suggestions: '/suggestions',
+  magic: '/magic',
   'admin-usage': '/admin-usage',
   'admin-users': '/admin-users',
 };
@@ -1121,6 +1122,8 @@ function switchView(viewName, opts = {}) {
     if (typeof window.loadAlbumView === 'function') window.loadAlbumView();
   } else if (viewName === 'suggestions') {
     if (typeof window.loadSuggestionsView === 'function') window.loadSuggestionsView();
+  } else if (viewName === 'magic') {
+    if (typeof window.loadMagicView === 'function') window.loadMagicView();
   } else if (viewName === 'admin-usage') {
     if (typeof window.loadAdminUsageView === 'function') window.loadAdminUsageView();
   } else if (viewName === 'admin-users') {

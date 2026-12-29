@@ -5499,3 +5499,165 @@ body.is-private-user #view-party,
 body.is-private-user #view-album {
   display: none !important;
 }
+
+/* ==================== 놀이터 > 마력주입 시뮬레이터 ==================== */
+.magic-top-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.magic-price-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.magic-num-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.magic-num-field input {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.magic-verdict-card {
+  margin-top: 14px;
+  border-width: 2px;
+}
+
+.magic-verdict-card.is-bis {
+  border-color: var(--gold);
+  background: rgba(240, 194, 107, 0.12);
+}
+
+.magic-verdict-card.is-reroll {
+  border-color: var(--green);
+  background: rgba(76, 212, 149, 0.1);
+}
+
+.magic-verdict-card.is-reinfuse {
+  border-color: var(--border-strong);
+}
+
+.magic-verdict-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.magic-verdict-reasons {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.magic-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.magic-kpi-box {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+
+.magic-kpi-lbl {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.magic-kpi-val {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text);
+  margin-top: 4px;
+}
+
+.magic-kpi-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.magic-slots-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.magic-slot-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+
+.magic-slot-idx {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--gold);
+  text-align: center;
+}
+
+.magic-slot-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.magic-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+}
+
+.magic-slot-cell select {
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.magic-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+@media (max-width: 640px) {
+  .magic-slot-row {
+    grid-template-columns: 1fr;
+  }
+  .magic-slot-idx {
+    text-align: left;
+  }
+}
