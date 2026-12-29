@@ -400,12 +400,18 @@
       const row = mEl('div', 'magic-slot-row');
       row.appendChild(mEl('div', 'magic-slot-idx', `${idx + 1}줄`));
 
+      const optRec = (res.rerollRecs || []).find((r) => r.idx === idx && r.kind === 'opt');
+      const grdRec = (res.rerollRecs || []).find((r) => r.idx === idx && r.kind === 'grd');
+
       const optWrap = mEl('div', `magic-slot-cell ${isTopOpt ? 'is-reroll-target' : ''}`);
       const optHead = mEl('div', 'magic-cell-head');
       const optLeft = mEl('span', 'magic-cell-badges');
       optLeft.appendChild(mEl('span', `mi-grade-pill ${o.cls}`, o.tag));
-      if (isTopOpt) optLeft.appendChild(mEl('span', 'badge green', `1순위 ${topRec.recPct}%`));
-      optHead.append(optLeft, mEl('span', 'muted', `${(o.prob * 100).toFixed(1)}%`));
+      if (isTopOpt) optLeft.appendChild(mEl('span', 'badge green', `1순위 ${optRec.recPct}%`));
+      optHead.append(
+        optLeft,
+        optRec && !isTopOpt ? mEl('span', 'muted', `리롤 ${optRec.recPct}%`) : mEl('span', '', '')
+      );
       const optSel = document.createElement('select');
       for (const item of OPTIONS) {
         const op = document.createElement('option');
@@ -424,8 +430,11 @@
       const grdHead = mEl('div', 'magic-cell-head');
       const grdLeft = mEl('span', 'magic-cell-badges');
       grdLeft.appendChild(mEl('span', `mi-grade-pill ${g.cls}`, g.tag));
-      if (isTopGrd) grdLeft.appendChild(mEl('span', 'badge green', `1순위 ${topRec.recPct}%`));
-      grdHead.append(grdLeft, mEl('span', 'muted', `${(g.prob * 100).toFixed(1)}%`));
+      if (isTopGrd) grdLeft.appendChild(mEl('span', 'badge green', `1순위 ${grdRec.recPct}%`));
+      grdHead.append(
+        grdLeft,
+        grdRec && !isTopGrd ? mEl('span', 'muted', `리롤 ${grdRec.recPct}%`) : mEl('span', '', '')
+      );
       const grdSel = document.createElement('select');
       for (const item of GRADES) {
         const op = document.createElement('option');
