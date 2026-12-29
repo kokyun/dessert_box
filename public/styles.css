@@ -5500,6 +5500,25 @@ body.is-private-user #view-album {
   display: none !important;
 }
 
+/* ==================== 폭풍건의 메뉴 강조 (항상 맨 아래) ==================== */
+.nav-link.nav-link-suggest {
+  margin-top: 4px;
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 9px;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.nav-link.nav-link-suggest:hover {
+  background: var(--gold-dim);
+  color: var(--gold);
+}
+
+:root[data-theme='light'] .nav-link.nav-link-suggest {
+  color: #b45309;
+  border-top-color: #cbd5e1;
+}
+
 /* ==================== 놀이터 > 마력주입 시뮬레이터 ==================== */
 .magic-top-controls {
   display: flex;

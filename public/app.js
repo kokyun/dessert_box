@@ -1091,12 +1091,16 @@ window.refreshAllData = function () {
 
 function switchView(viewName, opts = {}) {
   const { push = true, replace = false } = opts;
-  const isPrivateOnly = Boolean(window.authState?.user?.is_private && !window.authState?.isAdmin);
-  if (isPrivateOnly && ['party', 'album'].includes(viewName)) {
-    viewName = 'profile';
-  }
-  if (viewName === 'magic' && !window.authState?.isAdmin) {
-    viewName = 'profile';
+  // 인증 응답이 도착한 이후에만 권한 리다이렉트를 수행 (새로고침 시 현재 URL 유지)
+  if (window.authState?.loaded) {
+    const isAdmin = Boolean(window.authState?.isAdmin);
+    const isPrivateOnly = Boolean(window.authState?.user?.is_private && !isAdmin);
+    if (isPrivateOnly && ['party', 'album'].includes(viewName)) {
+      viewName = 'profile';
+    }
+    if (!isAdmin && ['magic', 'admin-usage', 'admin-users'].includes(viewName)) {
+      viewName = 'profile';
+    }
   }
   document.querySelectorAll('.nav-link').forEach((b) => {
     b.classList.toggle('active', b.dataset.view === viewName);

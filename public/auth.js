@@ -5,6 +5,7 @@ const RESET_IDLE_MS = 5000;
 window.authState = {
   isAdmin: false,
   user: null,
+  loaded: false,
 };
 
 let logoClickCount = 0;
@@ -34,10 +35,24 @@ function applyAdminUI() {
   if (raidBetaNavBtn) raidBetaNavBtn.hidden = false;
   const albumNavBtn = document.getElementById('nav-album');
   if (albumNavBtn) albumNavBtn.hidden = isPrivateOnly;
-  if (isPrivateOnly) {
+
+  // 인증 로드 완료 후에만 권한 없는 뷰 리다이렉트 (새로고침 시 /magic 등 튕김 방지)
+  if (window.authState?.loaded) {
     const activeView = document.querySelector('.view-section.active')?.id?.replace(/^view-/, '') || '';
-    if (['party', 'album'].includes(activeView) && typeof window.switchView === 'function') {
+    const blockedForPrivate = isPrivateOnly && ['party', 'album'].includes(activeView);
+    const blockedForNonAdmin = !isAdmin && ['magic', 'admin-usage', 'admin-users'].includes(activeView);
+    if ((blockedForPrivate || blockedForNonAdmin) && typeof window.switchView === 'function') {
       window.switchView('profile', { replace: true });
+    } else if (activeView === 'magic' && isAdmin) {
+      window.loadMagicView?.();
+    } else if (activeView === 'admin-usage' && isAdmin) {
+      window.loadAdminUsageView?.();
+    } else if (activeView === 'admin-users' && isAdmin) {
+      window.loadAdminUsersView?.();
+    } else if (activeView === 'album' && !isPrivateOnly) {
+      window.loadAlbumView?.();
+    } else if (activeView === 'suggestions') {
+      window.loadSuggestionsView?.();
     }
   }
 
@@ -104,6 +119,7 @@ async function checkAuth() {
   }
 
   // 사이트 접근 시 무조건 로그인 필요 → 미로그인 시 전용 로그인 페이지(/login.html)로 리다이렉트
+  window.authState.loaded = true;
   if (!window.authState.user && !window.authState.isAdmin) {
     window.location.replace('/login.html');
     return;
