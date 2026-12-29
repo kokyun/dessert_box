@@ -3013,7 +3013,7 @@
       ]);
       const members = mRes.ok ? (await mRes.json()).members || [] : [];
       const parties = pRes.ok ? (await pRes.json()).parties || [] : [];
-      const activeMembers = members.filter((m) => m.is_active !== false);
+      const activeMembers = members;
 
       const runsMap = new Map();
       for (const p of parties) {
@@ -3032,7 +3032,7 @@
       }
       poolChars.sort((a, b) => parseNum(b.item_avg_level) - parseNum(a.item_avg_level));
 
-      betaRaidMsg.textContent = `ON 원정대 ${activeMembers.length}명 · 1,700+ 캐릭터 ${poolChars.length}명 · 이번주 파티 ${parties.length}개 기준`;
+      betaRaidMsg.textContent = `전체 원정대 ${activeMembers.length}명 · 1,700+ 캐릭터 ${poolChars.length}명 (숨김 제외) · 이번주 파티 ${parties.length}개 기준`;
 
       cachedPoolChars = poolChars;
       cachedRunsMap = runsMap;
