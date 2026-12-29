@@ -734,6 +734,95 @@
     const report = analyzeCharacter(armoryData, rosterChars);
     const topItem = report.items[0];
 
+    // 1725+ 전용 "이렇게만 하세요" 따라잡기 가이드
+    if (report.ilvl < 1725) {
+      const gate = gEl('section', 'card growth-gate-card');
+      gate.append(
+        gEl('div', 'card-title', '1725+ 따라잡기 가이드'),
+        gEl('p', 'muted', `현재 ${selectedChar} · Lv.${report.ilvl} — 1725 이상 캐릭터에서 단계별 체크리스트가 열립니다.`)
+      );
+      rootEl.appendChild(gate);
+    } else {
+      const equip = Array.isArray(armoryData?.equipment) ? armoryData.equipment : [];
+      const gearTypes = new Set(['무기', '투구', '어깨', '상의', '하의', '장갑', '허리띠']);
+      const gearRows = equip.filter((e) => gearTypes.has(e.Type)).map((e) => ({ type: e.Type, g: parseGearGrowth(e) }));
+      const zeroHone = gearRows.filter((x) => x.g.honeLv === 0);
+      const lowPolish = gearRows.slice().sort((a, b) => a.g.polishLv - b.g.polishLv)[0];
+      const lowHone = gearRows.slice().sort((a, b) => a.g.honeLv - b.g.honeLv)[0];
+
+      const miTypes = new Set(['성물', '인장', '목걸이', '귀걸이', '반지', '팔찌']);
+      const miRows = equip.filter((e) => miTypes.has(e.Type)).map((e) => ({ type: e.Type, mi: parseMagicInfo(e) }));
+      const emptyMi = miRows.filter((x) => x.mi.lines.length === 0);
+      const under8Mi = miRows.filter((x) => x.mi.phase < 8).sort((a, b) => a.mi.phase - b.mi.phase);
+
+      const arkEngr = Array.isArray(armoryData?.engravings?.ArkPassiveEffects) ? armoryData.engravings.ArkPassiveEffects : [];
+      const leftEngr = arkEngr.filter((e) => Number(e.Level || 0) < 4);
+
+      const steps = [
+        {
+          no: 1,
+          menu: '[재련]',
+          title: '0단계 누락 슬롯 채우기 (허리띠 포함)',
+          done: zeroHone.length === 0,
+          now: zeroHone.length === 0 ? '완료' : zeroHone.map((x) => x.type).join(', '),
+        },
+        {
+          no: 2,
+          menu: '[마력 주입]',
+          title: '빈 슬롯 8부위 전부 기본 주입',
+          done: emptyMi.length === 0,
+          now: emptyMi.length === 0 ? '완료' : emptyMi.map((x) => x.type).join(', '),
+        },
+        {
+          no: 3,
+          menu: '[연마]',
+          title: '장비 연마 최저 부위 올리기 (전투력+템렙)',
+          done: Boolean(lowPolish && lowPolish.g.polishLv >= 10),
+          now: lowPolish ? `${lowPolish.type} 연마 ${lowPolish.g.polishLv}단계` : '-',
+        },
+        {
+          no: 4,
+          menu: '[마력 주입]',
+          title: '전 부위 위상 8단계 균등 맞추기',
+          done: miRows.length > 0 && under8Mi.length === 0,
+          now: under8Mi.length ? `${under8Mi[0].type} ${under8Mi[0].mi.phase}단계 (${under8Mi.length}부위 남음)` : '전 부위 8단계+',
+        },
+        {
+          no: 5,
+          menu: '[재련]',
+          title: '무기 우선 → 최저 부위 슬롯 균등 재련',
+          done: Boolean(lowHone && lowHone.g.honeLv >= 16),
+          now: lowHone ? `${lowHone.type} ${lowHone.g.honeLv}단계` : '-',
+        },
+        {
+          no: 6,
+          menu: '[각인]',
+          title: `유물 각인서 (원정대 ×${report.activeRosterCount}캐릭 공유)`,
+          done: arkEngr.length > 0 && leftEngr.length === 0,
+          now: leftEngr.length ? `미완료 ${leftEngr.length}종` : '완료',
+        },
+      ];
+
+      let nextIdx = steps.findIndex((s) => !s.done);
+      const guideCard = gEl('section', 'card growth-roadmap-card');
+      const doneCount = steps.filter((s) => s.done).length;
+      guideCard.appendChild(gEl('div', 'card-title', `1725+ 따라잡기 가이드 · ${doneCount}/${steps.length} 완료`));
+      const list = gEl('div', 'growth-steps');
+      steps.forEach((st, i) => {
+        const isCurrent = i === nextIdx;
+        const row = gEl('div', `growth-step-row ${st.done ? 'is-done' : isCurrent ? 'is-current' : ''}`);
+        row.append(
+          gEl('span', 'growth-step-num', st.done ? '✓' : `STEP ${st.no}`),
+          gEl('span', 'growth-menu-chip', st.menu),
+          gEl('strong', 'growth-step-title', st.title),
+          gEl('span', 'growth-step-now', isCurrent ? `👉 ${st.now}` : st.now)
+        );
+        list.appendChild(row);
+      });
+      guideCard.appendChild(list);
+      rootEl.appendChild(guideCard);
+    }
+
     // 1순위 추천 히어로 배너 (큰 썸네일 + 핵심 수치만!)
     if (topItem) {
       const hero = gEl('section', 'card growth-hero-card');
