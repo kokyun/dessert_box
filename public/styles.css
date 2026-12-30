@@ -6900,6 +6900,133 @@ body.is-private-user #view-album {
   line-height: 1.85;
 }
 
+/* ==================== 놀이터 > 다운로드 ==================== */
+.dl-hero-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-color: rgba(245, 197, 107, 0.45);
+}
+
+.dl-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.dl-hero-info {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.dl-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.dl-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.dl-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dl-btn-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+
+.dl-meta {
+  font-size: 11.5px;
+}
+
+.dl-sub-links {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.dl-sub-links a {
+  color: var(--gold, #f5c56b);
+  text-decoration: none;
+}
+
+.dl-sub-links a:hover {
+  text-decoration: underline;
+}
+
+.dl-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dl-guide-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.dl-guide-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  color: var(--gold, #f5c56b);
+}
+
+.dl-guide-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+.dl-notice {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+}
+
+:root[data-theme='light'] .dl-guide-title,
+:root[data-theme='light'] .dl-sub-links a {
+  color: #b45309;
+}
+
+@media (max-width: 720px) {
+  .dl-actions {
+    align-items: stretch;
+    width: 100%;
+  }
+  .dl-guide-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 780px) {
   .growth-hero-card {
     flex-direction: column;

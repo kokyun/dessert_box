@@ -1030,6 +1030,7 @@ const VIEW_ROUTES = {
   album: '/album',
   suggestions: '/suggestions',
   magic: '/magic',
+  downloads: '/downloads',
   'admin-usage': '/admin-usage',
   'admin-users': '/admin-users',
 };
@@ -1132,6 +1133,8 @@ function switchView(viewName, opts = {}) {
     if (typeof window.loadSuggestionsView === 'function') window.loadSuggestionsView();
   } else if (viewName === 'magic') {
     if (typeof window.loadMagicView === 'function') window.loadMagicView();
+  } else if (viewName === 'downloads') {
+    if (typeof window.loadDownloadsView === 'function') window.loadDownloadsView();
   } else if (viewName === 'growth') {
     if (typeof window.loadGrowthView === 'function') window.loadGrowthView();
   } else if (viewName === 'admin-usage') {
