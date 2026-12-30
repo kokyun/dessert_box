@@ -9,6 +9,7 @@
   const RELEASES_PAGE = 'https://github.com/kokyun/laorskt-overlay/releases';
 
   let releaseMeta = null;
+  let sha256Text = '';
   let loadedOnce = false;
 
   function dEl(tag, cls, text) {
@@ -119,11 +120,48 @@
     const notice = dEl(
       'div',
       'dl-notice',
-      '※ 입력 자동화/매크로 없이 단순 화면 캡처·표시용으로만 동작합니다. Windows SmartScreen 경고가 뜨면 「추가 정보 → 실행」으로 실행할 수 있으며, 제3자 오버레이 사용에 대한 최종 판단과 책임은 사용자에게 있습니다.'
+      '※ 입력 자동화/매크로 없이 단순 화면 캡처·표시용으로만 동작합니다. 제3자 오버레이 사용에 대한 최종 판단과 책임은 사용자에게 있습니다.'
     );
     card.appendChild(notice);
 
+    // SHA-256 무결성 검증 박스
+    const hashBox = dEl('div', 'dl-verify-box');
+    hashBox.appendChild(dEl('div', 'dl-guide-title', '파일 무결성 확인 (SHA-256)'));
+    const hashRow = dEl('div', 'dl-hash-row');
+    const hashCode = dEl('code', 'dl-hash-code', sha256Text || '최신 릴리즈에서 SHA-256 불러오는 중... (빌드 완료 후 자동 표시)');
+    const copyBtn = dEl('button', 'btn-secondary dl-copy-btn', '복사');
+    copyBtn.type = 'button';
+    copyBtn.disabled = !sha256Text;
+    copyBtn.addEventListener('click', async () => {
+      if (!sha256Text) return;
+      try {
+        await navigator.clipboard.writeText(sha256Text);
+        copyBtn.textContent = '복사됨 ✓';
+        setTimeout(() => { copyBtn.textContent = '복사'; }, 1600);
+      } catch {}
+    });
+    hashRow.append(hashCode, copyBtn);
+    hashBox.appendChild(hashRow);
+    const vtHint = dEl('div', 'dl-verify-links muted');
+    vtHint.appendChild(document.createTextNode('Windows PowerShell 확인: '));
+    vtHint.appendChild(dEl('code', '', 'Get-FileHash LaorsktOverlay.exe -Algorithm SHA256'));
+    hashBox.appendChild(vtHint);
+    card.appendChild(hashBox);
+
+    // 안심 안내 카드: 왜 Windows 파란 창이 뜨나요?
+    const safeCard = dEl('section', 'card dl-safe-card');
+    safeCard.appendChild(dEl('div', 'card-title', '왜 처음 실행할 때 「Windows의 PC 보호」 파란 창이 뜨나요?'));
+    const safeList = dEl('ul', 'dl-guide-list');
+    [
+      '개인/공대용 무료 프로그램이라 유료 코드 서명 인증서(연 수십만 원)가 적용되지 않아 Windows SmartScreen 경고가 뜨는 것이 정상입니다.',
+      '바이러스나 불법 프로그램이 아니며, 전체 소스코드가 GitHub에 공개되어 있고 GitHub Actions 서버가 자동 빌드한 파일입니다.',
+      '최초 실행 시 파란 창에서 「추가 정보 → 실행」을 누르면 정상 실행됩니다.',
+      '게임 메모리·엔진·파일·입력을 전혀 건드리지 않고, F8 입력 시 지정 영역 1회 캡처만 수행합니다.',
+    ].forEach((txt) => safeList.appendChild(dEl('li', '', txt)));
+    safeCard.appendChild(safeList);
+
     rootEl.appendChild(card);
+    rootEl.appendChild(safeCard);
   }
 
   async function loadDownloadsView() {
@@ -134,6 +172,16 @@
       const res = await fetch(RELEASES_API, { cache: 'no-store' });
       if (res.ok) {
         releaseMeta = await res.json();
+        const shaAsset = releaseMeta?.assets?.find((a) => String(a.name || '').toLowerCase().endsWith('.sha256'));
+        if (shaAsset?.browser_download_url) {
+          try {
+            const sr = await fetch(shaAsset.browser_download_url, { cache: 'no-store' });
+            if (sr.ok) {
+              const raw = (await sr.text()).trim();
+              sha256Text = raw.split(/\s+/)[0] || '';
+            }
+          } catch {}
+        }
         render();
       }
     } catch {
